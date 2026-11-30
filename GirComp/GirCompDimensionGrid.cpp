@@ -29,6 +29,9 @@
 
 //GRID_IMPLEMENT_REGISTER(CGirCompDimensionGrid, CS_DBLCLKS, 0, 0, 0);
 
+// Posted when the beam type or rolled section changes. wParam is the grid row.
+#define WM_GIRCOMP_SECTION_CHANGED (WM_APP + 1)
+
 /////////////////////////////////////////////////////////////////////////////
 // CGirCompDimensionGrid
 
@@ -45,6 +48,7 @@ BEGIN_MESSAGE_MAP(CGirCompDimensionGrid, CGXGridWnd)
 	//{{AFX_MSG_MAP(CGirCompDimensionGrid)
 		// NOTE - the ClassWizard will add and remove mapping macros here.
 	//}}AFX_MSG_MAP
+   ON_MESSAGE(WM_GIRCOMP_SECTION_CHANGED, OnSectionChanged)
 END_MESSAGE_MAP()
 
 void CGirCompDimensionGrid::DoDataExchange(CDataExchange* pDX)
@@ -425,10 +429,40 @@ void CGirCompDimensionGrid::OnModifyCell(ROWCOL nRow,ROWCOL nCol)
 {
    CGXGridWnd::OnModifyCell(nRow,nCol);
 
+   // This method can be called from the edit control's EN_CHANGE notification. Restyling or
+   // resizing cells here can cause Objective Grid to destroy and recreate the edit control
+   // while Windows is still using it, which causes a crash. The type and section cells also
+   // use edit controls, so update the row after this notification is finished.
+   if ( nCol == 1 || nCol == 2 )
+   {
+      PostMessage(WM_GIRCOMP_SECTION_CHANGED,(WPARAM)nRow);
+   }
+}
+
+BOOL CGirCompDimensionGrid::OnEndEditing(ROWCOL nRow,ROWCOL nCol)
+{
+   GetParam()->EnableUndo(FALSE);
+   {
+      AFX_MANAGE_STATE(AfxGetStaticModuleState()); // needed for the fonts used in ResizeColWidthsToFit (see OnUpdateCells)
+      ResizeColWidthsToFit(CGXRange(0,0,GetRowCount(),GetColCount()));
+   }
+   GetParam()->EnableUndo(TRUE);
+
+   return CGXGridWnd::OnEndEditing(nRow,nCol);
+}
+
+LRESULT CGirCompDimensionGrid::OnSectionChanged(WPARAM wParam,LPARAM lParam)
+{
+   ROWCOL nRow = (ROWCOL)wParam;
+   if ( nRow < 2 || GetRowCount() < nRow )
+   {
+      return 0; // the row was removed before this message was processed (rows 0 and 1 are headings)
+   }
+
    GIRCOMPDIMENSIONS dimensions;
    GetProblemData(nRow,dimensions);
 
-   if ( (nCol == 1 || nCol == 2) && dimensions.Type == GIRCOMPDIMENSIONS::Rolled )
+   if ( dimensions.Type == GIRCOMPDIMENSIONS::Rolled )
    {
       CGirCompDoc* pDoc = (CGirCompDoc*)EAFGetDocument();
       const std::vector<ROLLEDSECTION>& rolledSections = pDoc->GetRolledSections();
@@ -445,6 +479,8 @@ void CGirCompDimensionGrid::OnModifyCell(ROWCOL nRow,ROWCOL nCol)
    }
 
    OnUpdateCells(nRow);
+
+   return 0;
 }
 
 void CGirCompDimensionGrid::OnUpdateCells(ROWCOL row)

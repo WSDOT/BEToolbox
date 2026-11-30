@@ -62,6 +62,7 @@ protected:
 	afx_msg void OnEditRemoverows();
 	afx_msg void OnUpdateEditRemoverows(CCmdUI* pCmdUI);
 	//}}AFX_MSG
+   afx_msg LRESULT OnSectionChanged(WPARAM wParam,LPARAM lParam);
 	DECLARE_MESSAGE_MAP()
 
    CString GetRolledSections(const GIRCOMPDIMENSIONS& dimensions,long& idx);
@@ -70,6 +71,7 @@ protected:
    // virtual overrides for grid
    virtual BOOL OnValidateCell(ROWCOL nRow, ROWCOL nCol) override;
    virtual void OnModifyCell(ROWCOL nRow,ROWCOL nCol) override;
+   virtual BOOL OnEndEditing(ROWCOL nRow,ROWCOL nCol) override;
 
    void UpdateColumnHeaders();
    void OnUpdateCells(ROWCOL row);
