@@ -266,15 +266,15 @@ bool CPGStableExporter::ConfigureModel(std::shared_ptr<WBFL::EAF::Broker> pBroke
       Float64 Xleft = pSectProps->GetXleft(releaseIntervalIdx, poi);
 
       WBFL::Geometry::Point2d es = pStrandGeom->GetEccentricity(releaseIntervalIdx, poi, pgsTypes::Straight);
-      Float64 Xs = Xleft - es.X();
+      Float64 Xs = Xleft + es.X(); // ecc.X() is positive to the right
       Float64 Ys = Ytop + es.Y();
 
       WBFL::Geometry::Point2d eh = pStrandGeom->GetEccentricity(releaseIntervalIdx,poi,pgsTypes::Harped);
-      Float64 Xh = Xleft - eh.X();
+      Float64 Xh = Xleft + eh.X();
       Float64 Yh = Ytop + eh.Y();
 
       WBFL::Geometry::Point2d et = pStrandGeom->GetEccentricity(releaseIntervalIdx,poi,pgsTypes::Temporary);
-      Float64 Xt = Xleft - et.X();
+      Float64 Xt = Xleft + et.X();
       Float64 Yt = Ytop + et.Y();
 
       if ( pStrandGeom->GetStrandCount(segmentKey,pgsTypes::Temporary) == 0 )
