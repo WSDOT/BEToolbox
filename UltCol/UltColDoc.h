@@ -52,8 +52,13 @@ protected:
    virtual BOOL Init() override;
 
    // Called by the framework when the document is to be loaded and saved
-   virtual HRESULT WriteTheDocument(IStructuredSave* pStrSave) override;
-   virtual HRESULT LoadTheDocument(IStructuredLoad* pStrLoad) override;
+   virtual bool WriteTheDocument(WBFL::System::IStructuredSave* pStrSave) override;
+   virtual WBFL::EAF::Broker::LoadResult LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad) override;
+
+   // This document's data still persists through WBFLTools' COM interfaces. The overrides above reach
+   // these through the WBFLTools persistence shim (COM Migration Plan, Part 2 step 4).
+   HRESULT WriteTheDocumentCom(IStructuredSave* pStrSave);
+   HRESULT LoadTheDocumentCom(IStructuredLoad* pStrLoad);
 
    virtual void LoadDocumentSettings() override;
    virtual void SaveDocumentSettings() override;

@@ -92,34 +92,28 @@ void CExampleToolDoc::OnCloseDocument()
    CBEToolboxDoc::OnCloseDocument();
 }
 
-HRESULT CExampleToolDoc::WriteTheDocument(IStructuredSave* pStrSave)
+bool CExampleToolDoc::WriteTheDocument(WBFL::System::IStructuredSave* pStrSave)
 {
-   HRESULT hr = pStrSave->BeginUnit(_T("ExampleTool"),1.0);
-   if ( FAILED(hr) )
-      return hr;
+   pStrSave->BeginUnit(_T("ExampleTool"),1.0);
 
    // save that data for this tool here
 
-   hr = pStrSave->EndUnit(); // ExampleTool
-   if ( FAILED(hr) )
-      return hr;
+   pStrSave->EndUnit(); // ExampleTool
 
-   return S_OK;
+   return true;
 }
 
-HRESULT CExampleToolDoc::LoadTheDocument(IStructuredLoad* pStrLoad)
+WBFL::EAF::Broker::LoadResult CExampleToolDoc::LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad)
 {
-   HRESULT hr = pStrLoad->BeginUnit(_T("ExampleTool"));
-   if ( FAILED(hr) )
-      return hr;
+   if ( !pStrLoad->BeginUnit(_T("ExampleTool")) )
+      throw WBFL::System::XStructuredLoad(WBFL::System::XStructuredLoad::InvalidFileFormat, _T(__FILE__), __LINE__);
 
    // load that data for this tool here
-   
-   hr = pStrLoad->EndUnit(); // ExampleTool
-   if ( FAILED(hr) )
-      return hr;
 
-   return S_OK;
+   if ( !pStrLoad->EndUnit() ) // ExampleTool
+      throw WBFL::System::XStructuredLoad(WBFL::System::XStructuredLoad::InvalidFileFormat, _T(__FILE__), __LINE__);
+
+   return WBFL::EAF::Broker::LoadResult::Success;
 }
 
 void CExampleToolDoc::LoadDocumentSettings()

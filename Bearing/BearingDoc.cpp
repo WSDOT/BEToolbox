@@ -26,6 +26,7 @@
 #include "stdafx.h"
 #include "..\resource.h"
 #include "BearingDoc.h"
+#include <WBFLTools\StructuredStorageShim.h>
 #include "BearingTitlePageBuilder.h"
 #include "BearingChapterBuilder.h"
 #include "BearingChildFrame.h"
@@ -166,7 +167,22 @@ void CBearingDoc::OnCloseDocument()
    CBEToolboxDoc::OnCloseDocument();
 }
 
-HRESULT CBearingDoc::WriteTheDocument(IStructuredSave* pStrSave)
+bool CBearingDoc::WriteTheDocument(WBFL::System::IStructuredSave* pStrSave)
+{
+   // the data still persists through COM, so use the WBFLTools persistence shim
+   WBFL::Tools::ThrowIfSaveFailed(WriteTheDocumentCom(WBFL::Tools::WrapAsCom(pStrSave)));
+   return true;
+}
+
+WBFL::EAF::Broker::LoadResult CBearingDoc::LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad)
+{
+   // the data still persists through COM, so use the WBFLTools persistence shim
+   HRESULT hr = LoadTheDocumentCom(WBFL::Tools::WrapAsCom(pStrLoad));
+   WBFL::Tools::ThrowIfLoadFailed(hr);
+   return hr == S_FALSE ? WBFL::EAF::Broker::LoadResult::Modified : WBFL::EAF::Broker::LoadResult::Success;
+}
+
+HRESULT CBearingDoc::WriteTheDocumentCom(IStructuredSave* pStrSave)
 {
    HRESULT hr = pStrSave->BeginUnit(_T("Bearing"),1.2);
    if ( FAILED(hr) )
@@ -322,7 +338,7 @@ HRESULT CBearingDoc::WriteTheDocument(IStructuredSave* pStrSave)
 
 
 
-HRESULT CBearingDoc::LoadTheDocument(IStructuredLoad* pStrLoad)
+HRESULT CBearingDoc::LoadTheDocumentCom(IStructuredLoad* pStrLoad)
 {
    HRESULT hr = pStrLoad->BeginUnit(_T("Bearing"));
    if ( FAILED(hr) )

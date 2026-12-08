@@ -23,6 +23,7 @@
 #include "stdafx.h"
 #include "..\resource.h"
 #include "PGStableDoc.h"
+#include <WBFLTools\StructuredStorageShim.h>
 #include "..\BEToolboxStatusBar.h"
 
 #include <EAF\EAFUtilities.h>
@@ -234,7 +235,22 @@ void CPGStableDoc::LoadPGSLibrary()
    m_LibMgr.EnableEditingForAllEntries(false);
 }
 
-HRESULT CPGStableDoc::WriteTheDocument(IStructuredSave* pStrSave)
+bool CPGStableDoc::WriteTheDocument(WBFL::System::IStructuredSave* pStrSave)
+{
+   // the data still persists through COM, so use the WBFLTools persistence shim
+   WBFL::Tools::ThrowIfSaveFailed(WriteTheDocumentCom(WBFL::Tools::WrapAsCom(pStrSave)));
+   return true;
+}
+
+WBFL::EAF::Broker::LoadResult CPGStableDoc::LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad)
+{
+   // the data still persists through COM, so use the WBFLTools persistence shim
+   HRESULT hr = LoadTheDocumentCom(WBFL::Tools::WrapAsCom(pStrLoad));
+   WBFL::Tools::ThrowIfLoadFailed(hr);
+   return hr == S_FALSE ? WBFL::EAF::Broker::LoadResult::Modified : WBFL::EAF::Broker::LoadResult::Success;
+}
+
+HRESULT CPGStableDoc::WriteTheDocumentCom(IStructuredSave* pStrSave)
 {
    UpdateAllViews(NULL, HINT_UPDATE_DATA);
 
@@ -287,7 +303,7 @@ HRESULT CPGStableDoc::WriteTheDocument(IStructuredSave* pStrSave)
    return m_Model.Save(pStrSave);
 }
 
-HRESULT CPGStableDoc::LoadTheDocument(IStructuredLoad* pStrLoad)
+HRESULT CPGStableDoc::LoadTheDocumentCom(IStructuredLoad* pStrLoad)
 {
    CHRException hr;
    try

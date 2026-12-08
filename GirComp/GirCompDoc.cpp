@@ -26,6 +26,7 @@
 #include "stdafx.h"
 #include "..\resource.h"
 #include "GirCompDoc.h"
+#include <WBFLTools\StructuredStorageShim.h>
 #include "GirCompTitlePageBuilder.h"
 #include "GirCompChapterBuilder.h"
 #include "GirCompChildFrame.h"
@@ -161,7 +162,22 @@ CString CGirCompDoc::GetDocumentationRootLocation()
    return pApp->GetDocumentationRootLocation();
 }
 
-HRESULT CGirCompDoc::WriteTheDocument(IStructuredSave* pStrSave)
+bool CGirCompDoc::WriteTheDocument(WBFL::System::IStructuredSave* pStrSave)
+{
+   // the data still persists through COM, so use the WBFLTools persistence shim
+   WBFL::Tools::ThrowIfSaveFailed(WriteTheDocumentCom(WBFL::Tools::WrapAsCom(pStrSave)));
+   return true;
+}
+
+WBFL::EAF::Broker::LoadResult CGirCompDoc::LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad)
+{
+   // the data still persists through COM, so use the WBFLTools persistence shim
+   HRESULT hr = LoadTheDocumentCom(WBFL::Tools::WrapAsCom(pStrLoad));
+   WBFL::Tools::ThrowIfLoadFailed(hr);
+   return hr == S_FALSE ? WBFL::EAF::Broker::LoadResult::Modified : WBFL::EAF::Broker::LoadResult::Success;
+}
+
+HRESULT CGirCompDoc::WriteTheDocumentCom(IStructuredSave* pStrSave)
 {
    HRESULT hr = pStrSave->BeginUnit(_T("GirComp"),1.0);
    if ( FAILED(hr) )
@@ -284,7 +300,7 @@ HRESULT CGirCompDoc::WriteTheDocument(IStructuredSave* pStrSave)
    return S_OK;
 }
 
-HRESULT CGirCompDoc::LoadTheDocument(IStructuredLoad* pStrLoad)
+HRESULT CGirCompDoc::LoadTheDocumentCom(IStructuredLoad* pStrLoad)
 {
    USES_CONVERSION;
 

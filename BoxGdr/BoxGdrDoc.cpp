@@ -26,6 +26,7 @@
 #include "stdafx.h"
 #include "..\resource.h"
 #include "BoxGdrDoc.h"
+#include <WBFLTools\StructuredStorageShim.h>
 #include "BoxGdrTitlePageBuilder.h"
 #include "BoxGdrChapterBuilder.h"
 #include "BoxGdrChildFrame.h"
@@ -120,7 +121,22 @@ void CBoxGdrDoc::OnCloseDocument()
    CBEToolboxDoc::OnCloseDocument();
 }
 
-HRESULT CBoxGdrDoc::WriteTheDocument(IStructuredSave* pStrSave)
+bool CBoxGdrDoc::WriteTheDocument(WBFL::System::IStructuredSave* pStrSave)
+{
+   // the data still persists through COM, so use the WBFLTools persistence shim
+   WBFL::Tools::ThrowIfSaveFailed(WriteTheDocumentCom(WBFL::Tools::WrapAsCom(pStrSave)));
+   return true;
+}
+
+WBFL::EAF::Broker::LoadResult CBoxGdrDoc::LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad)
+{
+   // the data still persists through COM, so use the WBFLTools persistence shim
+   HRESULT hr = LoadTheDocumentCom(WBFL::Tools::WrapAsCom(pStrLoad));
+   WBFL::Tools::ThrowIfLoadFailed(hr);
+   return hr == S_FALSE ? WBFL::EAF::Broker::LoadResult::Modified : WBFL::EAF::Broker::LoadResult::Success;
+}
+
+HRESULT CBoxGdrDoc::WriteTheDocumentCom(IStructuredSave* pStrSave)
 {
    HRESULT hr = pStrSave->BeginUnit(_T("BoxGdr"),1.0);
    if ( FAILED(hr) )
@@ -222,7 +238,7 @@ HRESULT CBoxGdrDoc::WriteTheDocument(IStructuredSave* pStrSave)
    return S_OK;
 }
 
-HRESULT CBoxGdrDoc::LoadTheDocument(IStructuredLoad* pStrLoad)
+HRESULT CBoxGdrDoc::LoadTheDocumentCom(IStructuredLoad* pStrLoad)
 {
    ClearProblems();
 
