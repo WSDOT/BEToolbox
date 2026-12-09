@@ -103,12 +103,6 @@ void CPGStableGirderView::Dump(CDumpContext& dc) const
 
 // CPGStableGirderView message handlers
 
-BOOL CPGStableGirderView::Create(LPCTSTR lpszClassName, LPCTSTR lpszWindowName,	DWORD dwRequestedStyle, const RECT& rect, CWnd* pParentWnd, UINT nID,CCreateContext* pContext)
-{
-   AFX_MANAGE_STATE(AfxGetStaticModuleState());
-   return CPGStableFormView::Create(lpszClassName,lpszWindowName,dwRequestedStyle,rect,pParentWnd,nID,pContext);
-}
-
 void CPGStableGirderView::OnActivateView()
 {
    if ( m_bViewInitialized )

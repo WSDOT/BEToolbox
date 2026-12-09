@@ -393,12 +393,6 @@ void CPGStableOneEndSeatedView::Dump(CDumpContext& dc) const
 
 // CPGStableOneEndSeatedView message handlers
 
-BOOL CPGStableOneEndSeatedView::Create(LPCTSTR lpszClassName, LPCTSTR lpszWindowName,	DWORD dwRequestedStyle, const RECT& rect, CWnd* pParentWnd, UINT nID,CCreateContext* pContext)
-{
-   AFX_MANAGE_STATE(AfxGetStaticModuleState());
-   return CPGStableFormView::Create(lpszClassName,lpszWindowName,dwRequestedStyle,rect,pParentWnd,nID,pContext);
-}
-
 void CPGStableOneEndSeatedView::OnActivateView()
 {
    CPGStableDoc* pDoc = (CPGStableDoc*)GetDocument();

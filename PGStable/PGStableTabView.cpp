@@ -51,7 +51,8 @@ END_MESSAGE_MAP()
 #ifdef _DEBUG
 void CPGStableTabView::AssertValid() const
 {
-   //AFX_MANAGE_STATE(AfxGetStaticModuleState());
+   // MFC records this view's window in the application's handle map, like the views on the tabs (see their AssertValid)
+   AFX_MANAGE_STATE(AfxGetAppModuleState());
 	CTabView::AssertValid();
 }
 
@@ -75,15 +76,11 @@ int CPGStableTabView::OnCreate(LPCREATESTRUCT lpCreateStruct)
    tabCtrl.EnableTabSwap(FALSE); // don't allow reordering of tabs
 
 
-   // NOTE: One assert for each tab control is going to fire, plus one additional assert
-   // These asserts are all related to the module state when the tab control does its
-   // self validation. We have to set the modulue state to the AfxGetStaticModuleState
-   // to create the form view controls we are using on the tabs. However the
-   // tab control must be created in the AfxGetAppModuleState state. Because there
-   // isn't any virtual functions we can intercept, we can't change to the app module state
-   // before the tab control self-validates. This causes the assert. The only way
-   // I can find to get around this issue it to create a complete copy of CTabView.
-   // Doing so doesn't seem worth the effort.
+   // CTabView::AddView checks this view and the tab control (ASSERT_VALID), which MFC can only do in the module state
+   // whose handle map holds their windows: the application's. This message runs in this DLL's module state, which has no
+   // handle map, so without the switch every tab fired two asserts (wincore.cpp). The views still load their dialog
+   // templates from this DLL: CPGStableFormView::Create points MFC's resource handle here.
+   AFX_MANAGE_STATE(AfxGetAppModuleState());
    AddView(RUNTIME_CLASS(CPGStableGirderView),  _T("Girder")   );
    AddView(RUNTIME_CLASS(CPGStableLiftingView), _T("Lifting")  );
    AddView(RUNTIME_CLASS(CPGStableHaulingView), _T("Hauling"));

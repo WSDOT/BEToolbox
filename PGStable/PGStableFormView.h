@@ -33,6 +33,8 @@ class CPGStableFormView : public CFormView
 	virtual void RefreshReport() = 0;
 	virtual BOOL IsDataValid() = 0;
 
+   virtual BOOL Create(LPCTSTR lpszClassName, LPCTSTR lpszWindowName, DWORD dwRequestedStyle, const RECT& rect, CWnd* pParentWnd, UINT nID, CCreateContext* pContext) override;
+
 protected:
 	CPGStableFormView(UINT nTemplate);
 	virtual ~CPGStableFormView();

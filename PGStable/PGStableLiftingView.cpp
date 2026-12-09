@@ -282,12 +282,6 @@ void CPGStableLiftingView::Dump(CDumpContext& dc) const
 
 // CPGStableLiftingView message handlers
 
-BOOL CPGStableLiftingView::Create(LPCTSTR lpszClassName, LPCTSTR lpszWindowName,	DWORD dwRequestedStyle, const RECT& rect, CWnd* pParentWnd, UINT nID,CCreateContext* pContext)
-{
-   AFX_MANAGE_STATE(AfxGetStaticModuleState());
-   return CPGStableFormView::Create(lpszClassName,lpszWindowName,dwRequestedStyle,rect,pParentWnd,nID,pContext);
-}
-
 void CPGStableLiftingView::OnActivateView()
 {
    CPGStableDoc* pDoc = (CPGStableDoc*)GetDocument();

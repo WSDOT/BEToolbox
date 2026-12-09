@@ -38,3 +38,21 @@ CPGStableFormView::CPGStableFormView(UINT nIDTemplate)
 CPGStableFormView::~CPGStableFormView()
 {
 }
+
+BOOL CPGStableFormView::Create(LPCTSTR lpszClassName, LPCTSTR lpszWindowName, DWORD dwRequestedStyle, const RECT& rect, CWnd* pParentWnd, UINT nID, CCreateContext* pContext)
+{
+   // The view's dialog template is in this DLL, so MFC must look for resources here while it creates the view. Only the
+   // resource handle changes, not the module state: MFC records the view's window, and checks its parent (the tab
+   // control, ASSERT_VALID in CWnd::CreateDlgIndirect), in the caller's module state, which is the application's
+   // (CPGStableTabView::OnCreate). Switching to this DLL's module state here (AFX_MANAGE_STATE) made that check assert.
+   class ResourceHandle
+   {
+   public:
+      ResourceHandle() : m_hOld(AfxGetResourceHandle()) { AfxSetResourceHandle(AfxGetStaticModuleState()->m_hCurrentResourceHandle); }
+      ~ResourceHandle() { AfxSetResourceHandle(m_hOld); }
+   private:
+      HINSTANCE m_hOld;
+   } resourceHandle;
+
+   return CFormView::Create(lpszClassName, lpszWindowName, dwRequestedStyle, rect, pParentWnd, nID, pContext);
+}
