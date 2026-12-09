@@ -122,8 +122,7 @@ BOOL CPGStableDoc::Init()
    if ( !CBEToolboxDoc::Init() )
       return FALSE;
 
-#pragma Reminder("Edge browser does not work with tabbed windows - Probably a bug in MSFTs code. Hard coding to IE")
-   GetReportManager()->SetReportBrowserType(WBFL::ReportMgr::ReportBrowser::Type::IE);
+   // The report viewer is the user's choice (CBEToolboxDoc::Init reads it)
 
    LoadPGSLibrary();
 
