@@ -90,7 +90,7 @@ void CBearingDialogBar::DoDataExchange(CDataExchange* pDX)
    {
        int menuIdx;
        DDX_CBIndex(pDX, IDC_SPECIFICATION2, menuIdx);
-       int specIdx = pcbSpecification->GetItemData(menuIdx);
+       int specIdx = static_cast<int>(pcbSpecification->GetItemData(menuIdx));
        m_specification = static_cast<WBFL::LRFD::BDSManager::Edition>(specIdx);
    }
    else
