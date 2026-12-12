@@ -204,7 +204,7 @@ void CPGStableDoc::LoadPGSLibrary()
       catch(WBFL::System::XStructuredLoad& e )
       {
          CString strMsg;
-         if ( e.GetReasonCode() == WBFL::System::XStructuredLoad::CantInitializeTheParser )
+         if ( e.GetReasonCode() == WBFL::System::XStructuredLoad::Reason::CantInitializeTheParser )
          {
             strMsg = _T("Failed to initialize the xml parser. This is an installation issue.");
          }

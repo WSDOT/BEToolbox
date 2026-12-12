@@ -106,12 +106,12 @@ bool CExampleToolDoc::WriteTheDocument(WBFL::System::IStructuredSave* pStrSave)
 WBFL::EAF::Broker::LoadResult CExampleToolDoc::LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad)
 {
    if ( !pStrLoad->BeginUnit(_T("ExampleTool")) )
-      throw WBFL::System::XStructuredLoad(WBFL::System::XStructuredLoad::InvalidFileFormat, _T(__FILE__), __LINE__);
+      throw WBFL::System::XStructuredLoad(WBFL::System::XStructuredLoad::Reason::InvalidFileFormat, _T(__FILE__), __LINE__);
 
    // load that data for this tool here
 
    if ( !pStrLoad->EndUnit() ) // ExampleTool
-      throw WBFL::System::XStructuredLoad(WBFL::System::XStructuredLoad::InvalidFileFormat, _T(__FILE__), __LINE__);
+      throw WBFL::System::XStructuredLoad(WBFL::System::XStructuredLoad::Reason::InvalidFileFormat, _T(__FILE__), __LINE__);
 
    return WBFL::EAF::Broker::LoadResult::Success;
 }
