@@ -21,6 +21,7 @@
 ///////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include <System\Logger.h>
 #include "..\resource.h"
 #include "PGStableDoc.h"
 #include <WBFLTools\StructuredStorageShim.h>
@@ -199,7 +200,7 @@ void CPGStableDoc::LoadPGSLibrary()
          load.EndLoad();
 
          // success!
-         WATCH(_T("Master Library loaded successfully"));
+         WBFL_LOG(_T("BET.PGStable"), Debug, _T("Master Library loaded successfully"));
       }
       catch(WBFL::System::XStructuredLoad& e )
       {
