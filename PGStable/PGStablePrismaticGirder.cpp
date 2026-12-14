@@ -537,7 +537,7 @@ BOOL CPGStablePrismaticGirder::OnInitDialog()
    for (const auto& key : keyList)
    {
       // fill combo box with only the names of prismatic girders
-      const GirderLibraryEntry* pGirderEntry = (const GirderLibraryEntry*)(pLib->GetEntry(key.c_str()));
+      const GirderLibraryEntry* pGirderEntry = (const GirderLibraryEntry*)(pLib->FindEntry(key.c_str()));
       if ( pDoc->IsPermittedGirderEntry(pGirderEntry) )
       {
          pcbGirders->AddString(key.c_str());
@@ -726,7 +726,7 @@ void CPGStablePrismaticGirder::OnGirderChanged()
    {
       CPGStableDoc* pDoc = (CPGStableDoc*)EAFGetDocument();
       const GirderLibrary* pLib = pDoc->GetGirderLibrary();
-      const GirderLibraryEntry* pEntry = (const GirderLibraryEntry*)(pLib->GetEntry(strGirder));
+      const GirderLibraryEntry* pEntry = (const GirderLibraryEntry*)(pLib->FindEntry(strGirder));
 
       Float64 Cd = pEntry->GetDragCoefficient();
 

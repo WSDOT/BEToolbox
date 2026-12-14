@@ -978,7 +978,7 @@ const SpecLibraryEntry* CPGStableDoc::GetSpecLibraryEntry() const
    else
    {
       const SpecLibrary* pLib = GetSpecLibrary();
-      return (const SpecLibraryEntry*)(pLib->GetEntry(m_strProjectCriteria));
+      return (const SpecLibraryEntry*)(pLib->FindEntry(m_strProjectCriteria));
    }
 }
 
@@ -996,7 +996,7 @@ const HaulTruckLibraryEntry* CPGStableDoc::GetHaulTruckLibraryEntry() const
    else
    {
       const HaulTruckLibrary* pLib = GetHaulTruckLibrary();
-      return (const HaulTruckLibraryEntry*)(pLib->GetEntry(m_strHaulTruck));
+      return (const HaulTruckLibraryEntry*)(pLib->FindEntry(m_strHaulTruck));
    }
 }
 
@@ -1009,7 +1009,7 @@ const HaulTruckLibraryEntry* CPGStableDoc::GetOneEndSeatedHaulTruckLibraryEntry(
    else
    {
       const HaulTruckLibrary* pLib = GetHaulTruckLibrary();
-      return (const HaulTruckLibraryEntry*)(pLib->GetEntry(m_strOneEndSeatedHaulTruck));
+      return (const HaulTruckLibraryEntry*)(pLib->FindEntry(m_strOneEndSeatedHaulTruck));
    }
 }
 
@@ -1027,7 +1027,7 @@ const GirderLibraryEntry* CPGStableDoc::GetGirderLibraryEntry() const
    else
    {
       const GirderLibrary* pLib = GetGirderLibrary();
-      return (const GirderLibraryEntry*)(pLib->GetEntry(m_strGirder));
+      return (const GirderLibraryEntry*)(pLib->FindEntry(m_strGirder));
    }
 }
 

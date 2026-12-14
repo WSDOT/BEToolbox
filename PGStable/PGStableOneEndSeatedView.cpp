@@ -720,7 +720,7 @@ void CPGStableOneEndSeatedView::OnHaulTruckChanged()
       // get the data for the selected haul truck
       CPGStableDoc* pDoc = (CPGStableDoc*)GetDocument();
       const HaulTruckLibrary* pLib = pDoc->GetHaulTruckLibrary();
-      const HaulTruckLibraryEntry* pEntry = (const HaulTruckLibraryEntry*)(pLib->GetEntry(strHaulTruck));
+      const HaulTruckLibraryEntry* pEntry = (const HaulTruckLibraryEntry*)(pLib->FindEntry(strHaulTruck));
 
       Float64 Hgb = pEntry->GetBottomOfGirderHeight();
       Float64 Hrc = pEntry->GetRollCenterHeight();
