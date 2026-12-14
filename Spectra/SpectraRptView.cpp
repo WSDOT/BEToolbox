@@ -53,7 +53,7 @@ std::shared_ptr<const WBFL::ReportMgr::ReportSpecification> CSpectraRptView::Cre
 
    std::vector<std::_tstring> rptNames = pDoc->GetReportManager()->GetReportNames();
 
-   std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pRptBuilder = pDoc->GetReportManager()->GetReportBuilder(rptNames.front());
+   std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pRptBuilder = pDoc->GetReportManager()->FindReportBuilder(rptNames.front());
    WBFL::ReportMgr::ReportDescription rptDesc = pRptBuilder->GetReportDescription();
 
    std::shared_ptr<WBFL::ReportMgr::ReportSpecificationBuilder> pRptSpecBuilder = pRptBuilder->GetReportSpecificationBuilder();
@@ -87,7 +87,7 @@ void CSpectraRptView::RefreshReport()
    pDocTemplate->SetViewCreationData((void*)&data);
 
    // refresh the report
-   std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pBuilder = pDoc->GetReportManager()->GetReportBuilder( m_pReportSpec->GetReportName() );
+   std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pBuilder = pDoc->GetReportManager()->FindReportBuilder( m_pReportSpec->GetReportName() );
    std::shared_ptr<rptReport> pReport = pBuilder->CreateReport( m_pReportSpec );
    m_pReportBrowser->UpdateReport( pReport, true );
 }

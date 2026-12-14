@@ -51,7 +51,7 @@ std::shared_ptr<const WBFL::ReportMgr::ReportSpecification> CUltColView::CreateR
 
    std::vector<std::_tstring> rptNames = pDoc->GetReportManager()->GetReportNames();
 
-   auto pRptBuilder = pDoc->GetReportManager()->GetReportBuilder(rptNames.front());
+   auto pRptBuilder = pDoc->GetReportManager()->FindReportBuilder(rptNames.front());
    WBFL::ReportMgr::ReportDescription rptDesc = pRptBuilder->GetReportDescription();
 
    auto pRptSpecBuilder = pRptBuilder->GetReportSpecificationBuilder();
@@ -82,7 +82,7 @@ void CUltColView::RefreshReport()
    pDocTemplate->SetViewCreationData((void*)&data);
 
    // refresh the report
-   auto pBuilder = pDoc->GetReportManager()->GetReportBuilder(m_pReportSpec->GetReportName());
+   auto pBuilder = pDoc->GetReportManager()->FindReportBuilder(m_pReportSpec->GetReportName());
    auto pReport = pBuilder->CreateReport( m_pReportSpec );
    m_pReportBrowser->UpdateReport( pReport, true );
 }
