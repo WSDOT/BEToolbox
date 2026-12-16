@@ -21,6 +21,7 @@
 ///////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include <cassert>
 #include "resource.h"
 #include "Curvel.h"
 #include <Units\UnitsXML.h>
