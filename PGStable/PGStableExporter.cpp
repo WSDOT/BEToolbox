@@ -157,6 +157,13 @@ HRESULT CPGStableExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
       ATLASSERT(SUCCEEDED(hr));
       CString strFile = fileDlg.GetPathName();
       hr = pStrSave->Open( strFile );
+      if ( FAILED(hr) )
+      {
+         CString strMsg;
+         strMsg.Format(_T("The model was not exported. The file %s could not be opened for writing."),strFile.GetString());
+         AfxMessageBox(strMsg,MB_ICONEXCLAMATION | MB_OK);
+         return hr;
+      }
 
       pStrSave->BeginUnit(_T("BEToolbox"),1.0);
 
@@ -191,11 +198,21 @@ HRESULT CPGStableExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
       pStrSave->put_Property(_T("HaulTruck"),CComVariant(strTruck));
       pStrSave->EndUnit(); // LibraryReferences
 
-      model.Save(pStrSave);
+      HRESULT hrModel = model.Save(pStrSave);
 
       pStrSave->EndUnit(); // BEToolbox
 
       hr = pStrSave->Close();
+      if ( SUCCEEDED(hr) )
+         hr = hrModel;
+
+      if ( FAILED(hr) )
+      {
+         CString strMsg;
+         strMsg.Format(_T("The export failed. The file %s could not be written and is not complete."),strFile.GetString());
+         AfxMessageBox(strMsg,MB_ICONEXCLAMATION | MB_OK);
+         return hr;
+      }
 
       AfxMessageBox(_T("Export Complete"));
    }
