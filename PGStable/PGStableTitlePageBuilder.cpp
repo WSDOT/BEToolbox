@@ -21,10 +21,10 @@
 ///////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include <System\DateTime.h>
 #include "PGStableTitlePageBuilder.h"
 #include <Reporter\Reporter.h>
 #include <MFCTools\VersionInfo.h>
-#include "..\BEToolboxUtilities.h"
 #include "PGStableDoc.h"
 
 CPGStableTitlePageBuilder::CPGStableTitlePageBuilder()
@@ -56,7 +56,7 @@ rptChapter* CPGStableTitlePageBuilder::Build(const std::shared_ptr<const WBFL::R
 
    pPara = new rptParagraph(_T("BEToolboxCopyright"));
    *pTitlePage << pPara;
-   *pPara << _T("Copyright ") << symbol(COPYRIGHT) << _T(" ") << WBFL::System::Date().Year() << _T(", WSDOT, All Rights Reserved") << rptNewLine;
+   *pPara << _T("Copyright ") << symbol(COPYRIGHT) << _T(" ") << WBFL::System::GetCurrentYear() << _T(", WSDOT, All Rights Reserved") << rptNewLine;
 
    pPara = new rptParagraph(_T("BEToolboxReportSubtitle"));
    *pTitlePage << pPara;

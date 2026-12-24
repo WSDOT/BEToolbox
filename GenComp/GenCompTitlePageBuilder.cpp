@@ -21,11 +21,11 @@
 ///////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include <System\DateTime.h>
 #include "GenCompTitlePageBuilder.h"
 #include <Reporter\Reporter.h>
 #include <MFCTools\VersionInfo.h>
 
-#include "..\BEToolboxUtilities.h"
 
 
 CGenCompTitlePageBuilder::CGenCompTitlePageBuilder(void)
@@ -57,7 +57,7 @@ rptChapter* CGenCompTitlePageBuilder::Build(const std::shared_ptr<const WBFL::Re
 
    pPara = new rptParagraph(_T("BEToolboxCopyright"));
    *pTitlePage << pPara;
-   *pPara << _T("Copyright ") << symbol(COPYRIGHT) << _T(" ") << WBFL::System::Date().Year() << _T(", WSDOT, All Rights Reserved") << rptNewLine;
+   *pPara << _T("Copyright ") << symbol(COPYRIGHT) << _T(" ") << WBFL::System::GetCurrentYear() << _T(", WSDOT, All Rights Reserved") << rptNewLine;
 
    pPara = new rptParagraph(_T("BEToolboxReportSubtitle"));
    *pTitlePage << pPara;
