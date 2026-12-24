@@ -24,6 +24,8 @@
 #include "BoxGdrChapterBuilder.h"
 #include <Reporter\Reporter.h>
 
+using namespace WBFL::Reporter;
+
 
 CBoxGdrChapterBuilder::CBoxGdrChapterBuilder(CBoxGdrDoc* pDoc) :
 m_Area(WBFL::Units::Measure::Feet2,0.001,6,2),
@@ -51,25 +53,25 @@ Uint16 CBoxGdrChapterBuilder::GetMaxLevel() const
    return 1;
 }
 
-rptChapter* CBoxGdrChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
+Chapter* CBoxGdrChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
 {
-   rptChapter* pChapter = new rptChapter;
-   rptParagraph* pPara;
+   Chapter* pChapter = new Chapter;
+   Paragraph* pPara;
 
    // NOTE: need to update if the section properties are computed.... problem count can be non-zero
    // and still need an update
    if ( m_pDoc->GetProblemCount() == 0 )
    {
-       pPara = new rptParagraph;
+       pPara = new Paragraph;
       (*pChapter) << pPara;
       *pPara << _T("Press the Update button to compute the section properties") << rptNewLine;
       return pChapter;
    }
 
-   pPara = new rptParagraph;
+   pPara = new Paragraph;
    (*pChapter) << pPara;
 
-   rptRcTable* pTable = rptStyleManager::CreateDefaultTable(22);
+   Table* pTable = StyleManager::CreateDefaultTable(22);
    *pPara << pTable << rptNewLine;
 
    CEAFApp* pApp = EAFGetApp();
@@ -79,12 +81,12 @@ rptChapter* CBoxGdrChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
    m_SectionModulus.UnitOfMeasure = (pApp->GetUnitsMode() == WBFL::EAF::UnitMode::US ? WBFL::Units::Measure::Feet3 : WBFL::Units::Measure::Meter3);
    m_MomentOfInertia.UnitOfMeasure = (pApp->GetUnitsMode() == WBFL::EAF::UnitMode::US ? WBFL::Units::Measure::Feet4 : WBFL::Units::Measure::Meter4);
 
-   INIT_UV_PROTOTYPE( rptLengthUnitValue,  longLength,  pDispUnits->SpanLength, false);
-   INIT_UV_PROTOTYPE( rptLengthUnitValue,  shortLength, pDispUnits->ComponentDim, false);
-   INIT_UV_PROTOTYPE( rptLength2UnitValue,  area, m_Area, false);
-   INIT_UV_PROTOTYPE( rptLength4UnitValue,  momentOfInertia, m_MomentOfInertia, false);
-   INIT_UV_PROTOTYPE( rptLength3UnitValue,  sectionModulus, m_SectionModulus, false);
-   INIT_UV_PROTOTYPE( rptForcePerLengthUnitValue, weight, pDispUnits->ForcePerLength, false );
+   INIT_UV_PROTOTYPE( LengthUnitValue,  longLength,  pDispUnits->SpanLength, false);
+   INIT_UV_PROTOTYPE( LengthUnitValue,  shortLength, pDispUnits->ComponentDim, false);
+   INIT_UV_PROTOTYPE( Length2UnitValue,  area, m_Area, false);
+   INIT_UV_PROTOTYPE( Length4UnitValue,  momentOfInertia, m_MomentOfInertia, false);
+   INIT_UV_PROTOTYPE( Length3UnitValue,  sectionModulus, m_SectionModulus, false);
+   INIT_UV_PROTOTYPE( ForcePerLengthUnitValue, weight, pDispUnits->ForcePerLength, false );
 
    pTable->SetNumberOfHeaderRows(2);
 
@@ -93,50 +95,50 @@ rptChapter* CBoxGdrChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
    (*pTable)(0,col++) << _T("PROB");
 
    pTable->SetRowSpan(0,col,2);
-   (*pTable)(0,col++) << COLHDR(_T("D"), rptLengthUnitTag, pDispUnits->SpanLength);
+   (*pTable)(0,col++) << COLHDR(_T("D"), LengthUnitTag, pDispUnits->SpanLength);
 
    pTable->SetColumnSpan(0,col,2);
    (*pTable)(0,col) << _T("WEB");
-   (*pTable)(1,col++) << COLHDR(_T("T"), rptLengthUnitTag, pDispUnits->ComponentDim);
+   (*pTable)(1,col++) << COLHDR(_T("T"), LengthUnitTag, pDispUnits->ComponentDim);
    (*pTable)(1,col++) << _T("No.");
 
 
    pTable->SetRowSpan(0,col,2);
-   (*pTable)(0,col++) << COLHDR(_T("W"),  rptLengthUnitTag, pDispUnits->SpanLength);
+   (*pTable)(0,col++) << COLHDR(_T("W"),  LengthUnitTag, pDispUnits->SpanLength);
 
    pTable->SetRowSpan(0,col,2);
-   (*pTable)(0,col++) << COLHDR(_T("ST"), rptLengthUnitTag, pDispUnits->ComponentDim);
+   (*pTable)(0,col++) << COLHDR(_T("ST"), LengthUnitTag, pDispUnits->ComponentDim);
 
    pTable->SetRowSpan(0,col,2);
-   (*pTable)(0,col++) << COLHDR(_T("SB"), rptLengthUnitTag, pDispUnits->ComponentDim);
+   (*pTable)(0,col++) << COLHDR(_T("SB"), LengthUnitTag, pDispUnits->ComponentDim);
 
    pTable->SetRowSpan(0,col,2);
-   (*pTable)(0,col++) << COLHDR(_T("FT"), rptLengthUnitTag, pDispUnits->ComponentDim);
+   (*pTable)(0,col++) << COLHDR(_T("FT"), LengthUnitTag, pDispUnits->ComponentDim);
 
    pTable->SetRowSpan(0,col,2);
-   (*pTable)(0,col++) << COLHDR(_T("FB"), rptLengthUnitTag, pDispUnits->ComponentDim);
+   (*pTable)(0,col++) << COLHDR(_T("FB"), LengthUnitTag, pDispUnits->ComponentDim);
 
    pTable->SetColumnSpan(0,col,3);
    (*pTable)(0,col) << _T("LEFT CANTILEVER");
-   (*pTable)(1,col++) << COLHDR(_T("EL"), rptLengthUnitTag, pDispUnits->SpanLength);
-   (*pTable)(1,col++) << COLHDR(_T("CL"), rptLengthUnitTag, pDispUnits->ComponentDim);
-   (*pTable)(1,col++) << COLHDR(_T("BL"), rptLengthUnitTag, pDispUnits->SpanLength);
+   (*pTable)(1,col++) << COLHDR(_T("EL"), LengthUnitTag, pDispUnits->SpanLength);
+   (*pTable)(1,col++) << COLHDR(_T("CL"), LengthUnitTag, pDispUnits->ComponentDim);
+   (*pTable)(1,col++) << COLHDR(_T("BL"), LengthUnitTag, pDispUnits->SpanLength);
 
    pTable->SetColumnSpan(0,col,3);
    (*pTable)(0,col) << _T("RIGHT CANTILEVER");
-   (*pTable)(1,col++) << COLHDR(_T("ER"), rptLengthUnitTag, pDispUnits->SpanLength);
-   (*pTable)(1,col++) << COLHDR(_T("CR"), rptLengthUnitTag, pDispUnits->ComponentDim);
-   (*pTable)(1,col++) << COLHDR(_T("BR"), rptLengthUnitTag, pDispUnits->SpanLength);
+   (*pTable)(1,col++) << COLHDR(_T("ER"), LengthUnitTag, pDispUnits->SpanLength);
+   (*pTable)(1,col++) << COLHDR(_T("CR"), LengthUnitTag, pDispUnits->ComponentDim);
+   (*pTable)(1,col++) << COLHDR(_T("BR"), LengthUnitTag, pDispUnits->SpanLength);
 
    pTable->SetColumnSpan(0,col,7);
    (*pTable)(0,col) << _T("PROPERTIES");
-   (*pTable)(1,col++) << COLHDR(_T("I"), rptLength4UnitTag, m_MomentOfInertia);
-   (*pTable)(1,col++) << COLHDR(_T("YT"), rptLengthUnitTag, pDispUnits->SpanLength);
-   (*pTable)(1,col++) << COLHDR(_T("YB"), rptLengthUnitTag, pDispUnits->SpanLength);
-   (*pTable)(1,col++) << COLHDR(_T("AREA"), rptLength2UnitTag, m_Area);
-   (*pTable)(1,col++) << COLHDR(_T("WEIGHT"), rptForcePerLengthUnitTag, pDispUnits->ForcePerLength);
-   (*pTable)(1,col++) << COLHDR(_T("ZT"), rptLength3UnitTag, m_SectionModulus);
-   (*pTable)(1,col++) << COLHDR(_T("ZB"), rptLength3UnitTag, m_SectionModulus);
+   (*pTable)(1,col++) << COLHDR(_T("I"), Length4UnitTag, m_MomentOfInertia);
+   (*pTable)(1,col++) << COLHDR(_T("YT"), LengthUnitTag, pDispUnits->SpanLength);
+   (*pTable)(1,col++) << COLHDR(_T("YB"), LengthUnitTag, pDispUnits->SpanLength);
+   (*pTable)(1,col++) << COLHDR(_T("AREA"), Length2UnitTag, m_Area);
+   (*pTable)(1,col++) << COLHDR(_T("WEIGHT"), ForcePerLengthUnitTag, pDispUnits->ForcePerLength);
+   (*pTable)(1,col++) << COLHDR(_T("ZT"), Length3UnitTag, m_SectionModulus);
+   (*pTable)(1,col++) << COLHDR(_T("ZB"), Length3UnitTag, m_SectionModulus);
 
    RowIndexType row = pTable->GetNumberOfHeaderRows();
    IndexType nProblems = m_pDoc->GetProblemCount();

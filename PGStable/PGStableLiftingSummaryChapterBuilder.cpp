@@ -24,6 +24,8 @@
 #include "PGStableLiftingSummaryChapterBuilder.h"
 #include <Reporter\Reporter.h>
 
+using namespace WBFL::Reporter;
+
 CPGStableLiftingSummaryChapterBuilder::CPGStableLiftingSummaryChapterBuilder(CPGStableDoc* pDoc)
 {
    m_pDoc = pDoc;
@@ -43,14 +45,14 @@ Uint16 CPGStableLiftingSummaryChapterBuilder::GetMaxLevel() const
    return 1;
 }
 
-rptChapter* CPGStableLiftingSummaryChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
+Chapter* CPGStableLiftingSummaryChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
 {
    GirderType girderType = m_pDoc->GetGirderType();
    WBFL::Stability::Girder girder = m_pDoc->GetGirder(girderType);
    WBFL::Stability::LiftingCheckArtifact artifact = m_pDoc->GetLiftingCheckArtifact();
    const WBFL::Stability::LiftingStabilityProblem& problem = m_pDoc->GetLiftingStabilityProblem();
 
-   rptChapter* pChapter = new rptChapter;
+   Chapter* pChapter = new Chapter;
    WBFL::Stability::LiftingStabilityReporter reporter;
    auto* pApp = EAFGetApp();
    reporter.BuildSpecCheckChapter(&girder,&problem,&artifact,pChapter,pApp->GetDisplayUnits());

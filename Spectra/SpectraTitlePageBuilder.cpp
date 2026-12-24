@@ -26,6 +26,8 @@
 #include <Reporter\Reporter.h>
 #include <MFCTools\VersionInfo.h>
 
+using namespace WBFL::Reporter;
+
 
 CSpectraTitlePageBuilder::CSpectraTitlePageBuilder(void)
 {
@@ -40,25 +42,25 @@ CSpectraTitlePageBuilder::~CSpectraTitlePageBuilder(void)
 {
 }
 
-rptChapter* CSpectraTitlePageBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec) const
+Chapter* CSpectraTitlePageBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec) const
 {
    AFX_MANAGE_STATE(AfxGetStaticModuleState());
 
-   rptChapter* pTitlePage = new rptChapter;
+   Chapter* pTitlePage = new Chapter;
 
-   rptParagraph* pPara = new rptParagraph(_T("BEToolboxReportTitle"));
+   Paragraph* pPara = new Paragraph(_T("BEToolboxReportTitle"));
    (*pTitlePage) << pPara;
    (*pPara) << _T("BEToolbox") << Super(symbol(TRADEMARK)) << rptNewLine;
 
-   pPara = new rptParagraph(_T("BEToolboxReportSubtitle"));
+   pPara = new Paragraph(_T("BEToolboxReportSubtitle"));
    *pTitlePage << pPara;
    (*pPara) << _T("Spectra") << rptNewLine;
 
-   pPara = new rptParagraph(_T("BEToolboxCopyright"));
+   pPara = new Paragraph(_T("BEToolboxCopyright"));
    *pTitlePage << pPara;
    *pPara << _T("Copyright ") << symbol(COPYRIGHT) << _T(" ") << WBFL::System::GetCurrentYear() << _T(", WSDOT, All Rights Reserved") << rptNewLine;
 
-   pPara = new rptParagraph(_T("BEToolboxReportSubtitle"));
+   pPara = new Paragraph(_T("BEToolboxReportSubtitle"));
    *pTitlePage << pPara;
 
    CVersionInfo verInfo;
@@ -85,7 +87,7 @@ rptChapter* CSpectraTitlePageBuilder::Build(const std::shared_ptr<const WBFL::Re
 
    *pPara << rptNewLine;
 
-   *pPara << rptRcImage(std::_tstring(rptStyleManager::GetImagePath()) + _T("Spectra.png"));
+   *pPara << Image(std::_tstring(StyleManager::GetImagePath()) + _T("Spectra.png"));
 
    (*pPara) << rptNewPage;
 

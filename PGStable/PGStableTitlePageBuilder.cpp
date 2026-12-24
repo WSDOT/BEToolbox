@@ -27,6 +27,8 @@
 #include <MFCTools\VersionInfo.h>
 #include "PGStableDoc.h"
 
+using namespace WBFL::Reporter;
+
 CPGStableTitlePageBuilder::CPGStableTitlePageBuilder()
 {
 }
@@ -40,25 +42,25 @@ CPGStableTitlePageBuilder::~CPGStableTitlePageBuilder(void)
 {
 }
 
-rptChapter* CPGStableTitlePageBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec) const
+Chapter* CPGStableTitlePageBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec) const
 {
    AFX_MANAGE_STATE(AfxGetStaticModuleState());
 
-   rptChapter* pTitlePage = new rptChapter;
+   Chapter* pTitlePage = new Chapter;
 
-   rptParagraph* pPara = new rptParagraph(_T("BEToolboxReportTitle"));
+   Paragraph* pPara = new Paragraph(_T("BEToolboxReportTitle"));
    (*pTitlePage) << pPara;
    (*pPara) << _T("PGStable") << Super(symbol(TRADEMARK)) << rptNewLine;
 
-   pPara = new rptParagraph(_T("BEToolboxReportSubtitle"));
+   pPara = new Paragraph(_T("BEToolboxReportSubtitle"));
    *pTitlePage << pPara;
    (*pPara) << _T("Prestressed Girder Stability Analysis") << rptNewLine;
 
-   pPara = new rptParagraph(_T("BEToolboxCopyright"));
+   pPara = new Paragraph(_T("BEToolboxCopyright"));
    *pTitlePage << pPara;
    *pPara << _T("Copyright ") << symbol(COPYRIGHT) << _T(" ") << WBFL::System::GetCurrentYear() << _T(", WSDOT, All Rights Reserved") << rptNewLine;
 
-   pPara = new rptParagraph(_T("BEToolboxReportSubtitle"));
+   pPara = new Paragraph(_T("BEToolboxReportSubtitle"));
    *pTitlePage << pPara;
 
    CVersionInfo verInfo;
@@ -87,13 +89,13 @@ rptChapter* CPGStableTitlePageBuilder::Build(const std::shared_ptr<const WBFL::R
 
    // Not doing a report cover image, but if we wanted to, here is the code
    //CString strImage;
-   //strImage.Format(_T("%s%s"),rptStyleManager::GetImagePath(),m_Type == LIFTING_REPORT ? _T("PGStableLifting.png") : _T("PGStableHauling.png"));
-   //*pPara << rptRcImage(strImage.GetBuffer()) << rptNewLine;
+   //strImage.Format(_T("%s%s"),StyleManager::GetImagePath(),m_Type == LIFTING_REPORT ? _T("PGStableLifting.png") : _T("PGStableHauling.png"));
+   //*pPara << Image(strImage.GetBuffer()) << rptNewLine;
 
-   pPara = new rptParagraph(_T("BEToolboxPrintOnly"));
+   pPara = new Paragraph(_T("BEToolboxPrintOnly"));
    *pTitlePage << pPara;
 
-   rptRcTable* pPropertiesTable = rptStyleManager::CreateTableNoHeading(2,_T("Project Properties"));
+   Table* pPropertiesTable = StyleManager::CreateTableNoHeading(2,_T("Project Properties"));
    *pPara << pPropertiesTable << rptNewLine;
 
    CPGStableDoc* pDoc = (CPGStableDoc*)EAFGetDocument();

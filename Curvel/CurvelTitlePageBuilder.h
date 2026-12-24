@@ -31,7 +31,7 @@ public:
    CCurvelTitlePageBuilder(const CCurvelTitlePageBuilder& other);
    ~CCurvelTitlePageBuilder(void);
 
-   virtual rptChapter* Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec) const override;
+   virtual WBFL::Reporter::Chapter* Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec) const override;
 
    virtual std::unique_ptr<WBFL::ReportMgr::TitlePageBuilder> Clone() const override;
 

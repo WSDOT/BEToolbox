@@ -30,6 +30,8 @@
 #include "PGStableEffectivePrestressDlg.h"
 #include <MFCTools\MFCTools.h>
 
+using namespace WBFL::Reporter;
+
 // CPGStableLiftingView
 
 IMPLEMENT_DYNCREATE(CPGStableLiftingView, CPGStableFormView)
@@ -452,7 +454,7 @@ void CPGStableLiftingView::RefreshReport()
    // refresh the report
    m_pRptSpec = m_pBrowser->GetReportSpecification();
    std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pBuilder = pDoc->GetReportManager()->FindReportBuilder( m_pRptSpec->GetReportName() );
-   std::shared_ptr<rptReport> pReport = pBuilder->CreateReport( m_pRptSpec );
+   std::shared_ptr<Report> pReport = pBuilder->CreateReport( m_pRptSpec );
    m_pBrowser->UpdateReport( pReport, true );
 
 }

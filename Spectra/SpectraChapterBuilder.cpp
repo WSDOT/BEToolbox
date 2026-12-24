@@ -25,6 +25,8 @@
 #include <Reporter\Reporter.h>
 #include <Graphing/GraphXY.h>
 
+using namespace WBFL::Reporter;
+
 CSpectraChapterBuilder::CSpectraChapterBuilder(CSpectraDoc* pDoc)
 {
    m_pDoc = pDoc;
@@ -48,29 +50,29 @@ Uint16 CSpectraChapterBuilder::GetMaxLevel() const
    return 1;
 }
 
-rptChapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
+Chapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
 {
    Float64 lat,lng;
    m_pDoc->GetLocation(&lat,&lng);
    SiteClass siteClass = m_pDoc->GetSiteClass();
    SpecificationType specType = m_pDoc->GetSpecification();
 
-   rptRcScalar scalar;
+   Scalar scalar;
    scalar.SetFormat(WBFL::System::NumericFormatTool::Format::Fixed);
    scalar.SetWidth(6);
    scalar.SetPrecision(3);
 
-   rptRcScalar table_value;
+   Scalar table_value;
    table_value.SetFormat(WBFL::System::NumericFormatTool::Format::Fixed);
    table_value.SetWidth(4);
    table_value.SetPrecision(1);
 
    std::_tstring strSiteClass[] = {_T("A"), _T("B"), _T("C"), _T("D"), _T("E"), _T("F")};
 
-   rptChapter* pChapter = new rptChapter;
-   rptParagraph* pPara;
+   Chapter* pChapter = new Chapter;
+   Paragraph* pPara;
 
-   pPara = new rptParagraph;
+   pPara = new Paragraph;
    (*pChapter) << pPara;
 
    CResponseSpectra spectra;
@@ -97,7 +99,7 @@ rptChapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::Repo
       (*pPara) << _T("Seismic hazard maps are for Site Class B. Adjustments for other Site Classes are made as needed.") << rptNewLine;
    }
 
-   rptRcTable* pTable = rptStyleManager::CreateDefaultTable(3);
+   Table* pTable = StyleManager::CreateDefaultTable(3);
    (*pPara) << pTable << rptNewLine;
    (*pTable)(0,0) << _T("Period") << rptNewLine << _T("(sec)");
    (*pTable)(0,1) << _T("Sa") << rptNewLine << _T("(g)");
@@ -135,7 +137,7 @@ rptChapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::Repo
    ColumnIndexType nColumns = (specType == WSDOT_BDM ? 6 : 5) + 1;
 
    (*pPara) << _T("Values of Site Coefficient, ") << Sub2(_T("F"), _T("pga")) << _T(", for Peak Ground Acceleration") << rptNewLine;
-   rptRcTable* pZeroPeriodTable = rptStyleManager::CreateDefaultTable(nColumns);
+   Table* pZeroPeriodTable = StyleManager::CreateDefaultTable(nColumns);
    (*pPara) << pZeroPeriodTable << rptNewLine;
    (*pPara) << _T("For Site Class ") << strSiteClass[siteClass];
    if (specType != WSDOT_BDM)
@@ -148,8 +150,8 @@ rptChapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::Repo
 
    for ( ColumnIndexType colIdx = 0; colIdx < nColumns; colIdx++ )
    {
-      pZeroPeriodTable->SetColumnStyle(colIdx,rptStyleManager::GetTableCellStyle(CJ_CENTER));
-      pZeroPeriodTable->SetStripeRowColumnStyle(colIdx,rptStyleManager::GetTableStripeRowCellStyle(CJ_CENTER));
+      pZeroPeriodTable->SetColumnStyle(colIdx,StyleManager::GetTableCellStyle(CJ_CENTER));
+      pZeroPeriodTable->SetStripeRowColumnStyle(colIdx,StyleManager::GetTableStripeRowCellStyle(CJ_CENTER));
    }
 
    pZeroPeriodTable->SetNumberOfHeaderRows(2);
@@ -177,7 +179,7 @@ rptChapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::Repo
 
 
    (*pPara) << _T("Values for Site Coefficient, ") << Sub2(_T("F"), _T("a")) << _T(", for 0.2 sec Period Spectral Acceleration") << rptNewLine;
-   rptRcTable* pShortPeriodTable = rptStyleManager::CreateDefaultTable(nColumns);
+   Table* pShortPeriodTable = StyleManager::CreateDefaultTable(nColumns);
    (*pPara) << pShortPeriodTable << rptNewLine;
    (*pPara) << _T("For Site Class ") << strSiteClass[siteClass];
    if (specType != WSDOT_BDM)
@@ -189,8 +191,8 @@ rptChapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::Repo
 
    for (ColumnIndexType colIdx = 0; colIdx < nColumns; colIdx++)
    {
-      pShortPeriodTable->SetColumnStyle(colIdx, rptStyleManager::GetTableCellStyle(CJ_CENTER));
-      pShortPeriodTable->SetStripeRowColumnStyle(colIdx, rptStyleManager::GetTableStripeRowCellStyle(CJ_CENTER));
+      pShortPeriodTable->SetColumnStyle(colIdx, StyleManager::GetTableCellStyle(CJ_CENTER));
+      pShortPeriodTable->SetStripeRowColumnStyle(colIdx, StyleManager::GetTableStripeRowCellStyle(CJ_CENTER));
    }
    pShortPeriodTable->SetNumberOfHeaderRows(2);
    pShortPeriodTable->SetRowSpan(0, 0, 2);
@@ -215,7 +217,7 @@ rptChapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::Repo
    }
 
    (*pPara) << _T("Values of Site Coefficient, ") << Sub2(_T("F"), _T("v")) << _T(", for 1.0 sec Period Spectral Acceleration") << rptNewLine;
-   rptRcTable* pLongPeriodTable = rptStyleManager::CreateDefaultTable(nColumns);
+   Table* pLongPeriodTable = StyleManager::CreateDefaultTable(nColumns);
    (*pPara) << pLongPeriodTable << rptNewLine;
    (*pPara) << _T("For Site Class ") << strSiteClass[siteClass];
    if (specType != WSDOT_BDM)
@@ -227,8 +229,8 @@ rptChapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::Repo
 
    for (ColumnIndexType colIdx = 0; colIdx < nColumns; colIdx++)
    {
-      pLongPeriodTable->SetColumnStyle(colIdx, rptStyleManager::GetTableCellStyle(CJ_CENTER));
-      pLongPeriodTable->SetStripeRowColumnStyle(colIdx, rptStyleManager::GetTableStripeRowCellStyle(CJ_CENTER));
+      pLongPeriodTable->SetColumnStyle(colIdx, StyleManager::GetTableCellStyle(CJ_CENTER));
+      pLongPeriodTable->SetStripeRowColumnStyle(colIdx, StyleManager::GetTableStripeRowCellStyle(CJ_CENTER));
    }
    pLongPeriodTable->SetNumberOfHeaderRows(2);
    pLongPeriodTable->SetRowSpan(0, 0, 2);
@@ -304,7 +306,7 @@ rptChapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::Repo
    (*pPara) << Sub2(_T("T"),_T("s")) << _T(" = ") << Sub2(_T("S"),_T("D1")) << _T("/") << Sub2(_T("S"),_T("DS")) << _T(" = (") << scalar.SetValue(spectra.GetSd1()) << _T(")/(") << scalar.SetValue(spectra.GetSds()) << _T(") = ") << scalar.SetValue(spectra.GetTs()) << _T(" sec") << rptNewLine;
 
    (*pPara) << rptNewPage;
-   pPara = new rptParagraph; // create a new paragraph after a page break.
+   pPara = new Paragraph; // create a new paragraph after a page break.
    (*pChapter) << pPara;
 
    if (specType == AASHTO_LRFD)
@@ -315,9 +317,9 @@ rptChapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::Repo
    {
       (*pPara) << _T("Partitions for Seismic Design Categories A, B, C, and D") << rptNewLine;
    }
-   pTable = rptStyleManager::CreateDefaultTable(2);
-   pTable->SetColumnStyle(1,rptStyleManager::GetTableCellStyle(CJ_CENTER));
-   pTable->SetStripeRowColumnStyle(1,rptStyleManager::GetTableStripeRowCellStyle(CJ_CENTER));
+   pTable = StyleManager::CreateDefaultTable(2);
+   pTable->SetColumnStyle(1,StyleManager::GetTableCellStyle(CJ_CENTER));
+   pTable->SetStripeRowColumnStyle(1,StyleManager::GetTableStripeRowCellStyle(CJ_CENTER));
 
    (*pPara) << pTable << rptNewLine;
    (*pTable)(0,0) << Sub2(_T("S"),_T("D1"));
@@ -382,11 +384,11 @@ rptChapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::Repo
 
    (*pPara) << rptNewLine;
 
-   rptRcTable* pLayoutTable = rptStyleManager::CreateLayoutTable(2);
+   Table* pLayoutTable = StyleManager::CreateLayoutTable(2);
    (*pPara) << pLayoutTable << rptNewLine;
 
    pPara = &(*pLayoutTable)(0,0);
-   pTable = rptStyleManager::CreateDefaultTable(3);
+   pTable = StyleManager::CreateDefaultTable(3);
    *pPara << pTable << rptNewLine;
    (*pTable)(0,0) << _T("Period, T") << rptNewLine << _T("(sec)");
    (*pTable)(0,1) << _T("Sa") << rptNewLine << _T("(g)");
@@ -426,7 +428,7 @@ rptChapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::Repo
    return pChapter;
 }
 
-rptRcImage* CSpectraChapterBuilder::CreateImage(const std::vector<std::pair<Float64,Float64>>& values) const
+Image* CSpectraChapterBuilder::CreateImage(const std::vector<std::pair<Float64,Float64>>& values) const
 {
    CImage image;
    image.Create(500,500,32);
@@ -541,6 +543,6 @@ rptRcImage* CSpectraChapterBuilder::CreateImage(const std::vector<std::pair<Floa
 
    image.Save(strFilename.c_str(),Gdiplus::ImageFormatPNG);
 
-   rptRcImage* pImage = new rptRcImage(strFilename.c_str(),rptRcImage::Baseline,rptRcImage::Left);
+   Image* pImage = new Image(strFilename.c_str(),Image::Baseline,Image::Left);
    return pImage;
 }

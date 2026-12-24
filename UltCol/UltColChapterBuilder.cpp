@@ -26,6 +26,8 @@
 #include <Reporter\Reporter.h>
 #include <Graphing/GraphXY.h>
 
+using namespace WBFL::Reporter;
+
 CUltColChapterBuilder::CUltColChapterBuilder(CUltColDoc* pDoc)
 {
    m_pDoc = pDoc;
@@ -49,15 +51,15 @@ Uint16 CUltColChapterBuilder::GetMaxLevel() const
    return 1;
 }
 
-rptChapter* CUltColChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
+Chapter* CUltColChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
 {
-   rptChapter* pChapter = new rptChapter;
-   rptParagraph* pPara;
+   Chapter* pChapter = new Chapter;
+   Paragraph* pPara;
 
-   pPara = new rptParagraph;
+   pPara = new Paragraph;
    (*pChapter) << pPara;
 
-   rptRcTable* pLayoutTable = rptStyleManager::CreateLayoutTable(2);
+   Table* pLayoutTable = StyleManager::CreateLayoutTable(2);
    (*pPara) << pLayoutTable;
 
    //
@@ -66,10 +68,10 @@ rptChapter* CUltColChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
    CEAFApp* pApp = EAFGetApp();
    const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
 
-   INIT_UV_PROTOTYPE( rptLengthUnitValue,  length, pDispUnits->ComponentDim, true);
-   INIT_UV_PROTOTYPE( rptAreaUnitValue,    area,   pDispUnits->Area,         true);
-   INIT_UV_PROTOTYPE( rptStressUnitValue,  stress, pDispUnits->Stress,       true);
-   INIT_UV_PROTOTYPE( rptStressUnitValue,  modE,   pDispUnits->ModE,         true);
+   INIT_UV_PROTOTYPE( LengthUnitValue,  length, pDispUnits->ComponentDim, true);
+   INIT_UV_PROTOTYPE( AreaUnitValue,    area,   pDispUnits->Area,         true);
+   INIT_UV_PROTOTYPE( StressUnitValue,  stress, pDispUnits->Stress,       true);
+   INIT_UV_PROTOTYPE( StressUnitValue,  modE,   pDispUnits->ModE,         true);
 
    WBFL::RCSection::CircularColumn column;
    Float64 ecl, etl;
@@ -105,17 +107,17 @@ rptChapter* CUltColChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
    //
    // Create the table
    //
-   INIT_UV_PROTOTYPE( rptForceUnitValue,  axial,  pDispUnits->GeneralForce, false);
-   INIT_UV_PROTOTYPE( rptMomentUnitValue, moment, pDispUnits->Moment,  false);
+   INIT_UV_PROTOTYPE( ForceUnitValue,  axial,  pDispUnits->GeneralForce, false);
+   INIT_UV_PROTOTYPE( MomentUnitValue, moment, pDispUnits->Moment,  false);
 
-   rptRcTable* pTable = rptStyleManager::CreateDefaultTable(5);
+   Table* pTable = StyleManager::CreateDefaultTable(5);
    (*pLayoutTable)(0,0) << pTable;
 
-   (*pTable)(0,0) << COLHDR(Sub2(_T("M"),_T("n")), rptMomentUnitTag, pDispUnits->Moment);
-   (*pTable)(0,1) << COLHDR(Sub2(_T("P"),_T("n")), rptForceUnitTag,  pDispUnits->GeneralForce);
+   (*pTable)(0,0) << COLHDR(Sub2(_T("M"),_T("n")), MomentUnitTag, pDispUnits->Moment);
+   (*pTable)(0,1) << COLHDR(Sub2(_T("P"),_T("n")), ForceUnitTag,  pDispUnits->GeneralForce);
    (*pTable)(0,2) << symbol(phi);
-   (*pTable)(0,3) << COLHDR(symbol(phi) << Sub2(_T("M"),_T("n")), rptMomentUnitTag, pDispUnits->Moment);
-   (*pTable)(0,4) << COLHDR(symbol(phi) << Sub2(_T("P"),_T("n")), rptForceUnitTag,  pDispUnits->GeneralForce);
+   (*pTable)(0,3) << COLHDR(symbol(phi) << Sub2(_T("M"),_T("n")), MomentUnitTag, pDispUnits->Moment);
+   (*pTable)(0,4) << COLHDR(symbol(phi) << Sub2(_T("P"),_T("n")), ForceUnitTag,  pDispUnits->GeneralForce);
 
 
    RowIndexType row = pTable->GetNumberOfHeaderRows();
@@ -148,7 +150,7 @@ rptChapter* CUltColChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
    return pChapter;
 }
 
-rptRcImage* CUltColChapterBuilder::CreateImage(const std::vector<std::pair<Float64, Float64>>& unfactored,const std::vector<std::pair<Float64, Float64>>& factored) const
+Image* CUltColChapterBuilder::CreateImage(const std::vector<std::pair<Float64, Float64>>& unfactored,const std::vector<std::pair<Float64, Float64>>& factored) const
 {
    CEAFApp* pApp = EAFGetApp();
    const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
@@ -282,6 +284,6 @@ rptRcImage* CUltColChapterBuilder::CreateImage(const std::vector<std::pair<Float
 
    image.Save(strFilename.c_str(),Gdiplus::ImageFormatPNG);
 
-   rptRcImage* pImage = new rptRcImage(strFilename.c_str(),rptRcImage::Baseline,rptRcImage::Right);
+   Image* pImage = new Image(strFilename.c_str(),Image::Baseline,Image::Right);
    return pImage;
 }

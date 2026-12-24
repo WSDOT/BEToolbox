@@ -24,6 +24,8 @@
 #include "GirCompChapterBuilder.h"
 #include <Reporter\Reporter.h>
 
+using namespace WBFL::Reporter;
+
 
 CGirCompChapterBuilder::CGirCompChapterBuilder(CGirCompDoc* pDoc) :
 m_Length(WBFL::Units::Measure::Inch,0.001,6,2),
@@ -53,16 +55,16 @@ Uint16 CGirCompChapterBuilder::GetMaxLevel() const
    return 1;
 }
 
-rptChapter* CGirCompChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
+Chapter* CGirCompChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
 {
-   rptChapter* pChapter = new rptChapter;
-   rptParagraph* pPara;
+   Chapter* pChapter = new Chapter;
+   Paragraph* pPara;
 
    // NOTE: need to update if the section properties are computed.... problem count can be non-zero
    // and still need an update
    if ( m_pDoc->GetProblemCount() == 0 )
    {
-       pPara = new rptParagraph;
+       pPara = new Paragraph;
       (*pChapter) << pPara;
       *pPara << _T("Press the Update button to compute the section properties") << rptNewLine;
       return pChapter;
@@ -80,7 +82,7 @@ rptChapter* CGirCompChapterBuilder::Build(const std::shared_ptr<const WBFL::Repo
    IndexType nProblems = m_pDoc->GetProblemCount();
    for ( IndexType idx = 0; idx < nProblems; idx++ )
    {
-      pPara = new rptParagraph(rptStyleManager::GetHeadingStyle());
+      pPara = new Paragraph(StyleManager::GetHeadingStyle());
       (*pChapter) << pPara;
 
       *pPara << _T("Problem No. ") << (idx+1) << rptNewLine;
@@ -104,7 +106,7 @@ rptChapter* CGirCompChapterBuilder::Build(const std::shared_ptr<const WBFL::Repo
          ATLASSERT(false); // is this a new section type?
       }
 
-      pPara = new rptParagraph;
+      pPara = new Paragraph;
       (*pChapter) << pPara;
       *pPara << rptNewPage;
    }
@@ -112,15 +114,15 @@ rptChapter* CGirCompChapterBuilder::Build(const std::shared_ptr<const WBFL::Repo
    return pChapter;
 }
 
-void CGirCompChapterBuilder::ReportRolledSectionProperties(rptChapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions) const
+void CGirCompChapterBuilder::ReportRolledSectionProperties(Chapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions) const
 {
-   rptParagraph* pPara = new rptParagraph;
+   Paragraph* pPara = new Paragraph;
    *pChapter << pPara;
 
-   INIT_UV_PROTOTYPE( rptLengthUnitValue,  length,          m_Length,          true);
-   INIT_UV_PROTOTYPE( rptLength2UnitValue, area,            m_Area,            true);
-   INIT_UV_PROTOTYPE( rptLength4UnitValue, momentOfInertia, m_MomentOfInertia, true);
-   INIT_UV_PROTOTYPE( rptLength3UnitValue, sectionModulus,  m_SectionModulus,  true);
+   INIT_UV_PROTOTYPE( LengthUnitValue,  length,          m_Length,          true);
+   INIT_UV_PROTOTYPE( Length2UnitValue, area,            m_Area,            true);
+   INIT_UV_PROTOTYPE( Length4UnitValue, momentOfInertia, m_MomentOfInertia, true);
+   INIT_UV_PROTOTYPE( Length3UnitValue, sectionModulus,  m_SectionModulus,  true);
 
 
    *pPara << _T("Rolled Beam Section Properties (") << dimensions.RolledSectionName << _T(")") << rptNewLine;
@@ -137,15 +139,15 @@ void CGirCompChapterBuilder::ReportRolledSectionProperties(rptChapter* pChapter,
    ReportCompositeSectionProperties(pChapter,idx,dimensions,2);
 }
 
-void CGirCompChapterBuilder::ReportGeneralSectionProperties(rptChapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions) const
+void CGirCompChapterBuilder::ReportGeneralSectionProperties(Chapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions) const
 {
-   rptParagraph* pPara = new rptParagraph;
+   Paragraph* pPara = new Paragraph;
    *pChapter << pPara;
 
-   INIT_UV_PROTOTYPE( rptLengthUnitValue,  length,          m_Length,          true);
-   INIT_UV_PROTOTYPE( rptLength2UnitValue, area,            m_Area,            true);
-   INIT_UV_PROTOTYPE( rptLength4UnitValue, momentOfInertia, m_MomentOfInertia, true);
-   INIT_UV_PROTOTYPE( rptLength3UnitValue, sectionModulus,  m_SectionModulus,  true);
+   INIT_UV_PROTOTYPE( LengthUnitValue,  length,          m_Length,          true);
+   INIT_UV_PROTOTYPE( Length2UnitValue, area,            m_Area,            true);
+   INIT_UV_PROTOTYPE( Length4UnitValue, momentOfInertia, m_MomentOfInertia, true);
+   INIT_UV_PROTOTYPE( Length3UnitValue, sectionModulus,  m_SectionModulus,  true);
 
 
    *pPara << _T("General Beam Section Properties") << rptNewLine;
@@ -162,15 +164,15 @@ void CGirCompChapterBuilder::ReportGeneralSectionProperties(rptChapter* pChapter
    ReportCompositeSectionProperties(pChapter,idx,dimensions,2);
 }
 
-void CGirCompChapterBuilder::ReportBuiltUpSectionProperties(rptChapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions) const
+void CGirCompChapterBuilder::ReportBuiltUpSectionProperties(Chapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions) const
 {
-   rptParagraph* pPara = new rptParagraph;
+   Paragraph* pPara = new Paragraph;
    *pChapter << pPara;
 
-   INIT_UV_PROTOTYPE( rptLengthUnitValue,  length,          m_Length,          true);
-   INIT_UV_PROTOTYPE( rptLength2UnitValue, area,            m_Area,            true);
-   INIT_UV_PROTOTYPE( rptLength4UnitValue, momentOfInertia, m_MomentOfInertia, true);
-   INIT_UV_PROTOTYPE( rptLength3UnitValue, sectionModulus,  m_SectionModulus,  true);
+   INIT_UV_PROTOTYPE( LengthUnitValue,  length,          m_Length,          true);
+   INIT_UV_PROTOTYPE( Length2UnitValue, area,            m_Area,            true);
+   INIT_UV_PROTOTYPE( Length4UnitValue, momentOfInertia, m_MomentOfInertia, true);
+   INIT_UV_PROTOTYPE( Length3UnitValue, sectionModulus,  m_SectionModulus,  true);
 
 
    *pPara << _T("Built-Up Beam Dimensions") << rptNewLine;
@@ -199,7 +201,7 @@ void CGirCompChapterBuilder::ReportBuiltUpSectionProperties(rptChapter* pChapter
    Float64 St = IsZero(Yt) ? 0 : Ix/Yt;
    Float64 Sb = IsZero(Yb) ? 0 : Ix/Yb;
 
-   pPara = new rptParagraph;
+   pPara = new Paragraph;
    *pChapter << pPara;
    *pPara << _T("Girder Properties") << rptNewLine;
    *pPara << Sub2(_T("I"),_T("g")) << _T(" = ") << momentOfInertia.SetValue(Ix) << _T(" ");
@@ -218,15 +220,15 @@ void CGirCompChapterBuilder::ReportBuiltUpSectionProperties(rptChapter* pChapter
    ReportCompositeSectionProperties(pChapter,idx,dimensions,2);
 }
 
-void CGirCompChapterBuilder::ReportCompositeSectionProperties(rptChapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions,int n) const
+void CGirCompChapterBuilder::ReportCompositeSectionProperties(Chapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions,int n) const
 {
-   rptParagraph* pPara = new rptParagraph;
+   Paragraph* pPara = new Paragraph;
    *pChapter << pPara;
 
-   INIT_UV_PROTOTYPE( rptLengthUnitValue,  length,          m_Length,          true);
-   INIT_UV_PROTOTYPE( rptLength2UnitValue, area,            m_Area,            true);
-   INIT_UV_PROTOTYPE( rptLength4UnitValue, momentOfInertia, m_MomentOfInertia, true);
-   INIT_UV_PROTOTYPE( rptLength3UnitValue, sectionModulus,  m_SectionModulus,  true);
+   INIT_UV_PROTOTYPE( LengthUnitValue,  length,          m_Length,          true);
+   INIT_UV_PROTOTYPE( Length2UnitValue, area,            m_Area,            true);
+   INIT_UV_PROTOTYPE( Length4UnitValue, momentOfInertia, m_MomentOfInertia, true);
+   INIT_UV_PROTOTYPE( Length3UnitValue, sectionModulus,  m_SectionModulus,  true);
    
    Float64 N;
    if ( n == 0 )

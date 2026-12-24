@@ -26,6 +26,8 @@
 
 #include <Math\QuadraticSolver.h>
 
+using namespace WBFL::Reporter;
+
 IDType g_SurfaceID = 999;
 
 
@@ -55,16 +57,16 @@ Uint16 CCurvelChapterBuilder::GetMaxLevel() const
    return 1;
 }
 
-rptChapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
+Chapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
 {
    auto pTheRptSpec = std::dynamic_pointer_cast<const CCurvelReportSpecification>(pRptSpec);
    Init(pTheRptSpec);
 
    CEAFApp* pApp = EAFGetApp();
    const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
-   INIT_UV_PROTOTYPE( rptLengthUnitValue,  alignment,  pDispUnits->AlignmentLength, true);
+   INIT_UV_PROTOTYPE( LengthUnitValue,  alignment,  pDispUnits->AlignmentLength, true);
 
-   rptRcScalar scalar;
+   Scalar scalar;
    scalar.SetWidth(7);
    scalar.SetPrecision(4);
    scalar.SetFormat(WBFL::System::NumericFormatTool::Format::Fixed);
@@ -72,14 +74,14 @@ rptChapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
 
    std::_tstring strSlopeTag = pDispUnits->AlignmentLength.UnitOfMeasure.UnitTag();
 
-   rptChapter* pChapter = new rptChapter;
-   rptParagraph* pPara;
+   Chapter* pChapter = new Chapter;
+   Paragraph* pPara;
 
-   pPara = new rptParagraph(rptStyleManager::GetHeadingStyle());
+   pPara = new Paragraph(StyleManager::GetHeadingStyle());
    (*pChapter) << pPara;
    *pPara << _T("Vertical Curve Data");
 
-   pPara = new rptParagraph;
+   pPara = new Paragraph;
    (*pChapter) << pPara;
 
    Float64 g1,g2,pviStation,pviElevation,length;
@@ -89,7 +91,7 @@ rptChapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
 
    bool bCorrectForSuperelevation = pTheRptSpec->CorrectForSuperelevation();
 
-   *pPara << _T("PVI Station = ") << rptRcStation(pviStation,&pDispUnits->StationFormat);
+   *pPara << _T("PVI Station = ") << WBFL::Reporter::Station(pviStation,&pDispUnits->StationFormat);
    *pPara << _T(" ");
    *pPara << _T("PVI Elevation = ") << alignment.SetValue(pviElevation) << rptNewLine;
 
@@ -101,14 +103,14 @@ rptChapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
 
    if ( pTheRptSpec->CorrectForSuperelevation() )
    {
-      pPara = new rptParagraph(rptStyleManager::GetHeadingStyle());
+      pPara = new Paragraph(StyleManager::GetHeadingStyle());
       (*pChapter) << pPara;
       *pPara << _T("Superelevation Data");
 
-      pPara = new rptParagraph;
+      pPara = new Paragraph;
       (*pChapter) << pPara;
 
-      rptRcTable* pTable = rptStyleManager::CreateDefaultTable(3);
+      Table* pTable = StyleManager::CreateDefaultTable(3);
       *pPara << pTable << rptNewLine;
 
       *pPara << _T("The profile grade point is ") << RPT_OFFSET(pTheRptSpec->GetProfileGradeOffset(),alignment) << _T(" of crown point");
@@ -121,7 +123,7 @@ rptChapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
       RowIndexType row = pTable->GetNumberOfHeaderRows();
       for ( IndexType idx = 0; idx < 3; idx++,row++ )
       {
-         (*pTable)(row,0) << rptRcStation(pTheRptSpec->GetSuperelevationPoint(idx).Station,&pDispUnits->StationFormat);
+         (*pTable)(row,0) << WBFL::Reporter::Station(pTheRptSpec->GetSuperelevationPoint(idx).Station,&pDispUnits->StationFormat);
          (*pTable)(row,1) << scalar.SetValue(pTheRptSpec->GetSuperelevationPoint(idx).LeftSlope);
          (*pTable)(row,2) << scalar.SetValue(pTheRptSpec->GetSuperelevationPoint(idx).RightSlope);
       }
@@ -129,27 +131,27 @@ rptChapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
 
    alignment.ShowUnitTag(false);
 
-   pPara = new rptParagraph(rptStyleManager::GetHeadingStyle());
+   pPara = new Paragraph(StyleManager::GetHeadingStyle());
    (*pChapter) << pPara;
    *pPara << _T("Vertical Curve Elevations");
 
-   pPara = new rptParagraph;
+   pPara = new Paragraph;
    (*pChapter) << pPara;
 
-   rptRcTable* pTable = rptStyleManager::CreateDefaultTable(bCorrectForSuperelevation ? 8 : 4);
+   Table* pTable = StyleManager::CreateDefaultTable(bCorrectForSuperelevation ? 8 : 4);
    *pPara << pTable << rptNewLine;
 
 
    ColumnIndexType col = 0;
    (*pTable)(0,col++) << _T("");
    (*pTable)(0,col++) << _T("Station");
-   (*pTable)(0,col++) << COLHDR(_T("Profile") << rptNewLine << _T("Grade") << rptNewLine << _T("Elevation"),rptLengthUnitTag,pDispUnits->AlignmentLength);
+   (*pTable)(0,col++) << COLHDR(_T("Profile") << rptNewLine << _T("Grade") << rptNewLine << _T("Elevation"),LengthUnitTag,pDispUnits->AlignmentLength);
    (*pTable)(0,col++) << _T("Grade") << rptNewLine << _T("(%)");
 
    if ( bCorrectForSuperelevation )
    {
-      (*pTable)(0,col++) << COLHDR(_T("Offset") << rptNewLine << _T("from") << rptNewLine << _T("Crown"),rptLengthUnitTag,pDispUnits->AlignmentLength);
-      (*pTable)(0,col++) << COLHDR(_T("Crown") << rptNewLine << _T("Offset") << rptNewLine << _T("Elevation"),rptLengthUnitTag,pDispUnits->AlignmentLength);
+      (*pTable)(0,col++) << COLHDR(_T("Offset") << rptNewLine << _T("from") << rptNewLine << _T("Crown"),LengthUnitTag,pDispUnits->AlignmentLength);
+      (*pTable)(0,col++) << COLHDR(_T("Crown") << rptNewLine << _T("Offset") << rptNewLine << _T("Elevation"),LengthUnitTag,pDispUnits->AlignmentLength);
       (*pTable)(0,col++) << _T("Crown") << rptNewLine << _T("Slope") << rptNewLine << _T("Left") << rptNewLine << _T("(") << strSlopeTag << _T("\\") << strSlopeTag << _T(")");
       (*pTable)(0,col++) << _T("Crown") << rptNewLine << _T("Slope") << rptNewLine << _T("Right") << rptNewLine << _T("(") << strSlopeTag << _T("\\") << strSlopeTag << _T(")");
    }
@@ -172,7 +174,7 @@ rptChapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
 
    col = 0;
    (*pTable)(row,col++) << _T("BVC");
-   (*pTable)(row,col++) << rptRcStation(bvcStationValue,&pDispUnits->StationFormat);
+   (*pTable)(row,col++) << WBFL::Reporter::Station(bvcStationValue,&pDispUnits->StationFormat);
 
    (*pTable)(row,col++) << alignment.SetValue(bvcElevation);
 
@@ -212,7 +214,7 @@ rptChapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
 
    col = 0;
    (*pTable)(row,col++) << _T("EVC");
-   (*pTable)(row,col++) << rptRcStation(evcStationValue,&pDispUnits->StationFormat);
+   (*pTable)(row,col++) << WBFL::Reporter::Station(evcStationValue,&pDispUnits->StationFormat);
 
    (*pTable)(row,col++) << alignment.SetValue(evcElevation);
 
@@ -251,7 +253,7 @@ rptChapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
 
    col = 0;
    (*pTable)(row,col++) << _T("Low");
-   (*pTable)(row,col++) << rptRcStation(lpStationValue,&pDispUnits->StationFormat);
+   (*pTable)(row,col++) << WBFL::Reporter::Station(lpStationValue,&pDispUnits->StationFormat);
 
    (*pTable)(row,col++) << alignment.SetValue(lpElevation);
 
@@ -289,7 +291,7 @@ rptChapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
 
    col = 0;
    (*pTable)(row,col++) << _T("High");
-   (*pTable)(row,col++) << rptRcStation(hpStationValue,&pDispUnits->StationFormat);
+   (*pTable)(row,col++) << WBFL::Reporter::Station(hpStationValue,&pDispUnits->StationFormat);
 
    (*pTable)(row,col++) << alignment.SetValue(hpElevation);
 
@@ -318,25 +320,25 @@ rptChapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
    if ( 0 < stations.size() + ranges.size() ) 
    {
       // report input stations
-      pPara = new rptParagraph(rptStyleManager::GetHeadingStyle());
+      pPara = new Paragraph(StyleManager::GetHeadingStyle());
       (*pChapter) << pPara;
       *pPara << _T("Elevations");
 
-      pPara = new rptParagraph;
+      pPara = new Paragraph;
       (*pChapter) << pPara;
 
-      pTable = rptStyleManager::CreateDefaultTable(bCorrectForSuperelevation ? 7 : 3);
+      pTable = StyleManager::CreateDefaultTable(bCorrectForSuperelevation ? 7 : 3);
       *pPara << pTable << rptNewLine;
 
       col = 0;
       (*pTable)(0,col++) << _T("Station");
-      (*pTable)(0,col++) << COLHDR(_T("Profile") << rptNewLine << _T("Grade") << rptNewLine << _T("Elevation"),rptLengthUnitTag,pDispUnits->AlignmentLength);
+      (*pTable)(0,col++) << COLHDR(_T("Profile") << rptNewLine << _T("Grade") << rptNewLine << _T("Elevation"),LengthUnitTag,pDispUnits->AlignmentLength);
       (*pTable)(0,col++) << _T("Grade") << rptNewLine << _T("(%)");
 
       if ( bCorrectForSuperelevation )
       {
-         (*pTable)(0,col++) << COLHDR(_T("Offset") << rptNewLine << _T("from") << rptNewLine << _T("Crown"),rptLengthUnitTag,pDispUnits->AlignmentLength);
-         (*pTable)(0,col++) << COLHDR(_T("Crown") << rptNewLine << _T("Offset") << rptNewLine << _T("Elevation"),rptLengthUnitTag,pDispUnits->AlignmentLength);
+         (*pTable)(0,col++) << COLHDR(_T("Offset") << rptNewLine << _T("from") << rptNewLine << _T("Crown"),LengthUnitTag,pDispUnits->AlignmentLength);
+         (*pTable)(0,col++) << COLHDR(_T("Crown") << rptNewLine << _T("Offset") << rptNewLine << _T("Elevation"),LengthUnitTag,pDispUnits->AlignmentLength);
          (*pTable)(0,col++) << _T("Crown") << rptNewLine << _T("Slope") << rptNewLine << _T("Left") << rptNewLine << _T("(") << strSlopeTag << _T("\\") << strSlopeTag << _T(")");
          (*pTable)(0,col++) << _T("Crown") << rptNewLine << _T("Slope") << rptNewLine << _T("Right") << rptNewLine << _T("(") << strSlopeTag << _T("\\") << strSlopeTag << _T(")");
       }
@@ -349,7 +351,7 @@ rptChapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
       {
          const IndividualStation& station(*iter);
          col = 0;
-         (*pTable)(row,col++) << rptRcStation(station.Station,&pDispUnits->StationFormat);
+         (*pTable)(row,col++) << WBFL::Reporter::Station(station.Station,&pDispUnits->StationFormat);
 
          Float64 elevation;
          m_Profile->Elevation(g_SurfaceID, CComVariant(station.Station), profileGradeOffset,&elevation);
@@ -385,7 +387,7 @@ rptChapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
          for ( IndexType i = 0; i <= range.nSpaces; i++, station += inc, row++ )
          {
             col = 0;
-            (*pTable)(row,col++) << rptRcStation(station,&pDispUnits->StationFormat);
+            (*pTable)(row,col++) << WBFL::Reporter::Station(station,&pDispUnits->StationFormat);
 
             Float64 elevation;
             m_Profile->Elevation(g_SurfaceID, CComVariant(station), profileGradeOffset,&elevation);
@@ -416,28 +418,28 @@ rptChapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
    const std::vector<SkewLine>& skewLines(pTheRptSpec->GetSkewLines());
    if ( 0 < skewLines.size() )
    {
-      pPara = new rptParagraph(rptStyleManager::GetHeadingStyle());
+      pPara = new Paragraph(StyleManager::GetHeadingStyle());
       (*pChapter) << pPara;
       *pPara << _T("Skew Line Elevations");
 
-      pPara = new rptParagraph;
+      pPara = new Paragraph;
       (*pChapter) << pPara;
 
-      pTable = rptStyleManager::CreateDefaultTable(12);
+      pTable = StyleManager::CreateDefaultTable(12);
       *pPara << pTable << rptNewLine;
 
 
       col = 0;
       (*pTable)(0,col++) << _T("Skew Angle");
-      (*pTable)(0,col++) << COLHDR(_T("Radius"),rptLengthUnitTag,pDispUnits->AlignmentLength);
-      (*pTable)(0,col++) << COLHDR(_T("Crown") << rptNewLine << _T("Offset"),rptLengthUnitTag,pDispUnits->AlignmentLength);
+      (*pTable)(0,col++) << COLHDR(_T("Radius"),LengthUnitTag,pDispUnits->AlignmentLength);
+      (*pTable)(0,col++) << COLHDR(_T("Crown") << rptNewLine << _T("Offset"),LengthUnitTag,pDispUnits->AlignmentLength);
       (*pTable)(0,col++) << _T("L-Line") << rptNewLine << _T("Station");
-      (*pTable)(0,col++) << COLHDR(_T("Skew") << rptNewLine << _T("Distance"), rptLengthUnitTag,pDispUnits->AlignmentLength);
+      (*pTable)(0,col++) << COLHDR(_T("Skew") << rptNewLine << _T("Distance"), LengthUnitTag,pDispUnits->AlignmentLength);
       (*pTable)(0,col++) << _T("Offset") << rptNewLine << _T("Point") << rptNewLine << _T("Station");
-      (*pTable)(0,col++) << COLHDR(_T("Profile") << rptNewLine << _T("Grade") << rptNewLine << _T("Elevation"),rptLengthUnitTag,pDispUnits->AlignmentLength);
+      (*pTable)(0,col++) << COLHDR(_T("Profile") << rptNewLine << _T("Grade") << rptNewLine << _T("Elevation"),LengthUnitTag,pDispUnits->AlignmentLength);
       (*pTable)(0,col++) << _T("Grade") << rptNewLine << _T("(%)");
-      (*pTable)(0,col++) << COLHDR(_T("Offset") << rptNewLine << _T("from") << rptNewLine << _T("Crown"),rptLengthUnitTag,pDispUnits->AlignmentLength);
-      (*pTable)(0,col++) << COLHDR(_T("Crown") << rptNewLine << _T("Offset") << rptNewLine << _T("Elevation"),rptLengthUnitTag,pDispUnits->AlignmentLength);
+      (*pTable)(0,col++) << COLHDR(_T("Offset") << rptNewLine << _T("from") << rptNewLine << _T("Crown"),LengthUnitTag,pDispUnits->AlignmentLength);
+      (*pTable)(0,col++) << COLHDR(_T("Crown") << rptNewLine << _T("Offset") << rptNewLine << _T("Elevation"),LengthUnitTag,pDispUnits->AlignmentLength);
       (*pTable)(0,col++) << _T("Crown") << rptNewLine << _T("Slope") << rptNewLine << _T("Left") << rptNewLine << _T("(") << strSlopeTag << _T("\\") << strSlopeTag << _T(")");
       (*pTable)(0,col++) << _T("Crown") << rptNewLine << _T("Slope") << rptNewLine << _T("Right") << rptNewLine << _T("(") << strSlopeTag << _T("\\") << strSlopeTag << _T(")");
 
@@ -463,7 +465,7 @@ rptChapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
 
          (*pTable)(row,col++) << RPT_OFFSET(skewLine.CrownOffset,alignment);
 
-         (*pTable)(row,col++) << rptRcStation(skewLine.Station,&pDispUnits->StationFormat);
+         (*pTable)(row,col++) << WBFL::Reporter::Station(skewLine.Station,&pDispUnits->StationFormat);
 
          // Get the direction of the skew line
          CComPtr<IDirection> direction;
@@ -513,7 +515,7 @@ rptChapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::Repor
          Float64 offsetStationValue;
          offsetStation->get_Value(&offsetStationValue);
 
-         (*pTable)(row,col++) << rptRcStation(offsetStationValue,&pDispUnits->StationFormat);
+         (*pTable)(row,col++) << WBFL::Reporter::Station(offsetStationValue,&pDispUnits->StationFormat);
 
          Float64 elevation;
          m_Profile->Elevation(g_SurfaceID, CComVariant(offsetStation), profileGradeOffset,&elevation);

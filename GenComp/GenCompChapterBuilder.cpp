@@ -30,6 +30,8 @@
 #include <GeomModel/ElasticProperties.h>
 #include <GeomModel/ShapeProperties.h>
 
+using namespace WBFL::Reporter;
+
 CGenCompChapterBuilder::CGenCompChapterBuilder(CGenCompDoc* pDoc)
 {
    m_pDoc = pDoc;
@@ -55,35 +57,35 @@ Uint16 CGenCompChapterBuilder::GetMaxLevel() const
    return 1;
 }
 
-rptChapter* CGenCompChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
+Chapter* CGenCompChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
 {
-   rptChapter* pChapter = new rptChapter;
-   rptParagraph* pPara;
+   Chapter* pChapter = new Chapter;
+   Paragraph* pPara;
 
-   pPara = new rptParagraph;
+   pPara = new Paragraph;
    (*pChapter) << pPara;
 
-   rptRcTable* pLayoutTable = rptStyleManager::CreateLayoutTable(4);
+   Table* pLayoutTable = StyleManager::CreateLayoutTable(4);
 
    (*pPara) << pLayoutTable;
 
    CEAFApp* pApp = EAFGetApp();
    const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
 
-   INIT_UV_PROTOTYPE( rptLengthUnitValue,  length, pDispUnits->ComponentDim, false);
+   INIT_UV_PROTOTYPE( LengthUnitValue,  length, pDispUnits->ComponentDim, false);
 
-   rptRcTable* pPrimaryPointsTable = rptStyleManager::CreateDefaultTable(2,_T("Basic Section"));
+   Table* pPrimaryPointsTable = StyleManager::CreateDefaultTable(2,_T("Basic Section"));
 
    (*pLayoutTable)(0,0) << pPrimaryPointsTable;
-   (*pPrimaryPointsTable)(0,0) << COLHDR(_T("X"),rptLengthUnitTag, pDispUnits->ComponentDim);
-   (*pPrimaryPointsTable)(0,1) << COLHDR(_T("Y"),rptLengthUnitTag, pDispUnits->ComponentDim);
+   (*pPrimaryPointsTable)(0,0) << COLHDR(_T("X"),LengthUnitTag, pDispUnits->ComponentDim);
+   (*pPrimaryPointsTable)(0,1) << COLHDR(_T("Y"),LengthUnitTag, pDispUnits->ComponentDim);
 
 
-   rptRcTable* pSecondaryPointsTable = rptStyleManager::CreateDefaultTable(2,_T("Composite Piece"));
+   Table* pSecondaryPointsTable = StyleManager::CreateDefaultTable(2,_T("Composite Piece"));
 
    (*pLayoutTable)(0,1) << pSecondaryPointsTable;
-   (*pSecondaryPointsTable)(0,0) << COLHDR(_T("X"),rptLengthUnitTag, pDispUnits->ComponentDim);
-   (*pSecondaryPointsTable)(0,1) << COLHDR(_T("Y"),rptLengthUnitTag, pDispUnits->ComponentDim);
+   (*pSecondaryPointsTable)(0,0) << COLHDR(_T("X"),LengthUnitTag, pDispUnits->ComponentDim);
+   (*pSecondaryPointsTable)(0,1) << COLHDR(_T("Y"),LengthUnitTag, pDispUnits->ComponentDim);
 
    //
    // Echo Input
@@ -130,7 +132,7 @@ rptChapter* CGenCompChapterBuilder::Build(const std::shared_ptr<const WBFL::Repo
    WriteSectionProperties((*pLayoutTable)(0,3),compositeProperties);
 
    
-   pPara = new rptParagraph;
+   pPara = new Paragraph;
    *pChapter << pPara;
    *pPara << rptNewPage;
    *pPara << CreateImage() << rptNewLine;
@@ -139,14 +141,14 @@ rptChapter* CGenCompChapterBuilder::Build(const std::shared_ptr<const WBFL::Repo
    return pChapter;
 }
 
-void CGenCompChapterBuilder::WriteSectionProperties(rptParagraph& para,WBFL::Geometry::ShapeProperties& shapeProps) const
+void CGenCompChapterBuilder::WriteSectionProperties(Paragraph& para,WBFL::Geometry::ShapeProperties& shapeProps) const
 {
    CEAFApp* pApp = EAFGetApp();
    const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
 
-   INIT_UV_PROTOTYPE( rptLengthUnitValue,  length, pDispUnits->ComponentDim, true);
-   INIT_UV_PROTOTYPE( rptLength2UnitValue,  area, pDispUnits->Area, true);
-   INIT_UV_PROTOTYPE( rptLength4UnitValue,  momentOfInertia, pDispUnits->MomentOfInertia, true);
+   INIT_UV_PROTOTYPE( LengthUnitValue,  length, pDispUnits->ComponentDim, true);
+   INIT_UV_PROTOTYPE( Length2UnitValue,  area, pDispUnits->Area, true);
+   INIT_UV_PROTOTYPE( Length4UnitValue,  momentOfInertia, pDispUnits->MomentOfInertia, true);
 
    Float64 Area = shapeProps.GetArea();
    Float64 Ixx = shapeProps.GetIxx();
@@ -167,7 +169,7 @@ void CGenCompChapterBuilder::WriteSectionProperties(rptParagraph& para,WBFL::Geo
    para << _T("Ixy = ") << momentOfInertia.SetValue(Ixy) << rptNewLine;
 }
 
-rptRcImage* CGenCompChapterBuilder::CreateImage() const
+Image* CGenCompChapterBuilder::CreateImage() const
 {
    CEAFApp* pApp = EAFGetApp();
    const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
@@ -306,6 +308,6 @@ rptRcImage* CGenCompChapterBuilder::CreateImage() const
 
    image.Save(strFilename.c_str(),Gdiplus::ImageFormatPNG);
 
-   rptRcImage* pImage = new rptRcImage(strFilename.c_str(),rptRcImage::Baseline,rptRcImage::None);
+   Image* pImage = new Image(strFilename.c_str(),Image::Baseline,Image::None);
    return pImage;
 }

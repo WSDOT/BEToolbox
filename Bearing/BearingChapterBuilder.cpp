@@ -26,6 +26,8 @@
 #include <EngTools\BearingReporter.h>
 #include <EngTools\BearingDesignCriteria.h>
 
+using namespace WBFL::Reporter;
+
 CBearingChapterBuilder::CBearingChapterBuilder(CBearingDoc* pDoc)
 {
    m_pDoc = pDoc;
@@ -46,7 +48,7 @@ Uint16 CBearingChapterBuilder::GetMaxLevel() const
    return 1;
 }
 
-rptChapter* CBearingChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
+Chapter* CBearingChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
 {
 	CEAFApp* pApp = EAFGetApp();
 	const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
@@ -60,8 +62,8 @@ rptChapter* CBearingChapterBuilder::Build(const std::shared_ptr<const WBFL::Repo
 	///set bearing criteria using project design criteria
 
 
-	rptChapter* pChapter = new rptChapter;
-	rptParagraph* pPara = new rptParagraph;
+	Chapter* pChapter = new Chapter;
+	Paragraph* pPara = new Paragraph;
 	(*pChapter) << pPara;
 
 

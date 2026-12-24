@@ -33,16 +33,16 @@ public:
 
    virtual LPCTSTR GetName() const override;
    virtual Uint16 GetMaxLevel() const override;
-   virtual rptChapter* Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const override;
+   virtual WBFL::Reporter::Chapter* Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const override;
    virtual bool Select() const override { return true; }
 
 private:
    CGirCompDoc* m_pDoc;
 
-   void ReportRolledSectionProperties(rptChapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions) const;
-   void ReportGeneralSectionProperties(rptChapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions) const;
-   void ReportBuiltUpSectionProperties(rptChapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions) const;
-   void ReportCompositeSectionProperties(rptChapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions,int n) const;
+   void ReportRolledSectionProperties(WBFL::Reporter::Chapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions) const;
+   void ReportGeneralSectionProperties(WBFL::Reporter::Chapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions) const;
+   void ReportBuiltUpSectionProperties(WBFL::Reporter::Chapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions) const;
+   void ReportCompositeSectionProperties(WBFL::Reporter::Chapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions,int n) const;
 
    mutable WBFL::Units::IndirectMeasureDataT<WBFL::Units::Length>  m_Length;
    mutable WBFL::Units::IndirectMeasureDataT<WBFL::Units::Length2> m_Area;

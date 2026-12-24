@@ -24,6 +24,8 @@
 #include "PGStableOneEndSeatedSummaryChapterBuilder.h"
 #include <Reporter\Reporter.h>
 
+using namespace WBFL::Reporter;
+
 CPGStableOneEndSeatedSummaryChapterBuilder::CPGStableOneEndSeatedSummaryChapterBuilder(CPGStableDoc* pDoc)
 {
    m_pDoc = pDoc;
@@ -43,14 +45,14 @@ Uint16 CPGStableOneEndSeatedSummaryChapterBuilder::GetMaxLevel() const
    return 1;
 }
 
-rptChapter* CPGStableOneEndSeatedSummaryChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
+Chapter* CPGStableOneEndSeatedSummaryChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
 {
    GirderType girderType = m_pDoc->GetGirderType();
    WBFL::Stability::Girder girder = m_pDoc->GetGirder(girderType);
    WBFL::Stability::OneEndSeatedCheckArtifact artifact = m_pDoc->GetOneEndSeatedCheckArtifact();
    const WBFL::Stability::OneEndSeatedStabilityProblem& problem = m_pDoc->GetOneEndSeatedStabilityProblem();
 
-   rptChapter* pChapter = new rptChapter;
+   Chapter* pChapter = new Chapter;
    WBFL::Stability::OneEndSeatedStabilityReporter reporter;
    auto* pApp = EAFGetApp();
    reporter.BuildSpecCheckChapter(&girder,&problem,&artifact,pChapter,pApp->GetDisplayUnits());

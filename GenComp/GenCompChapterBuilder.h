@@ -33,12 +33,12 @@ public:
 
    virtual LPCTSTR GetName() const override;
    virtual Uint16 GetMaxLevel() const override;
-   virtual rptChapter* Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const override;
+   virtual WBFL::Reporter::Chapter* Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const override;
    virtual bool Select() const override { return true; }
 
 private:
-   void WriteSectionProperties(rptParagraph& para, WBFL::Geometry::ShapeProperties& shapeProps) const;
-   rptRcImage* CreateImage() const;
+   void WriteSectionProperties(WBFL::Reporter::Paragraph& para, WBFL::Geometry::ShapeProperties& shapeProps) const;
+   WBFL::Reporter::Image* CreateImage() const;
 
    // This is a list of temporary files that were created on the fly
    // Delete them in the destructor

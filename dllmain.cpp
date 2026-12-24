@@ -56,6 +56,8 @@ END_MESSAGE_MAP()
 #include "Tools.h"
 #include "BEToolboxPluginApp.h"
 #include <EAF\ComponentModule.h>
+
+using namespace WBFL::Reporter;
 WBFL::EAF::ComponentModule Module_;
 
 EAF_BEGIN_OBJECT_MAP(ObjectMap)
@@ -91,40 +93,40 @@ BOOL CBEToolboxApp::InitInstance()
    free((void*)m_pszProfileName);
    m_pszProfileName = _tcsdup(_T("BEToolbox"));
 
-   rptStyleManager::InitStyles(); // initialize the default report styles
+   StyleManager::InitStyles(); // initialize the default report styles
 
    
    // add an addition style called "Normal"
-   rptFontStyleLibrary* pStyleLib = rptFontStyleLibrary::Instance();
+   FontStyleLibrary* pStyleLib = FontStyleLibrary::Instance();
 
-   rptRiStyle normal;
+   Style normal;
    normal.SetBold( false );
    normal.SetFontSize(9);
-   normal.SetFontType(rptRiStyle::SWISS);
-   normal.SetVerticalAlignment( rptRiStyle::TOP );
-   normal.SetAlignment(rptRiStyle::LEFT);
+   normal.SetFontType(Style::SWISS);
+   normal.SetVerticalAlignment( Style::TOP );
+   normal.SetAlignment(Style::LEFT);
    pStyleLib->AddNamedStyle(_T("Normal"), normal);
 
    // We don't want the title pages to show up, so we will make them Print only in style
-   rptRiStyle reportTitle = pStyleLib->GetNamedStyle(rptStyleManager::GetReportTitleStyle());
-   reportTitle.SetMediaType(rptRiStyle::Print);
+   Style reportTitle = pStyleLib->GetNamedStyle(StyleManager::GetReportTitleStyle());
+   reportTitle.SetMediaType(Style::Print);
    pStyleLib->AddNamedStyle(_T("BEToolboxReportTitle"),reportTitle);
 
-   rptRiStyle reportSubtitle = pStyleLib->GetNamedStyle(rptStyleManager::GetReportSubtitleStyle());
-   reportSubtitle.SetMediaType(rptRiStyle::Print);
+   Style reportSubtitle = pStyleLib->GetNamedStyle(StyleManager::GetReportSubtitleStyle());
+   reportSubtitle.SetMediaType(Style::Print);
    pStyleLib->AddNamedStyle(_T("BEToolboxReportSubtitle"),reportSubtitle);
 
-   rptRiStyle copyright = pStyleLib->GetNamedStyle(rptStyleManager::GetCopyrightStyle());
-   copyright.SetMediaType(rptRiStyle::Print);
+   Style copyright = pStyleLib->GetNamedStyle(StyleManager::GetCopyrightStyle());
+   copyright.SetMediaType(Style::Print);
    pStyleLib->AddNamedStyle(_T("BEToolboxCopyright"),copyright);
 
-   rptRiStyle printOnly;
+   Style printOnly;
    printOnly.SetBold( false );
    printOnly.SetFontSize(9);
-   printOnly.SetFontType(rptRiStyle::SWISS);
-   printOnly.SetVerticalAlignment( rptRiStyle::TOP );
-   printOnly.SetAlignment(rptRiStyle::LEFT);
-   printOnly.SetMediaType(rptRiStyle::Print);
+   printOnly.SetFontType(Style::SWISS);
+   printOnly.SetVerticalAlignment( Style::TOP );
+   printOnly.SetAlignment(Style::LEFT);
+   printOnly.SetMediaType(Style::Print);
    pStyleLib->AddNamedStyle(_T("BEToolboxPrintOnly"), printOnly);
 
    return CWinApp::InitInstance();

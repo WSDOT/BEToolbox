@@ -28,6 +28,8 @@
 #include "BoxGdrRptView.h"
 #include "BoxGdrChildFrame.h"
 
+using namespace WBFL::Reporter;
+
 
 // CBoxGdrRptView
 
@@ -87,7 +89,7 @@ void CBoxGdrRptView::RefreshReport()
 
    // refresh the report
    std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pBuilder = pDoc->GetReportManager()->FindReportBuilder( m_pReportSpec->GetReportName() );
-   std::shared_ptr<rptReport> pReport = pBuilder->CreateReport( m_pReportSpec );
+   std::shared_ptr<Report> pReport = pBuilder->CreateReport( m_pReportSpec );
    m_pReportBrowser->UpdateReport( pReport, true );
 }
 
