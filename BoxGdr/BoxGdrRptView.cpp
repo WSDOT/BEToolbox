@@ -28,7 +28,6 @@
 #include "BoxGdrRptView.h"
 #include "BoxGdrChildFrame.h"
 
-#include <EAF\EAFHints.h>
 
 // CBoxGdrRptView
 

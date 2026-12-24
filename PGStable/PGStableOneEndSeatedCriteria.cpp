@@ -25,6 +25,7 @@
 
 #include "stdafx.h"
 #include "PGStableOneEndSeatedCriteria.h"
+#include <System\XStructuredLoad.h>
 
 CPGStableOneEndSeatedCriteria::CPGStableOneEndSeatedCriteria()
 {

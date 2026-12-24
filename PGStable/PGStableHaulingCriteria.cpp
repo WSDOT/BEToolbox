@@ -25,6 +25,7 @@
 
 #include "stdafx.h"
 #include "PGStableHaulingCriteria.h"
+#include <System\XStructuredLoad.h>
 
 CPGStableHaulingCriteria::CPGStableHaulingCriteria()
 {

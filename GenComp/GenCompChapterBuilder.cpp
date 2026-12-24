@@ -22,7 +22,6 @@
 
 #include "stdafx.h"
 #include "GenCompChapterBuilder.h"
-#include "..\BEToolboxUtilities.h"
 #include "..\BEToolboxColors.h"
 
 #include <Reporter\Reporter.h>

@@ -27,6 +27,7 @@
 #include "PGStablePointLoadGrid.h"
 #include <EAF\EAFUtilities.h>
 #include <EAF\EAFApp.h>
+#include <System\Tokenizer.h>
 
 //GRID_IMPLEMENT_REGISTER(CPGStablePointLoadGrid, CS_DBLCLKS, 0, 0, 0);
 

@@ -28,6 +28,7 @@
 #include "PGStableStressPointGrid.h"
 #include <EAF\EAFUtilities.h>
 #include <EAF\EAFApp.h>
+#include <System\Tokenizer.h>
 
 //GRID_IMPLEMENT_REGISTER(CPGStableStressPointGrid, CS_DBLCLKS, 0, 0, 0);
 

@@ -28,7 +28,6 @@
 #include "GenCompRptView.h"
 #include "GenCompChildFrame.h"
 
-#include <EAF\EAFHints.h>
 
 // CGenCompRptView
 

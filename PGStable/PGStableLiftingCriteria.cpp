@@ -25,6 +25,7 @@
 
 #include "stdafx.h"
 #include "PGStableLiftingCriteria.h"
+#include <System\XStructuredLoad.h>
 
 CPGStableLiftingCriteria::CPGStableLiftingCriteria()
 {

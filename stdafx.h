@@ -50,7 +50,6 @@
 #include <grid\gxall.h>
 #endif
 
-#include <System\System.h>
 #include <MathEx.h>
 #include <ReportManager\ReportManager.h>
 #include <Reporter\Reporter.h>

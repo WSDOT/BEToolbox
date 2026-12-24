@@ -25,6 +25,7 @@
 
 #include "stdafx.h"
 #include "PGStableStrands.h"
+#include <System\XStructuredLoad.h>
 
 CPGStableFpe::CPGStableFpe()
 {

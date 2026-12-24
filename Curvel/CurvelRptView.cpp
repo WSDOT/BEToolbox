@@ -27,7 +27,6 @@
 #include "CurvelDoc.h"
 #include "CurvelRptView.h"
 #include "CurvelChildFrame.h"
-#include "CurvelReportSpecification.h"
 
 // CCurvelRptView
 

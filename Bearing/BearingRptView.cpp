@@ -28,7 +28,6 @@
 #include "BearingRptView.h"
 #include "BearingChildFrame.h"
 
-#include <EAF\EAFHints.h>
 
 
 // CBearingRptView

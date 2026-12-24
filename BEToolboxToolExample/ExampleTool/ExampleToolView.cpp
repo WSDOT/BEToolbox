@@ -27,7 +27,6 @@
 #include "ExampleToolView.h"
 #include "ExampleToolDoc.h"
 
-#include <EAF\EAFHints.h>
 
 
 

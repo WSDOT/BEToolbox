@@ -33,6 +33,7 @@
 #include <EAF\EAFUtilities.h>
 #include <EAF\EAFApp.h>
 #include <EAF\Help.h>
+#include <System\XStructuredLoad.h>
 
 
 

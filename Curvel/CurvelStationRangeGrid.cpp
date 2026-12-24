@@ -29,6 +29,7 @@
 #include <EAF\EAFUtilities.h>
 #include <EAF\EAFApp.h>
 #include <CoordGeom/Station.h>
+#include <System\Tokenizer.h>
 
 //GRID_IMPLEMENT_REGISTER(CCurvelStationRangeGrid, CS_DBLCLKS, 0, 0, 0);
 

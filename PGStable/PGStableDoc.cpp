@@ -30,7 +30,11 @@
 #include <EAF\EAFUtilities.h>
 #include <EAF\EAFApp.h>
 #include <MFCTools\AutoRegistry.h>
-#include <System\System.h>
+#include <System\FileStream.h>
+#include <System\StructuredLoadXml.h>
+#include <System\StructuredSaveXml.h>
+#include <System\Tokenizer.h>
+#include <System\XStructuredLoad.h>
 
 #include <IFace\BeamFactory.h>
 #include <Plugins\BeamFamilyCLSID.h>

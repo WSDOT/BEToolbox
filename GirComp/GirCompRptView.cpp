@@ -28,7 +28,6 @@
 #include "GirCompRptView.h"
 #include "GirCompChildFrame.h"
 
-#include <EAF\EAFHints.h>
 
 // CGirCompRptView
 

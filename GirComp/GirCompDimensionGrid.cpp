@@ -26,6 +26,7 @@
 #include "stdafx.h"
 #include "GirCompDimensionGrid.h"
 #include <EAF\EAFUtilities.h>
+#include <System\Tokenizer.h>
 
 //GRID_IMPLEMENT_REGISTER(CGirCompDimensionGrid, CS_DBLCLKS, 0, 0, 0);
 

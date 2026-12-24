@@ -26,6 +26,7 @@
 #include "stdafx.h"
 #include "PGStableModel.h"
 #include <EAF\EAFApp.h>
+#include <System\XStructuredLoad.h>
 
 CPGStableModel::CPGStableModel()
 {

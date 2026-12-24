@@ -28,7 +28,6 @@
 #include "SpectraRptView.h"
 #include "SpectraChildFrame.h"
 
-#include <EAF\EAFHints.h>
 
 // CSpectraRptView
 
