@@ -91,14 +91,7 @@ int CBoxGdrChildFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 
 void CBoxGdrChildFrame::OnUpdate()
 {
-   m_DlgBar.UpdateData(TRUE);
-
-   CBoxGdrDoc* pDoc = (CBoxGdrDoc*)GetActiveDocument();
-   if ( pDoc )
-   {
-      pDoc->SetModifiedFlag();
-      pDoc->UpdateAllViews(nullptr);
-   }
+   m_DlgBar.UpdateData(TRUE); // changes the document and updates the report, if every value is right
 }
 
 void CBoxGdrChildFrame::OnUSUnits()
@@ -133,8 +126,16 @@ void CBoxGdrChildFrame::SetUnitsMode(WBFL::EAF::UnitMode um)
    CEAFApp* pApp = EAFGetApp();
    if ( pApp->GetUnitsMode() != um )
    {
-      UpdateData(TRUE); // update the data
-      // before changing the units mode
+      // Read what the user entered in the old units before changing them
+      if (!m_DlgBar.UpdateData(TRUE))
+      {
+         // the units didn't change, so put the buttons back
+         const bool bUS = (pApp->GetUnitsMode() == WBFL::EAF::UnitMode::US);
+         m_DlgBar.CheckDlgButton(IDC_US, bUS ? BST_CHECKED : BST_UNCHECKED);
+         m_DlgBar.CheckDlgButton(IDC_SI, bUS ? BST_UNCHECKED : BST_CHECKED);
+         return;
+      }
+
       pApp->SetUnitsMode(um);
       UpdateUnitsDisplayMode();
 

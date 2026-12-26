@@ -26,7 +26,7 @@
 #include "stdafx.h"
 #include "BoxGdrDimensionGrid.h"
 #include <EAF\EAFUtilities.h>
-#include <System\Tokenizer.h>
+#include <EAF\EAFApp.h>
 
 //GRID_IMPLEMENT_REGISTER(CBoxGdrDimensionGrid, CS_DBLCLKS, 0, 0, 0);
 
@@ -50,33 +50,68 @@ END_MESSAGE_MAP()
 
 void CBoxGdrDimensionGrid::DoDataExchange(CDataExchange* pDX)
 {
-   CBoxGdrDoc* pDoc = (CBoxGdrDoc*)EAFGetDocument();
-   if ( pDX->m_bSaveAndValidate )
+   if (pDX->m_bSaveAndValidate)
    {
-      std::vector<BOXGDRDIMENSIONS> problems;
-      ROWCOL nRows = GetRowCount();
-      for ( ROWCOL row = 0; row < nRows; row++ )
-      {
-         BOXGDRDIMENSIONS dimensions;
-         GetProblemData(row+1,dimensions);
-         problems.push_back(dimensions);
-      }
+      std::vector<BoxGirderDimensions> girders;
+      if (!ReadGirders(girders))
+         pDX->Fail(); // the user has been told
 
-      pDoc->ClearProblems();
-      pDoc->AddProblems(problems);
+      ((CBoxGdrDoc*)EAFGetDocument())->SetGirders(girders);
    }
    else
    {
-      if ( 0 < GetRowCount() )
-         RemoveRows(1,GetRowCount());
-
-      IndexType nProblems = pDoc->GetProblemCount();
-      for ( IndexType idx = 0; idx < nProblems; idx++ )
-      {
-         const BOXGDRDIMENSIONS& problem = pDoc->GetProblem(idx);
-         InsertRow(problem);
-      }
+      Fill();
    }
+}
+
+void CBoxGdrDimensionGrid::Fill()
+{
+   // The rows are replaced, so an edit that isn't finished and the undo list no longer have a meaning.
+   // An undo would bring back values in the old units.
+   TransferCurrentCell(FALSE);
+   GetParam()->EnableUndo(FALSE);
+
+   if (0 < GetRowCount())
+      RemoveRows(1, GetRowCount());
+
+   UpdateColumnHeaders();
+
+   for (const auto& girder : ((CBoxGdrDoc*)EAFGetDocument())->GetGirders())
+      InsertRow(girder);
+
+   GetParam()->EmptyUndoList();
+   GetParam()->EnableUndo(TRUE);
+}
+
+bool CBoxGdrDimensionGrid::ReadGirders(std::vector<BoxGirderDimensions>& girders)
+{
+   // Finish the edit in the current cell. If its value isn't right, OnValidateCell has said why and the grid shows it.
+   if (!TransferCurrentCell())
+      return false;
+
+   const auto& units = *EAFGetApp()->GetDisplayUnits();
+
+   // Check every cell. Cells that were pasted don't go through OnValidateCell.
+   girders.clear();
+   for (ROWCOL row = 1; row <= GetRowCount(); row++)
+   {
+      BoxGirderDimensions girder;
+      for (std::size_t column = 0; column < BoxGirderGrid::Columns.size(); column++)
+      {
+         const ROWCOL col = (ROWCOL)column + 1; // column 0 has the row numbers
+         std::_tstring error;
+         if (!BoxGirderGrid::SetText(girder, column, GetCellValue(row, col), units, &error))
+         {
+            CString strMsg;
+            strMsg.Format(_T("Problem %d: %s"), (int)row, error.c_str());
+            AfxMessageBox(strMsg, MB_OK | MB_ICONEXCLAMATION);
+            SetCurrentCell(row, col, GX_SCROLLINVIEW | GX_DISPLAYEDITWND);
+            return false;
+         }
+      }
+      girders.push_back(girder);
+   }
+   return true;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -84,17 +119,22 @@ void CBoxGdrDimensionGrid::DoDataExchange(CDataExchange* pDX)
 
 void CBoxGdrDimensionGrid::RemoveSelectedProblems()
 {
-	CGXRangeList* pSelList = GetParam()->GetRangeList();
-	if (pSelList->IsAnyCellFromCol(0) && pSelList->GetCount() == 1)
-	{
-		CGXRange range = pSelList->GetHead();
-		range.ExpandRange(1, 0, GetRowCount(), 0);
-		RemoveRows(range.top, range.bottom);
-	}
+   if (!AreProblemsSelected())
+      return;
 
-   UpdateData(TRUE);
-   CBoxGdrDoc* pDoc = (CBoxGdrDoc*)EAFGetDocument();
-   pDoc->UpdateAllViews(nullptr,0,nullptr);
+   CGXRange range = GetParam()->GetRangeList()->GetHead();
+   range.ExpandRange(1, 0, GetRowCount(), 0);
+
+   // an edit in a row that is removed is lost with the row, right or wrong
+   ROWCOL row, col;
+   if (GetCurrentCell(row, col) && range.top <= row && row <= range.bottom)
+      TransferCurrentCell(FALSE);
+
+   RemoveRows(range.top, range.bottom);
+
+   std::vector<BoxGirderDimensions> girders;
+   if (ReadGirders(girders))
+      ((CBoxGdrDoc*)EAFGetDocument())->SetGirders(girders);
 }
 
 BOOL CBoxGdrDimensionGrid::AreProblemsSelected()
@@ -118,7 +158,7 @@ void CBoxGdrDimensionGrid::CustomInit()
 	GetParam( )->EnableUndo(FALSE);
 
    const ROWCOL num_rows = 0;
-   const ROWCOL num_cols = 14;
+   const ROWCOL num_cols = (ROWCOL)BoxGirderGrid::Columns.size();
 
 	SetRowCount(num_rows);
 	SetColCount(num_cols);
@@ -150,169 +190,40 @@ void CBoxGdrDimensionGrid::CustomInit()
 
 void CBoxGdrDimensionGrid::AddProblem()
 {
-   BOXGDRDIMENSIONS dimensions;
-   GetProblemData(GetRowCount(),dimensions);
-   InsertRow(dimensions);
+   std::vector<BoxGirderDimensions> girders;
+   if (!ReadGirders(girders))
+      return;
 
-   UpdateData(TRUE);
-   CBoxGdrDoc* pDoc = (CBoxGdrDoc*)EAFGetDocument();
-   pDoc->UpdateAllViews(nullptr,0,nullptr);
-}
+   // the new girder is a copy of the last one
+   girders.push_back(girders.empty() ? BoxGirderDimensions() : girders.back());
 
-void CBoxGdrDimensionGrid::GetProblemData(ROWCOL row,BOXGDRDIMENSIONS& dimensions)
-{
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
-
-   CString strValue;
-   Float64 value;
-   strValue = GetCellValue(row,1);
-   WBFL::System::Tokenizer::ParseDouble(strValue, &value);
-   dimensions.D = WBFL::Units::ConvertToSysUnits(value,pDispUnits->SpanLength.UnitOfMeasure);
-
-   strValue = GetCellValue(row,2);
-   WBFL::System::Tokenizer::ParseDouble(strValue, &value);
-   dimensions.T = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-
-   strValue = GetCellValue(row,3);
-   long iValue;
-   WBFL::System::Tokenizer::ParseLong(strValue, &iValue);
-   dimensions.N = iValue;
-
-   strValue = GetCellValue(row,4);
-   WBFL::System::Tokenizer::ParseDouble(strValue, &value);
-   dimensions.W = WBFL::Units::ConvertToSysUnits(value,pDispUnits->SpanLength.UnitOfMeasure);
-
-   strValue = GetCellValue(row,5);
-   WBFL::System::Tokenizer::ParseDouble(strValue, &value);
-   dimensions.ST = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-
-   strValue = GetCellValue(row,6);
-   WBFL::System::Tokenizer::ParseDouble(strValue, &value);
-   dimensions.SB = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-
-   strValue = GetCellValue(row,7);
-   WBFL::System::Tokenizer::ParseDouble(strValue, &value);
-   dimensions.FT = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-
-   strValue = GetCellValue(row,8);
-   WBFL::System::Tokenizer::ParseDouble(strValue, &value);
-   dimensions.FB = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-
-   strValue = GetCellValue(row,9);
-   WBFL::System::Tokenizer::ParseDouble(strValue, &value);
-   dimensions.EL = WBFL::Units::ConvertToSysUnits(value,pDispUnits->SpanLength.UnitOfMeasure);
-
-   strValue = GetCellValue(row,10);
-   WBFL::System::Tokenizer::ParseDouble(strValue, &value);
-   dimensions.CL = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-
-   strValue = GetCellValue(row,11);
-   WBFL::System::Tokenizer::ParseDouble(strValue, &value);
-   dimensions.BL = WBFL::Units::ConvertToSysUnits(value,pDispUnits->SpanLength.UnitOfMeasure);
-
-   strValue = GetCellValue(row,12);
-   WBFL::System::Tokenizer::ParseDouble(strValue, &value);
-   dimensions.ER = WBFL::Units::ConvertToSysUnits(value,pDispUnits->SpanLength.UnitOfMeasure);
-
-   strValue = GetCellValue(row,13);
-   WBFL::System::Tokenizer::ParseDouble(strValue, &value);
-   dimensions.CR = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-
-   strValue = GetCellValue(row,14);
-   WBFL::System::Tokenizer::ParseDouble(strValue, &value);
-   dimensions.BR = WBFL::Units::ConvertToSysUnits(value,pDispUnits->SpanLength.UnitOfMeasure);
-}
-
-void CBoxGdrDimensionGrid::InsertRow(const BOXGDRDIMENSIONS& dimensions)
-{
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
-
+   const BOOL bUndo = GetParam()->IsEnableUndo();
    GetParam()->EnableUndo(FALSE);
-	ROWCOL nRow = GetRowCount()+1;
+   InsertRow(girders.back());
+   GetParam()->EnableUndo(bUndo);
 
-	InsertRows(nRow, 1);
+   ((CBoxGdrDoc*)EAFGetDocument())->SetGirders(girders);
+}
 
-   ROWCOL col = 0;
-	SetStyleRange(CGXRange(nRow,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-         );
+void CBoxGdrDimensionGrid::InsertRow(const BoxGirderDimensions& girder)
+{
+   const auto& units = *EAFGetApp()->GetDisplayUnits();
 
-	SetStyleRange(CGXRange(nRow,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.D,pDispUnits->SpanLength.UnitOfMeasure))
-         );
+   const ROWCOL nRow = GetRowCount() + 1;
+   InsertRows(nRow, 1);
 
-	SetStyleRange(CGXRange(nRow,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.T,pDispUnits->ComponentDim.UnitOfMeasure))
-         );
+   SetStyleRange(CGXRange(nRow, 0), CGXStyle().SetHorizontalAlignment(DT_RIGHT)); // row number
 
-	SetStyleRange(CGXRange(nRow,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue((UINT)dimensions.N)
-         );
+   for (std::size_t column = 0; column < BoxGirderGrid::Columns.size(); column++)
+   {
+      SetStyleRange(CGXRange(nRow, (ROWCOL)column + 1), CGXStyle()
+         .SetHorizontalAlignment(DT_RIGHT)
+         .SetValue(BoxGirderGrid::GetText(girder, column, units).c_str())
+         .SetValueType(GX_VT_NUMERIC));
+   }
 
-	SetStyleRange(CGXRange(nRow,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.W,pDispUnits->SpanLength.UnitOfMeasure))
-         );
-
-	SetStyleRange(CGXRange(nRow,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.ST,pDispUnits->ComponentDim.UnitOfMeasure))
-         );
-
-	SetStyleRange(CGXRange(nRow,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.SB,pDispUnits->ComponentDim.UnitOfMeasure))
-         );
-
-	SetStyleRange(CGXRange(nRow,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.FT,pDispUnits->ComponentDim.UnitOfMeasure))
-         );
-
-	SetStyleRange(CGXRange(nRow,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.FB,pDispUnits->ComponentDim.UnitOfMeasure))
-         );
-
-	SetStyleRange(CGXRange(nRow,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.EL,pDispUnits->SpanLength.UnitOfMeasure))
-         );
-
-	SetStyleRange(CGXRange(nRow,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.CL,pDispUnits->ComponentDim.UnitOfMeasure))
-         );
-
-	SetStyleRange(CGXRange(nRow,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.BL,pDispUnits->SpanLength.UnitOfMeasure))
-         );
-
-	SetStyleRange(CGXRange(nRow,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.ER,pDispUnits->SpanLength.UnitOfMeasure))
-         );
-
-	SetStyleRange(CGXRange(nRow,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.CR,pDispUnits->ComponentDim.UnitOfMeasure))
-         );
-
-	SetStyleRange(CGXRange(nRow,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.BR,pDispUnits->SpanLength.UnitOfMeasure))
-         );
-
-   SetCurrentCell(nRow, GetLeftCol(), GX_SCROLLINVIEW|GX_DISPLAYEDITWND);
-	Invalidate();
-
-   GetParam()->EnableUndo(TRUE);
+   SetCurrentCell(nRow, GetLeftCol(), GX_SCROLLINVIEW | GX_DISPLAYEDITWND);
+   Invalidate();
 }
 
 CString CBoxGdrDimensionGrid::GetCellValue(ROWCOL nRow, ROWCOL nCol)
@@ -335,27 +246,13 @@ BOOL CBoxGdrDimensionGrid::OnValidateCell(ROWCOL nRow, ROWCOL nCol)
 	CGXControl* pControl = GetControl(nRow, nCol);
 	pControl->GetCurrentText(s);
 
-   if ( s.IsEmpty() )
+   if (0 < nCol)
    {
-      SetWarningText(_T("Value must be a number"));
-      return FALSE;
-   }
-
-   if ( nCol == 2 )
-   {
-      long l;
-      if ( !WBFL::System::Tokenizer::ParseLong(s,&l) )
+      BoxGirderDimensions girder; // only to check the text
+      std::_tstring error;
+      if (!BoxGirderGrid::SetText(girder, nCol - 1, s, *EAFGetApp()->GetDisplayUnits(), &error))
       {
-         SetWarningText(_T("Value must be a number"));
-         return FALSE;
-      }
-   }
-   else
-   {
-      Float64 d;
-      if ( !WBFL::System::Tokenizer::ParseDouble(s,&d) )
-      {
-         SetWarningText(_T("Value must be a number"));
+         SetWarningText(error.c_str());
          return FALSE;
       }
    }
@@ -363,167 +260,25 @@ BOOL CBoxGdrDimensionGrid::OnValidateCell(ROWCOL nRow, ROWCOL nCol)
 	return CGXGridWnd::OnValidateCell(nRow, nCol);
 }
    
-void CBoxGdrDimensionGrid::OnModifyCell(ROWCOL nRow,ROWCOL nCol)
-{
-   CGXGridWnd::OnModifyCell(nRow,nCol);
-
-   CBoxGdrDoc* pDoc = (CBoxGdrDoc*)EAFGetDocument();
-   pDoc->UpdateAllViews(nullptr,0,nullptr);
-}
-
 void CBoxGdrDimensionGrid::OnUnitsModeChanged()
 {
-   ROWCOL nRows = GetRowCount();
-   if ( 0 < nRows )
-   {
-      CGXRange range(1, 0, GetRowCount(), 0);
-      RemoveRows(range.top, range.bottom);
-   }
-
-   UpdateColumnHeaders();
-   UpdateData(FALSE);
+   Fill();
 }
 
 void CBoxGdrDimensionGrid::UpdateColumnHeaders()
 {
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
+   const auto& units = *EAFGetApp()->GetDisplayUnits();
 
-   // set text along top row
-   ROWCOL col = 0;
-	SetStyleRange(CGXRange(0,col++), CGXStyle()
+   for (ROWCOL col = 0; col <= (ROWCOL)BoxGirderGrid::Columns.size(); col++)
+   {
+      const std::_tstring heading = (col == 0 ? _T("Prob") : BoxGirderGrid::GetHeading(col - 1, units));
+      SetStyleRange(CGXRange(0, col), CGXStyle()
          .SetWrapText(TRUE)
+         .SetEnabled(FALSE)          // disables usage as current cell
          .SetHorizontalAlignment(DT_CENTER)
          .SetVerticalAlignment(DT_VCENTER)
-			.SetEnabled(FALSE)          // disables usage as current cell
-			.SetValue(_T("Prob"))
-		);
-
-   CString strDimension;
-   strDimension.Format(_T("%s (%s)"),_T("D"),pDispUnits->SpanLength.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(0,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   strDimension.Format(_T("%s (%s)"),_T("T"),pDispUnits->ComponentDim.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(0,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-         );
-
-	SetStyleRange(CGXRange(0,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-         .SetValue(_T("No."))
-		);
-
-   strDimension.Format(_T("%s (%s)"),_T("W"),pDispUnits->SpanLength.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(0,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   strDimension.Format(_T("%s (%s)"),_T("ST"),pDispUnits->ComponentDim.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(0,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   strDimension.Format(_T("%s (%s)"),_T("SB"),pDispUnits->ComponentDim.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(0,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   strDimension.Format(_T("%s (%s)"),_T("FT"),pDispUnits->ComponentDim.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(0,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   strDimension.Format(_T("%s (%s)"),_T("FB"),pDispUnits->ComponentDim.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(0,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   strDimension.Format(_T("%s (%s)"),_T("EL"),pDispUnits->SpanLength.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(0,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   strDimension.Format(_T("%s (%s)"),_T("CL"),pDispUnits->ComponentDim.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(0,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   strDimension.Format(_T("%s (%s)"),_T("BL"),pDispUnits->SpanLength.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(0,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   strDimension.Format(_T("%s (%s)"),_T("ER"),pDispUnits->SpanLength.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(0,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   strDimension.Format(_T("%s (%s)"),_T("CR"),pDispUnits->ComponentDim.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(0,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   strDimension.Format(_T("%s (%s)"),_T("BR"),pDispUnits->SpanLength.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(0,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
+         .SetValue(heading.c_str()));
+   }
 }
 
 #if defined _DEBUG

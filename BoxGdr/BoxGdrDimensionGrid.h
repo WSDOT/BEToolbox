@@ -58,17 +58,20 @@ public:
 protected:
 	//{{AFX_MSG(CBoxGdrDimensionGrid)
 		// NOTE - the ClassWizard will add and remove member functions here.
-	afx_msg void OnEditInsertrow();
-	afx_msg void OnEditRemoverows();
-	afx_msg void OnUpdateEditRemoverows(CCmdUI* pCmdUI);
 	//}}AFX_MSG
 	DECLARE_MESSAGE_MAP()
 
-   void InsertRow(const BOXGDRDIMENSIONS& dimensions);
+   void InsertRow(const BoxGirderDimensions& girder);
+
+   /// Fills the grid from the document, in the current display units
+   void Fill();
+
+   /// Reads every row, including a cell that is being edited. If a cell isn't right, tells the user which one,
+   /// makes it the current cell, and returns false.
+   bool ReadGirders(std::vector<BoxGirderDimensions>& girders);
 
    // virtual overrides for grid
    virtual BOOL OnValidateCell(ROWCOL nRow, ROWCOL nCol) override;
-   virtual void OnModifyCell(ROWCOL nRow,ROWCOL nCol) override;
 
    void UpdateColumnHeaders();
 
@@ -77,7 +80,6 @@ public:
    void CustomInit();
    void AddProblem();
 
-   void GetProblemData(ROWCOL row,BOXGDRDIMENSIONS& dimensions);
    void RemoveSelectedProblems();
    BOOL AreProblemsSelected();
 

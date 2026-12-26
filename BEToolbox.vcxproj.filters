@@ -55,6 +55,9 @@
     <ClCompile Include=".\BoxGdr\BoxGdrTitlePageBuilder.cpp">
       <Filter>BoxGdr\Source Files</Filter>
     </ClCompile>
+    <ClCompile Include=".\BoxGdr\BoxGirder.cpp">
+      <Filter>BoxGdr\Source Files</Filter>
+    </ClCompile>
     <ClCompile Include=".\Curvel\CurvelChapterBuilder.cpp">
       <Filter>Curvel\Source Files</Filter>
     </ClCompile>
@@ -565,6 +568,9 @@
       <Filter>BoxGdr\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\BoxGdr\BoxGdrTitlePageBuilder.h">
+      <Filter>BoxGdr\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include=".\BoxGdr\BoxGirder.h">
       <Filter>BoxGdr\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\Curvel\CurvelChapterBuilder.h">

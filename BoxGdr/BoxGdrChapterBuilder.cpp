@@ -58,13 +58,12 @@ Chapter* CBoxGdrChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMg
    Chapter* pChapter = new Chapter;
    Paragraph* pPara;
 
-   // NOTE: need to update if the section properties are computed.... problem count can be non-zero
-   // and still need an update
-   if ( m_pDoc->GetProblemCount() == 0 )
+   const auto& girders = m_pDoc->GetGirders();
+   if (girders.empty())
    {
-       pPara = new Paragraph;
+      pPara = new Paragraph;
       (*pChapter) << pPara;
-      *pPara << _T("Press the Update button to compute the section properties") << rptNewLine;
+      *pPara << _T("Press the Add button to enter a box girder") << rptNewLine;
       return pChapter;
    }
 
@@ -141,11 +140,11 @@ Chapter* CBoxGdrChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMg
    (*pTable)(1,col++) << COLHDR(_T("ZB"), Length3UnitTag, m_SectionModulus);
 
    RowIndexType row = pTable->GetNumberOfHeaderRows();
-   IndexType nProblems = m_pDoc->GetProblemCount();
-   for ( IndexType idx = 0; idx < nProblems; idx++, row++ )
+   std::vector<std::_tstring> errors;
+   for ( IndexType idx = 0; idx < girders.size(); idx++, row++ )
    {
       col = 0;
-      const BOXGDRDIMENSIONS& problem = m_pDoc->GetProblem(idx);
+      const auto& problem = girders[idx];
       (*pTable)(row,col++) << (idx+1);
       (*pTable)(row,col++) << longLength.SetValue(problem.D);
       (*pTable)(row,col++) << shortLength.SetValue(problem.T);
@@ -162,27 +161,28 @@ Chapter* CBoxGdrChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMg
       (*pTable)(row,col++) << shortLength.SetValue(problem.CR);
       (*pTable)(row,col++) << longLength.SetValue(problem.BR);
 
-      auto shapeProperties = m_pDoc->ComputeShapeProperties(idx);
+      if (auto error = problem.FindError())
+      {
+         for (; col < pTable->GetNumberOfColumns(); col++)
+            (*pTable)(row,col) << _T("-");
 
-      Float64 Area = shapeProperties.GetArea();
-      Float64 Ix = shapeProperties.GetIxx();
-      Float64 Yt = shapeProperties.GetYtop();
-      Float64 Yb = shapeProperties.GetYbottom();
+         errors.push_back(_T("Problem ") + std::to_tstring(idx + 1) + _T(": ") + *error);
+         continue;
+      }
 
-      Float64 St = IsZero(Yt) ? 0 : Ix/Yt;
-      Float64 Sb = IsZero(Yb) ? 0 : Ix/Yb;
-
-      Float64 Weight;
-      Weight = Area*WBFL::Units::ConvertToSysUnits(160.0,WBFL::Units::Measure::PCF);
-
-      (*pTable)(row,col++) << momentOfInertia.SetValue(Ix);
-      (*pTable)(row,col++) << longLength.SetValue(Yt);
-      (*pTable)(row,col++) << longLength.SetValue(Yb);
-      (*pTable)(row,col++) << area.SetValue(Area);
-      (*pTable)(row,col++) << weight.SetValue(Weight);
-      (*pTable)(row,col++) << sectionModulus.SetValue(St);
-      (*pTable)(row,col++) << sectionModulus.SetValue(Sb);
+      const auto properties = problem.ComputeProperties();
+      (*pTable)(row,col++) << momentOfInertia.SetValue(properties.I);
+      (*pTable)(row,col++) << longLength.SetValue(properties.Yt);
+      (*pTable)(row,col++) << longLength.SetValue(properties.Yb);
+      (*pTable)(row,col++) << area.SetValue(properties.Area);
+      (*pTable)(row,col++) << weight.SetValue(properties.Weight);
+      (*pTable)(row,col++) << sectionModulus.SetValue(properties.Zt);
+      (*pTable)(row,col++) << sectionModulus.SetValue(properties.Zb);
    }
+
+   // say why there are no properties
+   for (const auto& error : errors)
+      *pPara << error << rptNewLine;
 
    return pChapter;
 }

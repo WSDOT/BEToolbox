@@ -240,6 +240,9 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClCompile Include=".\BoxGdr\BoxGdrDocTemplate.cpp" />
     <ClCompile Include=".\BoxGdr\BoxGdrRptView.cpp" />
     <ClCompile Include=".\BoxGdr\BoxGdrTitlePageBuilder.cpp" />
+    <ClCompile Include=".\BoxGdr\BoxGirder.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include=".\Curvel\CurvelChapterBuilder.cpp" />
     <ClCompile Include=".\Curvel\CurvelChildFrame.cpp" />
     <ClCompile Include=".\Curvel\CurvelDoc.cpp" />
@@ -377,6 +380,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\BoxGdr\BoxGdrDocTemplate.h" />
     <ClInclude Include=".\BoxGdr\BoxGdrRptView.h" />
     <ClInclude Include=".\BoxGdr\BoxGdrTitlePageBuilder.h" />
+    <ClInclude Include=".\BoxGdr\BoxGirder.h" />
     <ClInclude Include=".\Curvel\CurvelChapterBuilder.h" />
     <ClInclude Include=".\Curvel\CurvelChildFrame.h" />
     <ClInclude Include=".\Curvel\CurvelDoc.h" />

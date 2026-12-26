@@ -24,29 +24,8 @@
 
 // CBoxGdrDoc document
 #include "..\BEToolboxDoc.h"
-#include <WBFLTools.h>
-#include <WBFLUnitServer.h>
+#include "BoxGirder.h"
 #include <ReportManager\ReportManager.h>
-
-#include <GeomModel/ShapeProperties.h>
-
-struct BOXGDRDIMENSIONS
-{
-   Float64 D;
-   Float64 T;
-   IndexType N;
-   Float64 W;
-   Float64 ST;
-   Float64 SB;
-   Float64 FT;
-   Float64 FB;
-   Float64 EL;
-   Float64 CL;
-   Float64 BL;
-   Float64 ER;
-   Float64 CR;
-   Float64 BR;
-};
 
 class CBoxGdrDoc : public CBEToolboxDoc
 {
@@ -58,14 +37,10 @@ public:
 
    virtual CString GetToolbarSectionName() override;
 
-   IndexType GetProblemCount() const;
-   void AddProblem(const BOXGDRDIMENSIONS& problem);
-   void AddProblems(const std::vector<BOXGDRDIMENSIONS>& problems);
-   void RemoveProblem(IndexType idx);
-   const BOXGDRDIMENSIONS& GetProblem(IndexType idx) const;
-   void ClearProblems();
+   const std::vector<BoxGirderDimensions>& GetGirders() const { return m_Model.Girders; }
 
-   WBFL::Geometry::ShapeProperties ComputeShapeProperties(IndexType idx) const;
+   /// Changes the girders and updates the report. Does nothing if they are the same.
+   void SetGirders(const std::vector<BoxGirderDimensions>& girders);
 
 #ifdef _DEBUG
 	virtual void AssertValid() const override;
@@ -82,11 +57,6 @@ protected:
    virtual bool WriteTheDocument(WBFL::System::IStructuredSave* pStrSave) override;
    virtual WBFL::EAF::Broker::LoadResult LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad) override;
 
-   // This document's data still persists through WBFLTools' COM interfaces. The overrides above reach
-   // these through the WBFLTools persistence shim (COM Migration Plan, Part 2 step 4).
-   HRESULT WriteTheDocumentCom(IStructuredSave* pStrSave);
-   HRESULT LoadTheDocumentCom(IStructuredLoad* pStrLoad);
-
    virtual void LoadDocumentSettings() override;
    virtual void SaveDocumentSettings() override;
 
@@ -94,7 +64,7 @@ protected:
 
    virtual void OnOldFormat(LPCTSTR lpszPathName) override;
 
-   std::vector<BOXGDRDIMENSIONS> m_Problems;
+   CBoxGirderModel m_Model;
 
    afx_msg void OnHelpFinder();
 	DECLARE_MESSAGE_MAP()

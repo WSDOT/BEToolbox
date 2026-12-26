@@ -101,11 +101,15 @@
     </ClCompile>
     <ClCompile Include="TestBEToolboxFile.cpp" />
     <ClCompile Include="TestBearingModel.cpp" />
+    <ClCompile Include="TestBoxGirder.cpp" />
     <!-- BEToolbox.dll doesn't export these, so the tests compile them -->
     <ClCompile Include="..\BEToolboxFile.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="..\Bearing\BearingModel.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\BoxGdr\BoxGirder.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
   </ItemGroup>

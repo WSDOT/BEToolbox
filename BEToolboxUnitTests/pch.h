@@ -28,3 +28,4 @@
 #include <Units\AutoLib.h>
 #include <LRFD\AutoLib.h>
 #include <EngTools\AutoLib.h>
+#include <GeomModel\AutoLib.h>

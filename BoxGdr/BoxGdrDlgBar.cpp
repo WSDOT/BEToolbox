@@ -72,8 +72,10 @@ void CBoxGdrDialogBar::DoDataExchange(CDataExchange* pDX)
 
 BOOL CBoxGdrDialogBar::Create(CWnd* pParentWnd,UINT nIDTemplate,UINT nStyle,UINT nID)
 {
-   if ( CDialogBar::Create(pParentWnd,nIDTemplate,nStyle,nID) )
-      InitGrid();
+   if ( !CDialogBar::Create(pParentWnd,nIDTemplate,nStyle,nID) )
+      return FALSE;
+
+   InitGrid();
 
    return TRUE;
 }
