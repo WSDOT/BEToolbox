@@ -22,18 +22,20 @@
 
 #pragma once
 
+#include <EAF\EAFReportView.h>
 
-// CExampleToolView view
-#include <EAF\EAFView.h>
-#include "ExampleToolChildFrame.h"
-
-class CExampleToolView : public CEAFView
+/// Shows the tool's report
+class CExampleToolView : public CEAFReportView
 {
 	DECLARE_DYNCREATE(CExampleToolView)
 
 protected:
-   CExampleToolView();           // protected constructor used by dynamic creation
+	CExampleToolView();           // protected constructor used by dynamic creation
 	virtual ~CExampleToolView();
+
+   virtual std::shared_ptr<const WBFL::ReportMgr::ReportSpecification> CreateReportSpecification() const;
+   virtual std::shared_ptr<WBFL::ReportMgr::ReportBrowser> CreateReportBrowser();
+   virtual void RefreshReport() override;
 
 #ifdef _DEBUG
 	virtual void AssertValid() const override;
@@ -42,16 +44,11 @@ protected:
 #endif
 #endif
 
-   void OnDraw(CDC* pDC) override;
+   virtual BOOL CanEditReport() override { return FALSE; }
 
 protected:
-
-   CExampleToolChildFrame* m_pFrame;
-
 	DECLARE_MESSAGE_MAP()
+
 public:
    virtual void OnInitialUpdate() override;
-   virtual void OnUpdate(CView* pSender,LPARAM lHint,CObject* pHint) override;
 };
-
-

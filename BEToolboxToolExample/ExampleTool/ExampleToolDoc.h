@@ -23,6 +23,7 @@
 #pragma once
 
 #include "BEToolboxDoc.h"
+#include "SimpleBeam.h"
 
 class CExampleToolDoc : public CBEToolboxDoc
 {
@@ -33,6 +34,11 @@ public:
 	virtual ~CExampleToolDoc();
 
    virtual CString GetToolbarSectionName() override;
+
+   const CSimpleBeam& GetBeam() const { return m_Beam; }
+
+   /// Changes the beam, marks the document as modified, and updates the report
+   void SetBeam(const CSimpleBeam& beam);
 
 #ifdef _DEBUG
 	virtual void AssertValid() const override;
@@ -66,4 +72,7 @@ public:
 protected:
    virtual UINT GetToolbarID() override;
    virtual void LoadToolbarResource() override;
+
+private:
+   CSimpleBeam m_Beam;
 };

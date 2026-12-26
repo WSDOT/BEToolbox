@@ -34,11 +34,17 @@
     <ClCompile Include="stdafx.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="BEToolboxToolExample.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="dllmain.cpp">
       <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ExampleTool\ExampleToolChapterBuilder.cpp">
+      <Filter>ExampleTool\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ExampleTool\ExampleToolDlgBar.cpp">
+      <Filter>ExampleTool\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ExampleTool\SimpleBeam.cpp">
+      <Filter>ExampleTool\Source Files</Filter>
     </ClCompile>
     <ClCompile Include="ExampleTool\ExampleToolChildFrame.cpp">
       <Filter>ExampleTool\Source Files</Filter>
@@ -67,6 +73,15 @@
       <Filter>ExampleTool\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ExampleTool\ExampleTool.hh">
+      <Filter>ExampleTool\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ExampleTool\ExampleToolChapterBuilder.h">
+      <Filter>ExampleTool\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ExampleTool\ExampleToolDlgBar.h">
+      <Filter>ExampleTool\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ExampleTool\SimpleBeam.h">
       <Filter>ExampleTool\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ExampleTool\ExampleToolChildFrame.h">

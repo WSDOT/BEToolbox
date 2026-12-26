@@ -20,19 +20,14 @@
 // Bridge_Support@wsdot.wa.gov
 ///////////////////////////////////////////////////////////////////////
 
-// ExampleToolView.cpp : implementation file
-//
-
 #include "stdafx.h"
-#include "ExampleToolView.h"
 #include "ExampleToolDoc.h"
-
-
-
+#include "ExampleToolView.h"
+#include "ExampleToolChildFrame.h"
 
 // CExampleToolView
 
-IMPLEMENT_DYNCREATE(CExampleToolView, CEAFView)
+IMPLEMENT_DYNCREATE(CExampleToolView, CEAFReportView)
 
 CExampleToolView::CExampleToolView()
 {
@@ -43,22 +38,64 @@ CExampleToolView::~CExampleToolView()
 {
 }
 
-BEGIN_MESSAGE_MAP(CExampleToolView, CEAFView)
-   //ON_COMMAND(ID_FILE_PRINT_DIRECT,&CExampleToolView::OnFilePrint)
+BEGIN_MESSAGE_MAP(CExampleToolView, CEAFReportView)
+   ON_COMMAND(ID_FILE_PRINT_DIRECT,&CExampleToolView::OnFilePrint)
 END_MESSAGE_MAP()
+
+std::shared_ptr<const WBFL::ReportMgr::ReportSpecification> CExampleToolView::CreateReportSpecification() const
+{
+   CExampleToolDoc* pDoc = (CExampleToolDoc*)GetDocument();
+
+   std::vector<std::_tstring> rptNames = pDoc->GetReportManager()->GetReportNames();
+
+   auto pRptBuilder = pDoc->GetReportManager()->FindReportBuilder(rptNames.front());
+   WBFL::ReportMgr::ReportDescription rptDesc = pRptBuilder->GetReportDescription();
+
+   auto pRptSpecBuilder = pRptBuilder->GetReportSpecificationBuilder();
+   auto pRptSpec = pRptSpecBuilder->CreateDefaultReportSpec(rptDesc);
+
+   return pRptSpec;
+}
+
+std::shared_ptr<WBFL::ReportMgr::ReportBrowser> CExampleToolView::CreateReportBrowser()
+{
+   if (m_pReportSpec == nullptr)
+      return nullptr;
+
+   CExampleToolDoc* pDoc = (CExampleToolDoc*)GetDocument();
+   return pDoc->GetReportManager()->CreateReportBrowser(GetSafeHwnd(), 0, m_pReportSpec, std::shared_ptr<const WBFL::ReportMgr::ReportSpecificationBuilder>());
+}
+
+void CExampleToolView::RefreshReport()
+{
+   CExampleToolDoc* pDoc = (CExampleToolDoc*)GetDocument();
+
+
+   CEAFReportViewCreationData data;
+   data.m_RptIdx = 0;
+   data.m_bPromptForSpec = false;
+   data.m_pReportBuilderMgr = pDoc->GetReportManager();
+   CEAFDocTemplate* pDocTemplate = (CEAFDocTemplate*)pDoc->GetDocTemplate();
+   pDocTemplate->SetViewCreationData((void*)&data);
+
+   // refresh the report
+   auto pBuilder = pDoc->GetReportManager()->FindReportBuilder(m_pReportSpec->GetReportName());
+   auto pReport = pBuilder->CreateReport( m_pReportSpec );
+   m_pReportBrowser->UpdateReport( pReport, true );
+}
 
 // CExampleToolView diagnostics
 
 #ifdef _DEBUG
 void CExampleToolView::AssertValid() const
 {
-	CEAFView::AssertValid();
+	CEAFReportView::AssertValid();
 }
 
 #ifndef _WIN32_WCE
 void CExampleToolView::Dump(CDumpContext& dc) const
 {
-	CEAFView::Dump(dc);
+	CEAFReportView::Dump(dc);
 }
 #endif
 #endif //_DEBUG
@@ -70,17 +107,16 @@ void CExampleToolView::OnInitialUpdate()
 {
    CExampleToolDoc* pDoc = (CExampleToolDoc*)GetDocument();
 
-   m_pFrame = (CExampleToolChildFrame*)GetParentFrame();
+   CEAFReportViewCreationData data;
+   data.m_RptIdx = 0;
+   data.m_bPromptForSpec = false;
+   data.m_pReportBuilderMgr = pDoc->GetReportManager();
+   CEAFDocTemplate* pDocTemplate = (CEAFDocTemplate*)pDoc->GetDocTemplate();
+   pDocTemplate->SetViewCreationData((void*)&data);
 
-   CEAFView::OnInitialUpdate();
-}
+   CEAFReportView::OnInitialUpdate();
 
-void CExampleToolView::OnUpdate(CView* pSender,LPARAM lHint,CObject* pHint)
-{
-   CEAFView::OnUpdate(pSender, lHint, pHint);
-}
-
-void CExampleToolView::OnDraw(CDC* pDC)
-{
-   pDC->TextOut(0, 0, _T("Example Tool"));
+   // show the document's beam in the input panel
+   CExampleToolChildFrame* pFrame = (CExampleToolChildFrame*)GetParentFrame();
+   pFrame->ShowBeam(pDoc->GetBeam());
 }

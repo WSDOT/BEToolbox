@@ -24,6 +24,7 @@
 #include "..\resource.h"
 #include "ExampleToolChildFrame.h"
 #include "ExampleToolDoc.h"
+#include <EAF\EAFApp.h>
 
 
 
@@ -39,14 +40,11 @@ CExampleToolChildFrame::~CExampleToolChildFrame(void)
 
 BEGIN_MESSAGE_MAP(CExampleToolChildFrame, CEAFChildFrame)
    ON_WM_CREATE()
-	//ON_MESSAGE(WM_HELP, OnCommandHelp)
+   ON_BN_CLICKED(IDC_UPDATE, OnUpdateBeam)
+   ON_BN_CLICKED(IDC_US, OnUSUnits)
+   ON_BN_CLICKED(IDC_SI, OnSIUnits)
 END_MESSAGE_MAP()
 
-//LRESULT CExampleToolChildFrame::OnCommandHelp(WPARAM, LPARAM lParam)
-//{
-//   EAFHelp( EAFGetDocument()->GetDocumentationSetName(), IDH_EXAMPLETOOL );
-//   return TRUE;
-//}
 
 BOOL CExampleToolChildFrame::PreCreateWindow(CREATESTRUCT& cs)
 {
@@ -69,6 +67,11 @@ int CExampleToolChildFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 
    {
    AFX_MANAGE_STATE(AfxGetStaticModuleState());
+
+   // The input panel's resources are in this DLL, hence AFX_MANAGE_STATE
+   if (!m_DlgBar.Create(this, IDD_EXAMPLE, CBRS_TOP | CBRS_TOOLTIPS | CBRS_FLYBY, AFX_IDW_CONTROLBAR_FIRST))
+      return -1;
+
    EnableToolTips();
    SetIcon(AfxGetApp()->LoadIcon(IDR_EXAMPLE),TRUE);
    }
@@ -95,4 +98,55 @@ BOOL CExampleToolChildFrame::LoadFrame(UINT nIDResource, DWORD dwDefaultStyle , 
    }
 
    return TRUE;
+}
+
+void CExampleToolChildFrame::ShowBeam(const CSimpleBeam& beam)
+{
+   m_DlgBar.m_SpanLength = beam.GetSpanLength();
+   m_DlgBar.m_UniformLoad = beam.GetUniformLoad();
+   m_DlgBar.UpdateData(FALSE);
+}
+
+bool CExampleToolChildFrame::UpdateBeam()
+{
+   // Always check UpdateData's result. When it is FALSE some of the values weren't read.
+   if (!m_DlgBar.UpdateData(TRUE))
+      return false;
+
+   CSimpleBeam beam;
+   beam.SetSpanLength(m_DlgBar.m_SpanLength);
+   beam.SetUniformLoad(m_DlgBar.m_UniformLoad);
+
+   CExampleToolDoc* pDoc = (CExampleToolDoc*)GetActiveDocument();
+   pDoc->SetBeam(beam);
+   return true;
+}
+
+void CExampleToolChildFrame::OnUpdateBeam()
+{
+   UpdateBeam();
+}
+
+void CExampleToolChildFrame::OnUSUnits()
+{
+   ChangeUnits(WBFL::EAF::UnitMode::US);
+}
+
+void CExampleToolChildFrame::OnSIUnits()
+{
+   ChangeUnits(WBFL::EAF::UnitMode::SI);
+}
+
+void CExampleToolChildFrame::ChangeUnits(WBFL::EAF::UnitMode unitMode)
+{
+   CExampleToolDoc* pDoc = (CExampleToolDoc*)GetActiveDocument();
+
+   // Read what the user typed in the old units before changing them
+   if (UpdateBeam())
+   {
+      EAFGetApp()->SetUnitsMode(unitMode);
+      pDoc->UpdateAllViews(nullptr); // the report is in the new units
+   }
+
+   ShowBeam(pDoc->GetBeam()); // if the values weren't valid, this restores the last good ones and the units button
 }

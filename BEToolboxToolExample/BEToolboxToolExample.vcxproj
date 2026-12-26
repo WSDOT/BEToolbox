@@ -12,6 +12,7 @@
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{B0EB0F8C-DDAC-4310-B4AB-94B800A204C7}</ProjectGuid>
+    <WBFLCheckedReads>true</WBFLCheckedReads>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
     <Keyword>AtlProj</Keyword>
   </PropertyGroup>
@@ -66,17 +67,6 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <ConformanceMode>true</ConformanceMode>
     </ClCompile>
-    <Midl>
-      <MkTypLibCompatible>false</MkTypLibCompatible>
-      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <HeaderFileName>BEToolboxToolExample_i.h</HeaderFileName>
-      <InterfaceIdentifierFileName>BEToolboxToolExample_i.c</InterfaceIdentifierFileName>
-      <ProxyFileName>BEToolboxToolExample_p.c</ProxyFileName>
-      <GenerateStublessProxies>true</GenerateStublessProxies>
-      <TypeLibraryName>$(IntDir)BEToolboxToolExample.tlb</TypeLibraryName>
-      <DllDataFileName />
-      <ValidateAllParameters>true</ValidateAllParameters>
-    </Midl>
     <ResourceCompile>
       <Culture>0x0409</Culture>
       <AdditionalIncludeDirectories>$(IntDir);$(ARPDIR)\WBFL\Include;$(ARPDIR)\WBFL\Include\$(Platform);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
@@ -91,14 +81,6 @@
       <EnableCOMDATFolding>false</EnableCOMDATFolding>
       <LinkTimeCodeGeneration>Default</LinkTimeCodeGeneration>
     </Link>
-    <PostBuildEvent>
-      <Command>
-      </Command>
-    </PostBuildEvent>
-    <PostBuildEvent>
-      <Message>
-      </Message>
-    </PostBuildEvent>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
     </Manifest>
@@ -115,17 +97,6 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <ConformanceMode>true</ConformanceMode>
     </ClCompile>
-    <Midl>
-      <MkTypLibCompatible>false</MkTypLibCompatible>
-      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <HeaderFileName>BEToolboxToolExample_i.h</HeaderFileName>
-      <InterfaceIdentifierFileName>BEToolboxToolExample_i.c</InterfaceIdentifierFileName>
-      <ProxyFileName>BEToolboxToolExample_p.c</ProxyFileName>
-      <GenerateStublessProxies>true</GenerateStublessProxies>
-      <TypeLibraryName>$(IntDir)BEToolboxToolExample.tlb</TypeLibraryName>
-      <DllDataFileName />
-      <ValidateAllParameters>true</ValidateAllParameters>
-    </Midl>
     <ResourceCompile>
       <Culture>0x0409</Culture>
       <AdditionalIncludeDirectories>$(IntDir);$(ARPDIR)\WBFL\Include;$(ARPDIR)\WBFL\Include\$(Platform);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
@@ -140,20 +111,11 @@
       <GenerateDebugInformation>DebugFull</GenerateDebugInformation>
       <LinkTimeCodeGeneration>Default</LinkTimeCodeGeneration>
     </Link>
-    <PostBuildEvent>
-      <Command>
-      </Command>
-    </PostBuildEvent>
-    <PostBuildEvent>
-      <Message>
-      </Message>
-    </PostBuildEvent>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="BEToolboxToolExample.cpp" />
     <ClCompile Include="dllmain.cpp">
       <CompileAsManaged Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</CompileAsManaged>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -162,10 +124,15 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
       </PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="ExampleTool\ExampleToolChapterBuilder.cpp" />
     <ClCompile Include="ExampleTool\ExampleToolChildFrame.cpp" />
+    <ClCompile Include="ExampleTool\ExampleToolDlgBar.cpp" />
     <ClCompile Include="ExampleTool\ExampleToolDoc.cpp" />
     <ClCompile Include="ExampleTool\ExampleToolDocTemplate.cpp" />
     <ClCompile Include="ExampleTool\ExampleToolView.cpp" />
+    <ClCompile Include="ExampleTool\SimpleBeam.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="stdafx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
@@ -175,10 +142,13 @@
     <ClInclude Include="CLSID.h" />
     <ClInclude Include="dllmain.h" />
     <ClInclude Include="ExampleTool\ExampleTool.hh" />
+    <ClInclude Include="ExampleTool\ExampleToolChapterBuilder.h" />
     <ClInclude Include="ExampleTool\ExampleToolChildFrame.h" />
+    <ClInclude Include="ExampleTool\ExampleToolDlgBar.h" />
     <ClInclude Include="ExampleTool\ExampleToolDoc.h" />
     <ClInclude Include="ExampleTool\ExampleToolDocTemplate.h" />
     <ClInclude Include="ExampleTool\ExampleToolView.h" />
+    <ClInclude Include="ExampleTool\SimpleBeam.h" />
     <ClInclude Include="Resource.h" />
     <ClInclude Include="stdafx.h" />
     <ClInclude Include="ExampleTool\ExampleTool.h" />

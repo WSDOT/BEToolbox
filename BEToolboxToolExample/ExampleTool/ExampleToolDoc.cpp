@@ -27,13 +27,15 @@
 #include "..\resource.h"
 #include "ExampleToolDoc.h"
 #include "ExampleToolChildFrame.h"
+#include "ExampleToolChapterBuilder.h"
 #include "BEToolboxStatusBar.h"
 #include "ExampleTool.hh"
 
 #include <EAF\EAFUtilities.h>
 #include <EAF\EAFApp.h>
 #include <EAF\Help.h>
-#include <System\XStructuredLoad.h>
+#include <ReportManager\ReportManager.h>
+#include <System\Logger.h>
 
 
 
@@ -43,6 +45,11 @@ IMPLEMENT_DYNCREATE(CExampleToolDoc, CBEToolboxDoc)
 
 CExampleToolDoc::CExampleToolDoc()
 {
+   // The tool has one report with one chapter
+   auto pReportBuilder = std::make_shared<WBFL::ReportMgr::ReportBuilder>(_T("Example Tool"));
+   pReportBuilder->AddChapterBuilder(std::make_shared<CExampleToolChapterBuilder>(m_Beam));
+   GetReportManager()->AddReportBuilder(pReportBuilder);
+
    EnableUIHints(FALSE); // not using UIHints feature
 }
 
@@ -84,7 +91,8 @@ BOOL CExampleToolDoc::Init()
       return FALSE;
    }
 
-   // initialize with some data
+   // The data for a new document. If a file is being opened, LoadTheDocument is called next.
+   m_Beam = CSimpleBeam();
    return TRUE;
 }
 
@@ -93,27 +101,31 @@ void CExampleToolDoc::OnCloseDocument()
    CBEToolboxDoc::OnCloseDocument();
 }
 
+void CExampleToolDoc::SetBeam(const CSimpleBeam& beam)
+{
+   if (m_Beam == beam)
+      return;
+
+   m_Beam = beam;
+
+   // Log with a category for your tool. Debug messages are off unless the user turns the category on.
+   WBFL_LOG(_T("BEToolbox.ExampleTool"), Debug, _T("Beam changed: L = {} m, w = {} N/m"), beam.GetSpanLength(), beam.GetUniformLoad());
+
+   SetModifiedFlag();
+   UpdateAllViews(nullptr);
+}
+
 bool CExampleToolDoc::WriteTheDocument(WBFL::System::IStructuredSave* pStrSave)
 {
-   pStrSave->BeginUnit(_T("ExampleTool"),1.0);
-
-   // save that data for this tool here
-
-   pStrSave->EndUnit(); // ExampleTool
-
+   m_Beam.Save(pStrSave);
    return true;
 }
 
 WBFL::EAF::Broker::LoadResult CExampleToolDoc::LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad)
 {
-   if ( !pStrLoad->BeginUnit(_T("ExampleTool")) )
-      throw WBFL::System::XStructuredLoad(WBFL::System::XStructuredLoad::Reason::InvalidFileFormat, _T(__FILE__), __LINE__);
-
-   // load that data for this tool here
-
-   if ( !pStrLoad->EndUnit() ) // ExampleTool
-      throw WBFL::System::XStructuredLoad(WBFL::System::XStructuredLoad::Reason::InvalidFileFormat, _T(__FILE__), __LINE__);
-
+   // Don't catch XStructuredLoad here. The framework catches it, logs where in the file the problem is,
+   // tells the user that the file can't be opened, and discards this document.
+   m_Beam.Load(pStrLoad);
    return WBFL::EAF::Broker::LoadResult::Success;
 }
 

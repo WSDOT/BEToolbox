@@ -23,6 +23,8 @@
 #pragma once
 #include <EAF\EAFChildFrame.h>
 #include <EAF\EAFTypes.h>
+#include "ExampleToolDlgBar.h"
+#include "SimpleBeam.h"
 
 class CExampleToolChildFrame :
    public CEAFChildFrame
@@ -30,15 +32,28 @@ class CExampleToolChildFrame :
 public:
 	DECLARE_DYNCREATE(CExampleToolChildFrame)
 
+   /// Shows the beam in the input panel
+   void ShowBeam(const CSimpleBeam& beam);
+
 
 protected:
    CExampleToolChildFrame(void);
    ~CExampleToolChildFrame(void);
 
-   //afx_msg LRESULT OnCommandHelp(WPARAM, LPARAM lParam);
 
    DECLARE_MESSAGE_MAP()
    afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);
+   afx_msg void OnUpdateBeam();
+   afx_msg void OnUSUnits();
+   afx_msg void OnSIUnits();
+
+private:
+   CExampleToolDlgBar m_DlgBar;
+
+   /// Gives the values in the input panel to the document. Returns false if they aren\'t valid (the user has been told).
+   bool UpdateBeam();
+
+   void ChangeUnits(WBFL::EAF::UnitMode unitMode);
 
 protected:
 
