@@ -62,7 +62,6 @@
 #include <EAF\EAFCustSiteVars.h>
 
 #include <WBFLSTL.h>
-#include <WBFLRCCapacity.h>
 #include <WBFLTools.h>
 #include <WBFLUnitServer.h>
 #include <WBFLCogo.h>
