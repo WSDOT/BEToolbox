@@ -4,6 +4,9 @@
     <ClCompile Include="AboutDlg.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="BEToolboxFile.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="BEToolbox.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -304,6 +307,9 @@
     <ClCompile Include="Bearing\BearingDoc.cpp">
       <Filter>Bearing\Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Bearing\BearingModel.cpp">
+      <Filter>Bearing\Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Bearing\BearingDocTemplate.cpp">
       <Filter>Bearing\Source Files</Filter>
     </ClCompile>
@@ -322,6 +328,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="AboutDlg.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="BEToolboxFile.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="BEToolboxApp.h">
@@ -658,6 +667,9 @@
       <Filter>Bearing\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Bearing\BearingDoc.h">
+      <Filter>Bearing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Bearing\BearingModel.h">
       <Filter>Bearing\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Bearing\BearingDocTemplate.h">

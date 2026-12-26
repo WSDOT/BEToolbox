@@ -24,7 +24,6 @@
 #include "BearingChapterBuilder.h"
 #include <Reporter\Reporter.h>
 #include <EngTools\BearingReporter.h>
-#include <EngTools\BearingDesignCriteria.h>
 
 using namespace WBFL::Reporter;
 
@@ -50,28 +49,16 @@ Uint16 CBearingChapterBuilder::GetMaxLevel() const
 
 Chapter* CBearingChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
 {
-	CEAFApp* pApp = EAFGetApp();
-	const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
+   const WBFL::Units::IndirectMeasure* pDispUnits = EAFGetApp()->GetDisplayUnits();
 
-	const auto& brg{ m_pDoc->GetBearing()};
-	const auto& brg_loads{ m_pDoc->GetBearingLoads()};
-	const auto& brg_criteria{m_pDoc->GetBearingDesignCriteria() };
+   Chapter* pChapter = new Chapter;
+   Paragraph* pPara = new Paragraph;
+   (*pChapter) << pPara;
 
+   auto artifact = m_pDoc->GetModel().Check();
 
+   WBFL::EngTools::BearingReporter reporter;
+   reporter.BuildSpecCheckChapter(pDispUnits, pChapter, pPara, artifact);
 
-	///set bearing criteria using project design criteria
-
-
-	Chapter* pChapter = new Chapter;
-	Paragraph* pPara = new Paragraph;
-	(*pChapter) << pPara;
-
-
-	WBFL::EngTools::BearingCalculator brg_calc;
-	WBFL::EngTools::BearingCheckArtifact artifact = brg_calc.CheckBearing(brg, brg_loads, brg_criteria);
-
-	std::unique_ptr<WBFL::EngTools::BearingReporter> BrgReporter;
-	BrgReporter->BuildSpecCheckChapter(pDispUnits, pChapter, pPara, artifact);
-
-	return pChapter;
+   return pChapter;
 }

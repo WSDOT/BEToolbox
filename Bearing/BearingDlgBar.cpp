@@ -36,30 +36,8 @@
 IMPLEMENT_DYNAMIC(CBearingDialogBar, CDialogBar)
 
 CBearingDialogBar::CBearingDialogBar()
-    : m_length{ 0 },
-    m_width{ 0 },
-    m_cover{ 0 },
-    m_layer{ 0 },
-    m_shim{ 0 },
-    m_n_layers{ 0 },
-    m_Gmin{ 0 },
-    m_Gmax{ 0 },
-    m_Fy{ 0 },
-    m_Fth{ 0 },
-    m_DL{ 0 },
-    m_LL{ 0 },
-    m_rot_x{ 0 },
-    m_rot_y{ 0 },
-    m_rot_st{ 0 },
-    m_rot_cy{ 0 },
-    m_shear_def{ 0 },
-    m_ext_plates{ false },
-    m_specification{WBFL::LRFD::BDSManager::Edition::LastEdition}
 {
 }
-
-
-
 
 CBearingDialogBar::~CBearingDialogBar()
 {
@@ -95,10 +73,7 @@ void CBearingDialogBar::DoDataExchange(CDataExchange* pDX)
    }
    else
    {
-       CBearingDoc* pDoc = (CBearingDoc*)((CFrameWnd*)GetParent())->GetActiveDocument();
-       const auto& criteria = pDoc->GetBearingDesignCriteria();
-       m_specification = static_cast<WBFL::LRFD::BDSManager::Edition>(criteria.GetSpecification());
-       int defaultIdx = static_cast<int>(m_specification) - static_cast<int>(WBFL::LRFD::BDSManager::Edition::FourthEditionWith2009Interims);
+       int defaultIdx = static_cast<int>(m_specification) - static_cast<int>(CBearingModel::OldestEdition);
        pcbSpecification->SetCurSel(defaultIdx);
    }
 
@@ -154,73 +129,67 @@ void CBearingDialogBar::DoDataExchange(CDataExchange* pDX)
 }
 
 
-void CBearingDialogBar::SetBearingParameters(CBearingDialogBar& dlgBar,
-    const WBFL::EngTools::Bearing& brg, 
-    const WBFL::EngTools::BearingLoads& brg_loads,
-    const WBFL::EngTools::BearingDesignCriteria& brg_criteria)
+void CBearingDialogBar::SetModel(const CBearingModel& model)
 {
+   m_model = model;
 
+   const auto& brg = model.GetBearing();
+   const auto& brg_loads = model.GetLoads();
+   const auto& criteria = model.GetCriteria();
 
-    dlgBar.m_method = (brg_criteria.AnalysisMethod==WBFL::EngTools::BearingAnalysisMethod::MethodA? 0:1);
-
-
-    CBearingDoc* pDoc = (CBearingDoc*)((CFrameWnd*)GetParent())->GetActiveDocument();
-
-    const auto& criteria = pDoc->GetBearingDesignCriteria();
-
-    dlgBar.m_specification = criteria.GetSpecification();
-    dlgBar.m_length = brg.GetLength();
-    dlgBar.m_width = brg.GetWidth();
-    dlgBar.m_cover = brg.GetCoverThickness();
-    dlgBar.m_layer = brg.GetIntermediateLayerThickness();
-    dlgBar.m_shim = brg.GetSteelShimThickness();
-    dlgBar.m_n_layers = brg.GetNumIntLayers();
-    dlgBar.m_Gmin = brg.GetShearModulusMinimum();
-    dlgBar.m_Gmax = brg.GetShearModulusMaximum();
-    dlgBar.m_Fy = brg.GetYieldStrength();
-    dlgBar.m_Fth = brg.GetFatigueThreshold();
-    dlgBar.m_DL = brg_loads.GetDeadLoad();
-    dlgBar.m_LL = brg_loads.GetLiveLoad();
-    dlgBar.m_rot_x = brg_loads.GetRotationX();
-    dlgBar.m_rot_y = brg_loads.GetRotationY();
-    dlgBar.m_rot_st = brg_loads.GetStaticRotation();
-    dlgBar.m_rot_cy = brg_loads.GetCyclicRotation();
-    dlgBar.m_shear_def = brg_loads.GetShearDeformation();
-    dlgBar.m_ext_plates = brg.UseExternalPlates();
-    dlgBar.m_fixed_x = brg_loads.GetFixedTranslationX();
-    dlgBar.m_fixed_y = brg_loads.GetFixedTranslationY();
+   m_method = (criteria.AnalysisMethod == WBFL::EngTools::BearingAnalysisMethod::MethodA ? 0 : 1);
+   m_specification = criteria.GetSpecification();
+   m_length = brg.GetLength();
+   m_width = brg.GetWidth();
+   m_cover = brg.GetCoverThickness();
+   m_layer = brg.GetIntermediateLayerThickness();
+   m_shim = brg.GetSteelShimThickness();
+   m_n_layers = brg.GetNumIntLayers();
+   m_Gmin = brg.GetShearModulusMinimum();
+   m_Gmax = brg.GetShearModulusMaximum();
+   m_Fy = brg.GetYieldStrength();
+   m_Fth = brg.GetFatigueThreshold();
+   m_DL = brg_loads.GetDeadLoad();
+   m_LL = brg_loads.GetLiveLoad();
+   m_rot_x = brg_loads.GetRotationX();
+   m_rot_y = brg_loads.GetRotationY();
+   m_rot_st = brg_loads.GetStaticRotation();
+   m_rot_cy = brg_loads.GetCyclicRotation();
+   m_shear_def = brg_loads.GetShearDeformation();
+   m_ext_plates = brg.UseExternalPlates();
+   m_fixed_x = brg_loads.GetFixedTranslationX();
+   m_fixed_y = brg_loads.GetFixedTranslationY();
 }
 
-void CBearingDialogBar::SetBearing(
-    WBFL::EngTools::Bearing& brg,
-    WBFL::EngTools::BearingLoads& brg_loads,
-    WBFL::EngTools::BearingDesignCriteria& brg_criteria)
+CBearingModel CBearingDialogBar::GetModel() const
 {
-    CBearingDoc* pDoc = (CBearingDoc*)((CFrameWnd*)GetParent())->GetActiveDocument();
+   auto brg = m_model.GetBearing();
+   brg.SetLength(m_length);
+   brg.SetWidth(m_width);
+   brg.SetShearModulusMinimum(m_Gmin);
+   brg.SetShearModulusMaximum(m_Gmax);
+   brg.SetIntermediateLayerThickness(m_layer);
+   brg.SetCoverThickness(m_cover);
+   brg.SetSteelShimThickness(m_shim);
+   brg.SetYieldStrength(m_Fy);
+   brg.SetFatigueThreshold(m_Fth);
+   brg.SetNumIntLayers(m_n_layers);
+   brg.SetUseExternalPlates(m_ext_plates);
 
-    brg_criteria.SetSpecification(m_specification);
-    brg_criteria.AnalysisMethod = static_cast<WBFL::EngTools::BearingAnalysisMethod>(m_method);
-    brg.SetLength(m_length);
-    brg.SetWidth(m_width);
-    brg.SetShearModulusMinimum(m_Gmin);
-    brg.SetShearModulusMaximum(m_Gmax);
-    brg.SetIntermediateLayerThickness(m_layer);
-    brg.SetCoverThickness(m_cover);
-    brg.SetSteelShimThickness(m_shim);
-    brg.SetYieldStrength(m_Fy);
-    brg.SetFatigueThreshold(m_Fth);
-    brg.SetNumIntLayers(m_n_layers);
-    brg.SetUseExternalPlates(m_ext_plates);
-    brg_loads.SetDeadLoad(m_DL);
-    brg_loads.SetLiveLoad(m_LL);
-    brg_loads.SetShearDeformation(m_shear_def);
-    brg_loads.SetRotationX(m_rot_x);
-    brg_loads.SetRotationY(m_rot_y);
-    brg_loads.SetStaticRotation(m_rot_st);
-    brg_loads.SetCyclicRotation(m_rot_cy);
-    brg_loads.SetFixedTranslationX(m_fixed_x);
-    brg_loads.SetFixedTranslationY(m_fixed_y);
-    brg_criteria.SetBearing(brg, brg_loads);
+   auto brg_loads = m_model.GetLoads();
+   brg_loads.SetDeadLoad(m_DL);
+   brg_loads.SetLiveLoad(m_LL);
+   brg_loads.SetShearDeformation(m_shear_def);
+   brg_loads.SetRotationX(m_rot_x);
+   brg_loads.SetRotationY(m_rot_y);
+   brg_loads.SetStaticRotation(m_rot_st);
+   brg_loads.SetCyclicRotation(m_rot_cy);
+   brg_loads.SetFixedTranslationX(m_fixed_x);
+   brg_loads.SetFixedTranslationY(m_fixed_y);
+
+   CBearingModel model;
+   model.Set(brg, brg_loads, static_cast<WBFL::EngTools::BearingAnalysisMethod>(m_method), m_specification);
+   return model;
 }
 
 #if defined _DEBUG
@@ -241,7 +210,7 @@ BOOL CBearingDialogBar::Create(CWnd* pParentWnd, UINT nIDTemplate, UINT nStyle, 
 
    int menuIdx = 0;
 
-   for (int specIdx = static_cast<int>(WBFL::LRFD::BDSManager::Edition::FourthEditionWith2009Interims); specIdx <=
+   for (int specIdx = static_cast<int>(CBearingModel::OldestEdition); specIdx <=
        static_cast<int>(WBFL::LRFD::BDSManager::Edition::LastEdition)-1; ++specIdx)
    {
        WBFL::LRFD::BDSManager::Edition edition = static_cast<WBFL::LRFD::BDSManager::Edition>(specIdx);

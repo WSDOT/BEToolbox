@@ -13,6 +13,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "BEToolboxToolExample", "BET
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ExampleToolUnitTests", "BEToolboxToolExample\ExampleToolUnitTests\ExampleToolUnitTests.vcxproj", "{5D0C9F27-61B4-4E83-9A35-C7E2F1806B4D}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "BEToolboxUnitTests", "BEToolboxUnitTests\BEToolboxUnitTests.vcxproj", "{8B7E21D4-3C5A-4F0E-9A6D-52C1E07F94B3}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -50,6 +52,12 @@ Global
 		{5D0C9F27-61B4-4E83-9A35-C7E2F1806B4D}.Profile|x64.Build.0 = Release|x64
 		{5D0C9F27-61B4-4E83-9A35-C7E2F1806B4D}.Release|x64.ActiveCfg = Release|x64
 		{5D0C9F27-61B4-4E83-9A35-C7E2F1806B4D}.Release|x64.Build.0 = Release|x64
+		{8B7E21D4-3C5A-4F0E-9A6D-52C1E07F94B3}.Debug|x64.ActiveCfg = Debug|x64
+		{8B7E21D4-3C5A-4F0E-9A6D-52C1E07F94B3}.Debug|x64.Build.0 = Debug|x64
+		{8B7E21D4-3C5A-4F0E-9A6D-52C1E07F94B3}.Profile|x64.ActiveCfg = Release|x64
+		{8B7E21D4-3C5A-4F0E-9A6D-52C1E07F94B3}.Profile|x64.Build.0 = Release|x64
+		{8B7E21D4-3C5A-4F0E-9A6D-52C1E07F94B3}.Release|x64.ActiveCfg = Release|x64
+		{8B7E21D4-3C5A-4F0E-9A6D-52C1E07F94B3}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

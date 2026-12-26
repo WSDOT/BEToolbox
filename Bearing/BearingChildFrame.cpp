@@ -55,24 +55,12 @@ LRESULT CBearingChildFrame::OnCommandHelp(WPARAM, LPARAM lParam)
 }
 
 
-const CBearingDialogBar& CBearingChildFrame::GetDialogBar() const
+void CBearingChildFrame::ShowModel(const CBearingModel& model)
 {
-    return m_DlgBar;
+   m_DlgBar.SetModel(model);
+   m_DlgBar.UpdateData(FALSE);
+   ShowMethodControls(model.GetCriteria().AnalysisMethod);
 }
-
-
-void CBearingChildFrame::SetBearingParameters(const WBFL::EngTools::Bearing& brg,
-    const WBFL::EngTools::BearingLoads& brg_loads,
-    const WBFL::EngTools::BearingDesignCriteria& criteria)
-{
-    m_DlgBar.SetBearingParameters(m_DlgBar, brg, brg_loads, criteria);
-    m_DlgBar.UpdateData(FALSE);
-}
-
-
-
-
-
 
 BOOL CBearingChildFrame::PreCreateWindow(CREATESTRUCT& cs)
 {
@@ -110,122 +98,78 @@ int CBearingChildFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
    return 0;
 }
 
-void CBearingChildFrame::OnUpdate()
+bool CBearingChildFrame::ReadPanel(CBearingModel& model)
 {
-   m_DlgBar.UpdateData(TRUE);
+   // When UpdateData is FALSE some of the values weren't read
+   if (!m_DlgBar.UpdateData(TRUE))
+      return false;
 
-   CBearingDoc* pDoc = (CBearingDoc*)GetActiveDocument();
-   if ( pDoc )
-   {
-       
-       WBFL::EngTools::Bearing brg;
-       WBFL::EngTools::BearingLoads brg_loads;
-       WBFL::EngTools::BearingDesignCriteria brg_criteria;
-
-       m_DlgBar.SetBearing(brg, brg_loads, brg_criteria);
-       pDoc->SetBearing(brg, brg_loads, brg_criteria);
-       pDoc->SetModifiedFlag();
-       pDoc->UpdateAllViews(nullptr);
-   }
+   model = m_DlgBar.GetModel();
+   return true;
 }
 
-
+void CBearingChildFrame::OnUpdate()
+{
+   CBearingDoc* pDoc = (CBearingDoc*)GetActiveDocument();
+   CBearingModel model;
+   if (pDoc && ReadPanel(model))
+      pDoc->SetModel(model);
+}
 
 void CBearingChildFrame::OnUSUnits()
 {
-    ASSERT(m_DlgBar.IsDlgButtonChecked(IDC_US) == TRUE);
-    m_DlgBar.UpdateData(TRUE);
-    SetUnitsMode(WBFL::EAF::UnitMode::US);
-    m_DlgBar.UpdateData(FALSE);
-    OnUpdate();
+   ChangeUnits(WBFL::EAF::UnitMode::US);
 }
 
 void CBearingChildFrame::OnSIUnits()
 {
-    ASSERT(m_DlgBar.IsDlgButtonChecked(IDC_SI) == TRUE);
-    m_DlgBar.UpdateData(TRUE);
-    SetUnitsMode(WBFL::EAF::UnitMode::SI);
-    m_DlgBar.UpdateData(FALSE);
-    OnUpdate();
+   ChangeUnits(WBFL::EAF::UnitMode::SI);
 }
 
-void CBearingChildFrame::SetUnitsMode(WBFL::EAF::UnitMode um)
+void CBearingChildFrame::ChangeUnits(WBFL::EAF::UnitMode unitMode)
 {
-    CEAFApp* pApp = EAFGetApp();
-    pApp->SetUnitsMode(um);
+   CBearingDoc* pDoc = (CBearingDoc*)GetActiveDocument();
+   if (pDoc == nullptr)
+      return;
+
+   // Read what the user typed in the old units before changing them
+   CBearingModel model;
+   if (ReadPanel(model))
+   {
+      EAFGetApp()->SetUnitsMode(unitMode);
+      pDoc->SetModel(model); // updates the report, now in the new units
+   }
+
+   ShowModel(pDoc->GetModel()); // if the values weren't valid, this restores the last good ones and the units button
 }
 
-
-void CBearingChildFrame::MethodAControls(int s)
+void CBearingChildFrame::ShowMethodControls(WBFL::EngTools::BearingAnalysisMethod method)
 {
-    CWnd* w_gmax_text = m_DlgBar.GetDlgItem(IDC_GMAX_TEXT2);
-    w_gmax_text->ShowWindow(s);
-    CWnd* w_gmax_window = m_DlgBar.GetDlgItem(IDC_GMAX_WINDOW);
-    w_gmax_window->ShowWindow(s);
-    CWnd* w_gmax_unit = m_DlgBar.GetDlgItem(IDC_SHEAR_MOD_MAX_UNIT);
-    w_gmax_unit->ShowWindow(s);
-    CWnd* w_xrot_text = m_DlgBar.GetDlgItem(IDC_X_ROT_TEXT);
-    w_xrot_text->ShowWindow(s);
-    CWnd* w_xrot_window = m_DlgBar.GetDlgItem(IDC_ROT_X);
-    w_xrot_window->ShowWindow(s);
-    CWnd* w_yrot_text = m_DlgBar.GetDlgItem(IDC_Y_ROT_TEXT);
-    w_yrot_text->ShowWindow(s);
-    CWnd* w_yrot_window = m_DlgBar.GetDlgItem(IDC_ROT_Y);
-    w_yrot_window->ShowWindow(s);
-    CWnd* w_fixed_x = m_DlgBar.GetDlgItem(IDC_FIXED_X);
-    w_fixed_x->ShowWindow(s);
-    CWnd* w_fixed_y = m_DlgBar.GetDlgItem(IDC_FIXED_Y);
-    w_fixed_y->ShowWindow(s);
-    CWnd* design_prop_group = m_DlgBar.GetDlgItem(IDC_DESIGN_PROP_A2);
-    design_prop_group->ShowWindow(s);
-}
+   const bool bMethodA = (method == WBFL::EngTools::BearingAnalysisMethod::MethodA);
 
+   for (UINT nID : { IDC_GMAX_TEXT2, IDC_GMAX_WINDOW, IDC_SHEAR_MOD_MAX_UNIT, IDC_X_ROT_TEXT, IDC_ROT_X, IDC_Y_ROT_TEXT, IDC_ROT_Y, IDC_DESIGN_PROP_A2 })
+      m_DlgBar.GetDlgItem(nID)->ShowWindow(bMethodA ? SW_SHOW : SW_HIDE);
 
-void CBearingChildFrame::MethodBControls(int s)
-{
-
-    CWnd* w_rot_st_text = m_DlgBar.GetDlgItem(IDC_STATIC_ROT_TEXT);
-    w_rot_st_text->ShowWindow(s);
-    CWnd* w_rot_st_window = m_DlgBar.GetDlgItem(IDC_ROT_STATIC);
-    w_rot_st_window->ShowWindow(s);
-    CWnd* w_rot_cy_text = m_DlgBar.GetDlgItem(IDC_CYCLIC_ROT_TEXT);
-    w_rot_cy_text->ShowWindow(s);
-    CWnd* w_rot_cy_window = m_DlgBar.GetDlgItem(IDC_ROT_CYCLIC);
-    w_rot_cy_window->ShowWindow(s);
-    CWnd* w_supp_cond = m_DlgBar.GetDlgItem(IDC_SUPPORT_COND);
-    w_supp_cond->ShowWindow(s);
-    CWnd* w_fixed_x = m_DlgBar.GetDlgItem(IDC_FIXED_X);
-    w_fixed_x->ShowWindow(s);
-    CWnd* w_fixed_y = m_DlgBar.GetDlgItem(IDC_FIXED_Y);
-    w_fixed_y->ShowWindow(s);
-    CWnd* design_prop_group = m_DlgBar.GetDlgItem(IDC_DESIGN_PROP_B);
-    design_prop_group->ShowWindow(s);
-    CWnd* use_plates = m_DlgBar.GetDlgItem(IDC_EXTERNAL_PLATES);
-    use_plates->ShowWindow(s);
+   for (UINT nID : { IDC_STATIC_ROT_TEXT, IDC_ROT_STATIC, IDC_CYCLIC_ROT_TEXT, IDC_ROT_CYCLIC, IDC_SUPPORT_COND, IDC_FIXED_X, IDC_FIXED_Y, IDC_DESIGN_PROP_B, IDC_EXTERNAL_PLATES })
+      m_DlgBar.GetDlgItem(nID)->ShowWindow(bMethodA ? SW_HIDE : SW_SHOW);
 }
 
 void CBearingChildFrame::OnSpecificationChanged()
 {
-    CBearingChildFrame::OnUpdate();
+   OnUpdate();
 }
-
 
 void CBearingChildFrame::OnMethodA()
 {
-    CBearingChildFrame::MethodAControls(SW_SHOW);
-    CBearingChildFrame::MethodBControls(SW_HIDE);
-    CBearingChildFrame::OnUpdate();
+   ShowMethodControls(WBFL::EngTools::BearingAnalysisMethod::MethodA);
+   OnUpdate();
 }
 
 void CBearingChildFrame::OnMethodB()
 {
-    CBearingChildFrame::MethodAControls(SW_HIDE);
-    CBearingChildFrame::MethodBControls(SW_SHOW);
-    CBearingChildFrame::OnUpdate();
+   ShowMethodControls(WBFL::EngTools::BearingAnalysisMethod::MethodB);
+   OnUpdate();
 }
-
-
-
 
 #if defined _DEBUG
 void CBearingChildFrame::AssertValid() const
@@ -247,10 +191,3 @@ BOOL CBearingChildFrame::LoadFrame(UINT nIDResource, DWORD dwDefaultStyle , CWnd
 
    return TRUE;
 }
-
-void CBearingChildFrame::UpdateData(BOOL bUpdate)
-{
-   m_DlgBar.UpdateData(bUpdate);
-}
-
-

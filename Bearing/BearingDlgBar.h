@@ -40,40 +40,37 @@ public:
 	CBearingDialogBar();
 	virtual ~CBearingDialogBar();
 
-	void SetBearingParameters(CBearingDialogBar&,
-		const WBFL::EngTools::Bearing&,
-		const WBFL::EngTools::BearingLoads&,
-		const WBFL::EngTools::BearingDesignCriteria&);
+   /// The values to show. Call UpdateData(FALSE) next.
+   void SetModel(const CBearingModel& model);
 
-	void SetBearing(
-		WBFL::EngTools::Bearing& brg,
-		WBFL::EngTools::BearingLoads& brg_loads,
-		WBFL::EngTools::BearingDesignCriteria& brg_criteria);
+   /// The values in the panel. Call UpdateData(TRUE) first; it must have returned TRUE.
+   CBearingModel GetModel() const;
 
 private:
 
-	int m_method;
-	Float64 m_length;
-	Float64 m_width;
-	Float64 m_cover;
-	Float64 m_layer;
-	Float64 m_shim;
-	IndexType m_n_layers;
-	Float64 m_Gmin;
-	Float64 m_Gmax;
-	Float64 m_Fy;
-	Float64 m_Fth;
-	Float64 m_DL;
-	Float64 m_LL;
-	Float64 m_rot_st;
-	Float64 m_rot_cy;
-	Float64 m_rot_x;
-	Float64 m_rot_y;
-	Float64 m_shear_def;
-	bool m_fixed_x;
-	bool m_fixed_y;
-	bool m_ext_plates;
-	WBFL::LRFD::BDSManager::Edition m_specification{WBFL::LRFD::BDSManager::Edition::LastEdition};
+	int m_method = 0;
+	Float64 m_length = 0;
+	Float64 m_width = 0;
+	Float64 m_cover = 0;
+	Float64 m_layer = 0;
+	Float64 m_shim = 0;
+	IndexType m_n_layers = 0;
+	Float64 m_Gmin = 0;
+	Float64 m_Gmax = 0;
+	Float64 m_Fy = 0;
+	Float64 m_Fth = 0;
+	Float64 m_DL = 0;
+	Float64 m_LL = 0;
+	Float64 m_rot_st = 0;
+	Float64 m_rot_cy = 0;
+	Float64 m_rot_x = 0;
+	Float64 m_rot_y = 0;
+	Float64 m_shear_def = 0;
+	bool m_fixed_x = false;
+	bool m_fixed_y = false;
+	bool m_ext_plates = false;
+	WBFL::LRFD::BDSManager::Edition m_specification = WBFL::LRFD::BDSManager::GetLatestEdition();
+	CBearingModel m_model; ///< holds what the panel doesn't show
 
 
 

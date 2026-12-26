@@ -213,11 +213,17 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="AboutDlg.cpp" />
+    <ClCompile Include="BEToolboxFile.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="Bearing\BearingChapterBuilder.cpp" />
     <ClCompile Include="Bearing\BearingChildFrame.cpp" />
     <ClCompile Include="Bearing\BearingDlgBar.cpp" />
     <ClCompile Include="Bearing\BearingDoc.cpp" />
     <ClCompile Include="Bearing\BearingDocTemplate.cpp" />
+    <ClCompile Include="Bearing\BearingModel.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="Bearing\BearingRptView.cpp" />
     <ClCompile Include="Bearing\BearingTitlePageBuilder.cpp" />
     <ClCompile Include="BEToolbox.cpp" />
@@ -341,12 +347,14 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="AboutDlg.h" />
+    <ClInclude Include="BEToolboxFile.h" />
     <ClInclude Include="AutoLib.h" />
     <ClInclude Include="Bearing\BearingChapterBuilder.h" />
     <ClInclude Include="Bearing\BearingChildFrame.h" />
     <ClInclude Include="Bearing\BearingDlgBar.h" />
     <ClInclude Include="Bearing\BearingDoc.h" />
     <ClInclude Include="Bearing\BearingDocTemplate.h" />
+    <ClInclude Include="Bearing\BearingModel.h" />
     <ClInclude Include="Bearing\BearingRptView.h" />
     <ClInclude Include="Bearing\BearingTitlePageBuilder.h" />
     <ClInclude Include="BEToolboxApp.h" />

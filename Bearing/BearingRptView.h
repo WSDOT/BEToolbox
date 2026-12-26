@@ -50,9 +50,6 @@ protected:
    virtual BOOL CanEditReport() override { return FALSE; }
 
 protected:
-
-   CBearingChildFrame* m_pFrame;
-
 	DECLARE_MESSAGE_MAP()
 public:
    virtual void OnInitialUpdate() override;

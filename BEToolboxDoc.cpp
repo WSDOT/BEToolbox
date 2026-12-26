@@ -30,6 +30,9 @@
 #include "BEToolboxStatusBar.h"
 #include "BEToolboxPluginApp.h"
 #include "AboutDlg.h"
+#include "BEToolboxFile.h"
+#include <filesystem>
+#include <fstream>
 
 // CBEToolboxDoc
 
@@ -109,35 +112,28 @@ BOOL CBEToolboxDoc::OnOpenDocument(LPCTSTR lpszPathName)
 {
    // Open the file and see if it starts with XML... if it does
    // pass it on for normal processing, otherwise, assume it is an old Fortran fixed format file
-   DWORD dwResults = GetFileAttributes(lpszPathName);
-   if ( dwResults == INVALID_FILE_ATTRIBUTES ) // if we couldn't get the file attributes, it probably doesn't exist
+   CString strError;
+   bool bIsXml = false;
+   if (GetFileAttributes(lpszPathName) == INVALID_FILE_ATTRIBUTES) // if we couldn't get the file attributes, it probably doesn't exist
    {
-      CString strError;
-      strError.Format(_T("Error opening %s. File not found."),lpszPathName);
-      AfxMessageBox(strError);
+      strError.Format(_T("Error opening %s. File not found."), lpszPathName);
+   }
+   else
+   {
+      std::ifstream file(std::filesystem::path(lpszPathName), std::ios::binary);
+      if (file.is_open())
+         bIsXml = IsXmlFile(file);
+      else
+         strError.Format(_T("Error: %s could not be opened."), lpszPathName);
+   } // the file is closed here
+
+   if (!strError.IsEmpty())
+   {
+      EAFGetApp()->GetNotificationService().Notify(WBFL::EAF::NotificationSeverity::Error, strError.GetString());
       return FALSE;
    }
 
-   std::_tifstream is;
-   is.open(lpszPathName);
-
-   if ( !is.is_open() )
-   {
-      CString strError;
-      strError.Format(_T("Error: % could not be opened."),lpszPathName);
-      AfxMessageBox(strError);
-      return FALSE;
-   }
-
-   TCHAR buffer[80];
-   is.getline(buffer,ARRAYSIZE(buffer));
-
-   std::_tstring strHeader;
-   strHeader.insert(strHeader.end(),&buffer[0],&buffer[0]+5);
-
-   is.close();
-
-   if ( strHeader != _T("<?xml") )
+   if (!bIsXml)
    {
       OnOldFormat(lpszPathName);
       return FALSE;
@@ -150,7 +146,10 @@ BOOL CBEToolboxDoc::OnOpenDocument(LPCTSTR lpszPathName)
 
 void CBEToolboxDoc::OnOldFormat(LPCTSTR lpszPathName)
 {
-   // Do nothing by default
+   // This tool doesn't have an old format. Tools that do override this method.
+   CString strError;
+   strError.Format(_T("%s isn't a file that this tool can open."), lpszPathName);
+   EAFGetApp()->GetNotificationService().Notify(WBFL::EAF::NotificationSeverity::Error, strError.GetString());
 }
 
 HINSTANCE CBEToolboxDoc::GetResourceInstance()

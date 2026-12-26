@@ -32,16 +32,8 @@ class CBearingChildFrame :
 public:
 	DECLARE_DYNCREATE(CBearingChildFrame)
 
-	void SetBearingParameters(const WBFL::EngTools::Bearing&,
-		const WBFL::EngTools::BearingLoads&,
-		const WBFL::EngTools::BearingDesignCriteria&);
-
-	afx_msg void MethodAControls(int);
-	afx_msg void MethodBControls(int);
-
-   void SetUnitsMode(WBFL::EAF::UnitMode um);
-
-   void UpdateData(BOOL bUpdate);
+   /// Shows a bearing in the input panel
+   void ShowModel(const CBearingModel& model);
 
 protected:
    CBearingChildFrame(void);
@@ -54,6 +46,11 @@ protected:
    afx_msg void OnSpecificationChanged();
    afx_msg void OnMethodA();
    afx_msg void OnMethodB();
+
+   /// Reads the input panel. Returns false if a value isn't valid; the user has been told.
+   bool ReadPanel(CBearingModel& model);
+   void ChangeUnits(WBFL::EAF::UnitMode unitMode);
+   void ShowMethodControls(WBFL::EngTools::BearingAnalysisMethod method);
 
 
    afx_msg LRESULT OnCommandHelp(WPARAM, LPARAM lParam);
@@ -77,7 +74,5 @@ public:
    // Must over-ride this method and call AFX_MANAGE_STATE(AfxGetStaticModuleState()) before
    // calling base class method
    virtual BOOL LoadFrame(UINT nIDResource, DWORD dwDefaultStyle = WS_OVERLAPPEDWINDOW | FWS_ADDTOTITLE, CWnd* pParentWnd = nullptr, CCreateContext* pContext = nullptr) override;
-
-   const CBearingDialogBar& GetDialogBar() const;
 
 };

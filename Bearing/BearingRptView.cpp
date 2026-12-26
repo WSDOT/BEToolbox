@@ -128,28 +128,7 @@ void CBearingRptView::OnInitialUpdate()
    CEAFReportView::OnInitialUpdate();
 
 
-   m_pFrame = (CBearingChildFrame*)GetParentFrame();
-   m_pFrame->UpdateData(FALSE);
-
-
-   const auto brg{ pDoc->GetBearing() };
-   const auto brg_loads{ pDoc->GetBearingLoads()};
-   const auto brg_criteria{ pDoc->GetBearingDesignCriteria() };
-
-   CBearingChildFrame* pFrame = (CBearingChildFrame*)GetParentFrame();
-   if (brg_criteria.AnalysisMethod == WBFL::EngTools::BearingAnalysisMethod::MethodA)
-   {
-	   pFrame->MethodAControls(SW_SHOW);
-	   pFrame->MethodBControls(SW_HIDE);
-   }
-   else
-   {
-	   pFrame->MethodAControls(SW_HIDE);
-	   pFrame->MethodBControls(SW_SHOW);
-   }
-   pFrame->SetBearingParameters(brg,brg_loads, brg_criteria);
-   
-
+   ((CBearingChildFrame*)GetParentFrame())->ShowModel(pDoc->GetModel());
 }
 
 void CBearingRptView::OnUpdate(CView* pSender,LPARAM lHint,CObject* pHint)

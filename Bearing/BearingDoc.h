@@ -24,14 +24,7 @@
 
 // CBearingDoc document
 #include "..\BEToolboxDoc.h"
-#include <WBFLTools.h>
-#include <WBFLUnitServer.h>
-#include <LRFD/BDSManager.h>
-#include <ReportManager\ReportManager.h>
-#include <Math\PiecewiseFunction.h>
-#include <EngTools\Bearing.h>
-#include <EngTools\BearingLoads.h>
-#include <EngTools\BearingDesignCriteria.h>
+#include "BearingModel.h"
 
 
 class CBearingDoc : public CBEToolboxDoc
@@ -59,11 +52,6 @@ protected:
    virtual bool WriteTheDocument(WBFL::System::IStructuredSave* pStrSave) override;
    virtual WBFL::EAF::Broker::LoadResult LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad) override;
 
-   // This document's data still persists through WBFLTools' COM interfaces. The overrides above reach
-   // these through the WBFLTools persistence shim (COM Migration Plan, Part 2 step 4).
-   HRESULT WriteTheDocumentCom(IStructuredSave* pStrSave);
-   HRESULT LoadTheDocumentCom(IStructuredLoad* pStrLoad);
-
    virtual void LoadDocumentSettings() override;
    virtual void SaveDocumentSettings() override;
 
@@ -75,17 +63,10 @@ protected:
 public:
    virtual void OnCloseDocument() override;
 
-   const WBFL::EngTools::BearingDesignCriteria& GetBearingDesignCriteria() const;
-
-   void SetBearing(const WBFL::EngTools::Bearing& brg, const WBFL::EngTools::BearingLoads& brg_loads, 
-	   const WBFL::EngTools::BearingDesignCriteria& brg_criteria);
-   const WBFL::EngTools::Bearing& GetBearing() const;
-   const WBFL::EngTools::BearingLoads& GetBearingLoads() const;
+   /// Changes the bearing and updates the report
+   void SetModel(const CBearingModel& model);
+   const CBearingModel& GetModel() const { return m_Model; }
 
 private:
-
-	WBFL::EngTools::BearingDesignCriteria m_criteria;
-	WBFL::EngTools::Bearing m_bearing;
-	WBFL::EngTools::BearingLoads m_bearing_loads;
-
+   CBearingModel m_Model;
 };
