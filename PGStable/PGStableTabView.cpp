@@ -96,13 +96,15 @@ void CPGStableTabView::OnInitialUpdate()
 
 void CPGStableTabView::OnActivateView(CView* pView)
 {
+   if ( pView == m_pLastView )
+   {
+      return; // this happens when the next lines go back to the last view
+   }
+
    if ( m_pLastView )
    {
-      if (m_pLastView->IsDataValid())
-      {
-         m_pLastView->OnDeactivateView();
-      }
-      else
+      // this reads the values into the document
+      if (!m_pLastView->IsDataValid())
       {
          int tabno = this->FindTab(m_pLastView->GetSafeHwnd());
          if (tabno != -1)
@@ -127,9 +129,15 @@ void CPGStableTabView::OnActivateView(CView* pView)
 
 void CPGStableTabView::OnUpdate(CView* pSender, LPARAM lHint, CObject* pHint)
 {
-   // TODO: Add your specialized code here and/or call the base class
-   //Invalidate();
-   //UpdateWindow();
+   if ( lHint == HINT_UPDATE_DATA )
+   {
+      // Only the view that the user sees has newer values than the document. The other views can have old ones.
+      if ( m_pLastView )
+      {
+         m_pLastView->OnDeactivateView();
+      }
+      return;
+   }
 
    CView* pView = GetActiveView();
    if ( pView && pView->IsKindOf(RUNTIME_CLASS(CPGStableFormView)))

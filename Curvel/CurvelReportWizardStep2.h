@@ -22,7 +22,8 @@
 
 #pragma once
 
-#include "CurvelReportSpecification.h"
+
+#include "CurvelModel.h"
 
 // CCurvelReportWizardStep2 dialog
 
@@ -34,8 +35,9 @@ public:
 	CCurvelReportWizardStep2();
 	virtual ~CCurvelReportWizardStep2();
 
-   bool CorrectForSuperelevation();
-   void UpdateReportSpecification(std::shared_ptr<CCurvelReportSpecification>& pRptSpec);
+   bool CorrectForSuperelevation() const;
+   /// Puts this page's values in the model
+   void UpdateModel(CurvelModel& model) const;
 
 // Dialog Data
 	enum { IDD = IDD_CURVEL_WIZ_2 };
@@ -43,13 +45,13 @@ public:
 protected:
 	virtual void DoDataExchange(CDataExchange* pDX) override;    // DDX/DDV support
 
-   void InitFromRptSpec();
+   void InitFromModel(const CurvelModel& model);
 
    afx_msg void OnHelp();
 
    bool m_bCorrectForSuperelevation;
    Float64 m_ProfileGradeOffset;
-   SuperelevationProfilePoint m_SuperelevationPoint[3];
+   std::array<SuperelevationProfilePoint, 3> m_SuperelevationPoint;
 
    CMetaFileStatic m_Image;
 

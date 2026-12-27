@@ -1,5 +1,5 @@
 ///////////////////////////////////////////////////////////////////////
-// PGSuper - Prestressed Girder SUPERstructure Design and Analysis
+// BEToolbox
 // Copyright © 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
@@ -20,159 +20,67 @@
 // Bridge_Support@wsdot.wa.gov
 ///////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
 #include "PGStableLongitudinalRebarData.h"
-#include <EAF\EAFApp.h>
-#include <Units\Convert.h>
-#include <StdIo.h>
-#include <StrData.cpp>
-#include <atlbase.h>
-#include <algorithm>
-#include <psgLib\GirderLibraryEntry.h>
-#include <LRFD\RebarPool.h>
+#include "PGStablePersistence.h"
+#include <System\Checks.h>
+#include <utility>
 
-CPGStableLongitudinalRebarData::CPGStableLongitudinalRebarData() :
-BarType(WBFL::Materials::Rebar::Type::A615),
-BarGrade(WBFL::Materials::Rebar::Grade::Grade60)
+using namespace PGStablePersistence;
+using WBFL::Materials::Rebar;
+
+namespace
 {
+   constexpr Float64 CurrentVersion = 1.0;
+   constexpr IndexType MaxRows = 1000; ///< more than this means that the file is damaged
+   constexpr IndexType MaxBars = 10000;
 }
 
-bool CPGStableLongitudinalRebarData::operator == (const CPGStableLongitudinalRebarData& rOther) const
+void CPGStableLongitudinalRebarData::Save(WBFL::System::IStructuredSave* pSave) const
 {
-   if ( BarType != rOther.BarType )
+   PRECONDITION_NOT_NULL(pSave);
+   pSave->BeginUnit(_T("PGStableLongitudinalRebar"), CurrentVersion);
+   pSave->Property(_T("BarGrade"), static_cast<Int32>(BarGrade));
+   pSave->Property(_T("BarType"), static_cast<Int32>(BarType));
+   pSave->Property(_T("MaxCoverToUseHigherTensionStressLimit"), MaxCoverToUseHigherTensionStressLimit);
+   pSave->Property(_T("RebarRowCount"), static_cast<Uint64>(RebarRows.size()));
+   for (const auto& row : RebarRows)
    {
-      return false;
+      pSave->BeginUnit(_T("RebarRow"), 1.0);
+      pSave->Property(_T("Face"), static_cast<Int32>(row.Face));
+      pSave->Property(_T("Cover"), row.Cover);
+      pSave->Property(_T("NumberOfBars"), static_cast<Uint64>(row.NumberOfBars));
+      pSave->Property(_T("BarSize"), static_cast<Int32>(row.BarSize));
+      pSave->Property(_T("BarSpacing"), row.BarSpacing);
+      pSave->EndUnit(); // RebarRow
    }
-
-   if ( BarGrade != rOther.BarGrade )
-   {
-      return false;
-   }
-
-   if (!IsEqual(MaxCoverToUseHigherTensionStressLimit, rOther.MaxCoverToUseHigherTensionStressLimit))
-   {
-      return false;
-   }
-
-   return (RebarRows == rOther.RebarRows);
+   pSave->EndUnit(); // PGStableLongitudinalRebar
 }
 
-bool CPGStableLongitudinalRebarData::operator != (const CPGStableLongitudinalRebarData& rOther) const
+void CPGStableLongitudinalRebarData::Load(WBFL::System::IStructuredLoad* pLoad)
 {
-   return !operator==( rOther );
-}
+   PRECONDITION_NOT_NULL(pLoad);
 
-HRESULT CPGStableLongitudinalRebarData::Load(IStructuredLoad* pStrLoad)
-{
-   USES_CONVERSION;
+   CPGStableLongitudinalRebarData data;
+   BeginUnit(pLoad, _T("PGStableLongitudinalRebar"), CurrentVersion);
+   data.BarGrade = WBFL::System::ReadEnum(pLoad, _T("BarGrade"), { Rebar::Grade40, Rebar::Grade60, Rebar::Grade75, Rebar::Grade80, Rebar::Grade100, Rebar::Grade120 });
+   data.BarType = WBFL::System::ReadEnum(pLoad, _T("BarType"), { Rebar::Type::A615, Rebar::Type::A706, Rebar::Type::A1035 });
+   data.MaxCoverToUseHigherTensionStressLimit = ReadNumber(pLoad, _T("MaxCoverToUseHigherTensionStressLimit"));
 
-   HRESULT hr = S_OK;
-
-   pStrLoad->BeginUnit(_T("PGStableLongitudinalRebar")); 
-   Float64 version;
-   pStrLoad->get_Version(&version);
-
-   CComVariant var;
-
-   var.vt = VT_I4;
-
-   pStrLoad->get_Property(_T("BarGrade"), &var );
-   BarGrade = WBFL::Materials::Rebar::Grade(var.lVal);
-
-   pStrLoad->get_Property(_T("BarType"), &var );
-   BarType = WBFL::Materials::Rebar::Type(var.lVal);
-
-   var.Clear();
-   var.vt = VT_R8;
-   pStrLoad->get_Property(_T("MaxCoverToUseHigherTensionStressLimit"), &var);
-   MaxCoverToUseHigherTensionStressLimit = var.dblVal;
-
-   var.Clear();
-   var.vt = VT_INDEX;
-   pStrLoad->get_Property(_T("RebarRowCount"), &var );
-   IndexType count = VARIANT2INDEX(var);
-
-   RebarRows.clear();
-   for ( IndexType row = 0; row < count; row++ )
+   const auto nRows = WBFL::System::ReadCount(pLoad, _T("RebarRowCount"), MaxRows);
+   for (IndexType i = 0; i < nRows; i++)
    {
-      pStrLoad->BeginUnit(_T("RebarRow"));
-
-      Float64 bar_version;
-      pStrLoad->get_Version(&bar_version);
-
-      RebarRow rebar_row;
-
-      var.vt = VT_I4;
-      pStrLoad->get_Property(_T("Face"),         &var);
-      rebar_row.Face = (pgsTypes::FaceType)(var.lVal);
-
-      var.vt = VT_R8;
-      pStrLoad->get_Property(_T("Cover"),        &var);
-      rebar_row.Cover = var.dblVal;
-
-      var.vt = VT_I4;
-      pStrLoad->get_Property(_T("NumberOfBars"), &var);
-      rebar_row.NumberOfBars = var.lVal;
-
-      var.vt = VT_I4;
-      pStrLoad->get_Property(_T("BarSize"), &var );
-      rebar_row.BarSize = WBFL::Materials::Rebar::Size(var.lVal);
-
-      var.vt = VT_R8;
-      pStrLoad->get_Property(_T("BarSpacing"), &var);
-      rebar_row.BarSpacing = var.dblVal;
-
-      RebarRows.push_back(rebar_row);
-
-      pStrLoad->EndUnit();
+      RebarRow row;
+      BeginUnit(pLoad, _T("RebarRow"), 1.0);
+      row.Face = static_cast<RebarFace>(ReadChoice(pLoad, _T("Face")));
+      row.Cover = ReadNumber(pLoad, _T("Cover"));
+      row.NumberOfBars = WBFL::System::ReadCount(pLoad, _T("NumberOfBars"), MaxBars);
+      row.BarSize = WBFL::System::ReadEnum(pLoad, _T("BarSize"), { Rebar::Size::bs3, Rebar::Size::bs4, Rebar::Size::bs5, Rebar::Size::bs6, Rebar::Size::bs7, Rebar::Size::bs8,
+         Rebar::Size::bs9, Rebar::Size::bs10, Rebar::Size::bs11, Rebar::Size::bs14, Rebar::Size::bs18, Rebar::Size::bsNone });
+      row.BarSpacing = ReadNumber(pLoad, _T("BarSpacing"));
+      EndUnit(pLoad); // RebarRow
+      data.RebarRows.push_back(row);
    }
+   EndUnit(pLoad); // PGStableLongitudinalRebar
 
-   pStrLoad->EndUnit();
-
-   return hr;
+   *this = std::move(data);
 }
-
-HRESULT CPGStableLongitudinalRebarData::Save(IStructuredSave* pStrSave)
-{
-   HRESULT hr = S_OK;
-
-   pStrSave->BeginUnit(_T("PGStableLongitudinalRebar"),1.0);
-
-   pStrSave->put_Property(_T("BarGrade"),     CComVariant(+BarGrade));
-   pStrSave->put_Property(_T("BarType"),      CComVariant(+BarType));
-
-   pStrSave->put_Property(_T("MaxCoverToUseHigherTensionStressLimit"), CComVariant(MaxCoverToUseHigherTensionStressLimit));
-
-   IndexType count = RebarRows.size();
-   pStrSave->put_Property(_T("RebarRowCount"),CComVariant(count));
-   std::vector<RebarRow>::iterator iter;
-   for ( iter = RebarRows.begin(); iter != RebarRows.end(); iter++ )
-   {
-      pStrSave->BeginUnit(_T("RebarRow"),1.0);
-      const RebarRow& rebar_row = *iter;
-
-      pStrSave->put_Property(_T("Face"),         CComVariant(rebar_row.Face));
-      pStrSave->put_Property(_T("Cover"),        CComVariant(rebar_row.Cover));
-      pStrSave->put_Property(_T("NumberOfBars"), CComVariant(rebar_row.NumberOfBars));
-      pStrSave->put_Property(_T("BarSize"),      CComVariant(+rebar_row.BarSize));
-      pStrSave->put_Property(_T("BarSpacing"),   CComVariant(rebar_row.BarSpacing));
-
-      pStrSave->EndUnit();
-   }
-
-
-   pStrSave->EndUnit();
-
-   return hr;
-}
-
-bool CPGStableLongitudinalRebarData::RebarRow::operator==(const RebarRow& other) const
-{
-   if (Face != other.Face) return false;
-   if (BarSize != other.BarSize) return false;
-   if (!IsEqual(Cover, other.Cover)) return false;
-   if (!IsEqual(BarSpacing, other.BarSpacing)) return false;
-   if (NumberOfBars != other.NumberOfBars) return false;
-
-   return true;
-};

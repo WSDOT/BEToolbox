@@ -28,14 +28,21 @@
 
 
 #include "CurvelDoc.h"
-#include <Units\UnitsXML.h>
+#include "CurvelFile.h"
+#include <System\Logger.h>
+#include <System\XStructuredLoad.h>
+#include <System\XStructuredSave.h>
 #include "CurvelTitlePageBuilder.h"
 #include "CurvelChapterBuilder.h"
 #include "CurvelChildFrame.h"
-#include "CurvelReportSpecification.h"
 #include "CurvelReportSpecificationBuilder.h"
 #include "CurvelRptView.h"
 #include "..\BEToolboxStatusBar.h"
+
+namespace
+{
+   constexpr LPCTSTR LogCategory = _T("BEToolbox.Curvel");
+}
 
 // CCurvelDoc
 
@@ -43,14 +50,6 @@ IMPLEMENT_DYNCREATE(CCurvelDoc, CBEToolboxDoc)
 
 CCurvelDoc::CCurvelDoc() : CBEToolboxDoc()
 {
-   // The reporting sub-system doesn't use WBFLUnits' UnitsXML support. It uses the old regular C++
-   // units sytem. That system is in kms units, so we will create a unit manager here also in the kms system
-   // so that the curvel data, after loading is in set of consistent base units we want.
-   // If the report system could handle UnitsXML directly, the <ConsistentUnits> declaration in the
-   // CurvelXML instance document would work throughout this program because Curvel works exclusively in
-   // consistent units.
-   m_DocUnitManager = WBFL::Units::UnitsXML::CreateSystemUnitManager();
-
    // Setup the reporting mechanism
    std::shared_ptr<WBFL::ReportMgr::ReportSpecificationBuilder> pRptSpecBuilder( std::make_shared<CCurvelReportSpecificationBuilder>() );
    m_pRptSpecBuilder = pRptSpecBuilder;
@@ -66,11 +65,10 @@ CCurvelDoc::CCurvelDoc() : CBEToolboxDoc()
    pRptBuilder->AddChapterBuilder(pChBuilder);
 
    WBFL::ReportMgr::ReportDescription rptDesc = pRptBuilder->GetReportDescription();
-   std::shared_ptr<CCurvelReportSpecification> pCurvelRptSpec(std::make_shared<CCurvelReportSpecification>(rptDesc.GetReportName()) );
-   std::shared_ptr<WBFL::ReportMgr::ReportSpecification> pRptSpec = std::dynamic_pointer_cast<WBFL::ReportMgr::ReportSpecification,CCurvelReportSpecification>(pCurvelRptSpec);
+   auto pRptSpec(std::make_shared<WBFL::ReportMgr::ReportSpecification>(rptDesc.GetReportName()));
    rptDesc.ConfigureReportSpecification(pRptSpec);
 
-   m_pDefaultRptSpec = pCurvelRptSpec;
+   m_pDefaultRptSpec = pRptSpec;
 
    EnableUIHints(FALSE); // not using UIHints feature
 }
@@ -116,27 +114,40 @@ BOOL CCurvelDoc::OnNewDocument()
    if ( !CBEToolboxDoc::OnNewDocument() )
       return FALSE;
 
-   m_CurvelXML = CreateCurvelModel();
-   if ( m_CurvelXML.get() == nullptr )
-      return FALSE;
+   m_Model = CurvelModel();
 
    return TRUE;
 }
 
 BOOL CCurvelDoc::OpenTheDocument(LPCTSTR lpszPathName)
 {
-   USES_CONVERSION;
-
-   m_CurvelXML = CreateCurvelModel(lpszPathName,m_DocUnitManager);
-   if ( m_CurvelXML.get() == nullptr )
+   try
+   {
+      LoadCurvelFile(lpszPathName, m_Model);
+      return TRUE;
+   }
+   catch (const WBFL::System::XStructuredLoad& e)
+   {
+      // a file that isn't right is rejected input
+      WBFL::System::Logger::Exception(LogCategory, e, WBFL::System::LogSeverity::Warning);
+      HandleOpenDocumentError(GetPersistenceError(e), lpszPathName);
       return FALSE;
-
-   return TRUE;
+   }
 }
 
 BOOL CCurvelDoc::SaveTheDocument(LPCTSTR lpszPathName)
 {
-   return SaveCurvelModel(lpszPathName,m_CurvelXML.get());
+   try
+   {
+      SaveCurvelFile(lpszPathName, m_Model);
+      return TRUE;
+   }
+   catch (const WBFL::System::XStructuredSave& e)
+   {
+      WBFL::System::Logger::Exception(LogCategory, e, WBFL::System::LogSeverity::Warning);
+      HandleSaveDocumentError(GetPersistenceError(e), GetSavePathName(lpszPathName));
+      return FALSE;
+   }
 }
 
 void CCurvelDoc::LoadDocumentSettings()
@@ -160,7 +171,7 @@ CString CCurvelDoc::GetDocumentationRootLocation()
 void CCurvelDoc::OnOldFormat(LPCTSTR lpszPathName)
 {
    AFX_MANAGE_STATE(AfxGetStaticModuleState());
-   AfxMessageBox(_T("Error: Invalid file format.\n\nThis is not a Curvel file or it is in a legacy format that is not supported"),MB_OK | MB_ICONEXCLAMATION);
+   EAFGetApp()->GetNotificationService().Notify(WBFL::EAF::NotificationSeverity::Error, _T("Error: Invalid file format.\n\nThis is not a Curvel file or it is in a legacy format that is not supported"));
 }
 
 const std::shared_ptr<WBFL::ReportMgr::ReportSpecificationBuilder>& CCurvelDoc::GetReportSpecificationBuilder() const
@@ -173,7 +184,13 @@ const std::shared_ptr<WBFL::ReportMgr::ReportSpecification>& CCurvelDoc::GetDefa
    return m_pDefaultRptSpec;
 }
 
-Curvel* CCurvelDoc::GetCurvelXML()
+void CCurvelDoc::SetModel(const CurvelModel& model)
 {
-   return m_CurvelXML.get();
+   if (m_Model == model)
+      return;
+
+   m_Model = model;
+   WBFL_LOG(LogCategory, Debug, _T("Input changed: {} individual stations, {} station ranges, {} skew lines"), m_Model.IndividualStations.size(), m_Model.StationRanges.size(), m_Model.SkewLines.size());
+
+   SetModifiedFlag();
 }

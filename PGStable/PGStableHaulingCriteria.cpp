@@ -20,12 +20,23 @@
 // Bridge_Support@wsdot.wa.gov
 ///////////////////////////////////////////////////////////////////////
 
-// PGStableHaulingCriteria.cpp : implementation file
-//
-
-#include "stdafx.h"
 #include "PGStableHaulingCriteria.h"
-#include <System\XStructuredLoad.h>
+#include "PGStablePersistence.h"
+#include <Units\Convert.h>
+#include <System\Checks.h>
+#include <MathEx.h>
+#include <utility>
+
+using namespace PGStablePersistence;
+using WBFL::Stability::HaulingSlope;
+
+namespace
+{
+   constexpr Float64 CurrentVersion = 2.0;
+
+   // The second name was meant to be Superelevation. It can't change, because files have it.
+   const std::pair<LPCTSTR, HaulingSlope> Slopes[] = { { _T("CrownSlope"), HaulingSlope::CrownSlope }, { _T("MaxSuper"), HaulingSlope::Superelevation } };
+}
 
 CPGStableHaulingCriteria::CPGStableHaulingCriteria()
 {
@@ -38,203 +49,126 @@ CPGStableHaulingCriteria::CPGStableHaulingCriteria()
    MaxLeadingOverhang = WBFL::Units::ConvertToSysUnits(15, WBFL::Units::Measure::Feet);
    MaxGirderWeight = WBFL::Units::ConvertToSysUnits(200.0, WBFL::Units::Measure::Kip);
 
-   WBFL::Stability::CCHaulingTensionStressLimit* pTensionStressLimit = new WBFL::Stability::CCHaulingTensionStressLimit;
-
-   pTensionStressLimit->TensionCoefficient[+WBFL::Stability::HaulingImpact::NormalCrown] = WBFL::Units::ConvertToSysUnits(0.0948,WBFL::Units::Measure::SqrtKSI);
-   pTensionStressLimit->bMaxTension[+WBFL::Stability::HaulingImpact::NormalCrown] = false;
-   pTensionStressLimit->MaxTension[+WBFL::Stability::HaulingImpact::NormalCrown] = WBFL::Units::ConvertToSysUnits(0.2,WBFL::Units::Measure::KSI);
-   pTensionStressLimit->TensionCoefficientWithRebar[+WBFL::Stability::HaulingImpact::NormalCrown] = WBFL::Units::ConvertToSysUnits(0.1900,WBFL::Units::Measure::SqrtKSI);
-
-   pTensionStressLimit->TensionCoefficient[+WBFL::Stability::HaulingImpact::MaxSuper] = WBFL::Units::ConvertToSysUnits(0.0948,WBFL::Units::Measure::SqrtKSI);
-   pTensionStressLimit->bMaxTension[+WBFL::Stability::HaulingImpact::MaxSuper] = false;
-   pTensionStressLimit->MaxTension[+WBFL::Stability::HaulingImpact::MaxSuper] = WBFL::Units::ConvertToSysUnits(0.2,WBFL::Units::Measure::KSI);
-   pTensionStressLimit->TensionCoefficientWithRebar[+WBFL::Stability::HaulingImpact::MaxSuper] = WBFL::Units::ConvertToSysUnits(0.24,WBFL::Units::Measure::SqrtKSI);
-
-   TensionStressLimit.reset(pTensionStressLimit);
+   auto pLimit = std::make_shared<TensionLimit>();
+   pLimit->TensionCoefficient.fill(WBFL::Units::ConvertToSysUnits(0.0948, WBFL::Units::Measure::SqrtKSI));
+   pLimit->bMaxTension.fill(false);
+   pLimit->MaxTension.fill(WBFL::Units::ConvertToSysUnits(0.2, WBFL::Units::Measure::KSI));
+   pLimit->TensionCoefficientWithRebar[+HaulingSlope::CrownSlope] = WBFL::Units::ConvertToSysUnits(0.1900, WBFL::Units::Measure::SqrtKSI);
+   pLimit->TensionCoefficientWithRebar[+HaulingSlope::Superelevation] = WBFL::Units::ConvertToSysUnits(0.24, WBFL::Units::Measure::SqrtKSI);
+   TensionStressLimit = pLimit;
 }
 
-CPGStableHaulingCriteria::~CPGStableHaulingCriteria()
+CPGStableHaulingCriteria::CPGStableHaulingCriteria(const CPGStableHaulingCriteria& other) : CPGStableHaulingCriteria()
 {
+   *this = other;
+}
+
+CPGStableHaulingCriteria& CPGStableHaulingCriteria::operator=(const CPGStableHaulingCriteria& other)
+{
+   return *this = static_cast<const WBFL::Stability::HaulingCriteria&>(other);
+}
+
+CPGStableHaulingCriteria& CPGStableHaulingCriteria::operator=(const WBFL::Stability::HaulingCriteria& other)
+{
+   const auto* pLimit = dynamic_cast<const TensionLimit*>(other.TensionStressLimit.get());
+   PRECONDITION_NOT_NULL(pLimit);
+   auto pCopy = std::make_shared<TensionLimit>(*pLimit); // before the assignment, because other can be this object
+   WBFL::Stability::HaulingCriteria::operator=(other);
+   TensionStressLimit = pCopy;
+   return *this;
+}
+
+CPGStableHaulingCriteria::TensionLimit& CPGStableHaulingCriteria::GetTensionLimit()
+{
+   return const_cast<TensionLimit&>(std::as_const(*this).GetTensionLimit());
+}
+
+const CPGStableHaulingCriteria::TensionLimit& CPGStableHaulingCriteria::GetTensionLimit() const
+{
+   const auto* pLimit = dynamic_cast<const TensionLimit*>(TensionStressLimit.get());
+   PRECONDITION_NOT_NULL(pLimit);
+   return *pLimit;
 }
 
 bool CPGStableHaulingCriteria::operator==(const CPGStableHaulingCriteria& other) const
 {
-   if ( !IsEqual(MinFScr,other.MinFScr) )
-      return false;
-   
-   if ( !IsEqual(MinFSf,other.MinFSf) )
-      return false;
+   const auto& limit = GetTensionLimit();
+   const auto& otherLimit = other.GetTensionLimit();
 
-   if (!IsEqual(CompressionCoefficient_GlobalStress, other.CompressionCoefficient_GlobalStress))
-      return false;
-
-   if (!IsEqual(CompressionCoefficient_PeakStress, other.CompressionCoefficient_PeakStress))
-      return false;
-
-   auto* pTensionStressLimit = dynamic_cast<WBFL::Stability::CCHaulingTensionStressLimit*>(TensionStressLimit.get());
-   auto* pOtherTensionStressLimit = dynamic_cast<WBFL::Stability::CCHaulingTensionStressLimit*>(other.TensionStressLimit.get());
-
-   for ( int s = 0; s < 2; s++ )
+   for (auto slope : { HaulingSlope::CrownSlope, HaulingSlope::Superelevation })
    {
-      WBFL::Stability::HaulingSlope slope = (WBFL::Stability::HaulingSlope)s;
-
-      if ( !IsEqual(pTensionStressLimit->TensionCoefficient[+slope], pOtherTensionStressLimit->TensionCoefficient[+slope]) )
-         return false;
-
-      if (pTensionStressLimit->bMaxTension[+slope] != pOtherTensionStressLimit->bMaxTension[+slope] )
-         return false;
-      
-      if ( !IsEqual(pTensionStressLimit->MaxTension[+slope], pOtherTensionStressLimit->MaxTension[+slope]) )
-         return false;
-      
-      if ( !IsEqual(pTensionStressLimit->TensionCoefficientWithRebar[+slope], pOtherTensionStressLimit->TensionCoefficientWithRebar[+slope]) )
+      if (!IsEqual(limit.TensionCoefficient[+slope], otherLimit.TensionCoefficient[+slope]) ||
+          limit.bMaxTension[+slope] != otherLimit.bMaxTension[+slope] ||
+          !IsEqual(limit.MaxTension[+slope], otherLimit.MaxTension[+slope]) ||
+          !IsEqual(limit.TensionCoefficientWithRebar[+slope], otherLimit.TensionCoefficientWithRebar[+slope]))
          return false;
    }
 
-   if ( !IsEqual(MaxClearSpan,other.MaxClearSpan) )
-      return false;
-   
-   if ( !IsEqual(MaxLeadingOverhang,other.MaxLeadingOverhang) )
-      return false;
-
-   if ( !IsEqual(MaxGirderWeight,other.MaxGirderWeight) )
-      return false;
-
-   return true;
+   return IsEqual(MinFScr, other.MinFScr)
+      && IsEqual(MinFSf, other.MinFSf)
+      && IsEqual(CompressionCoefficient_GlobalStress, other.CompressionCoefficient_GlobalStress)
+      && IsEqual(CompressionCoefficient_PeakStress, other.CompressionCoefficient_PeakStress)
+      && IsEqual(MaxClearSpan, other.MaxClearSpan)
+      && IsEqual(MaxLeadingOverhang, other.MaxLeadingOverhang)
+      && IsEqual(MaxGirderWeight, other.MaxGirderWeight);
 }
 
-bool CPGStableHaulingCriteria::operator!=(const CPGStableHaulingCriteria& other) const
+void CPGStableHaulingCriteria::Save(WBFL::System::IStructuredSave* pSave) const
 {
-   return !(*this == other);
-}
-
-void CPGStableHaulingCriteria::operator=(const WBFL::Stability::HaulingCriteria& other)
-{
-   *((WBFL::Stability::HaulingCriteria*)this) = other;
-}
-
-HRESULT CPGStableHaulingCriteria::Save(IStructuredSave* pStrSave)
-{
-   HRESULT hr = pStrSave->BeginUnit(_T("Criteria"),2.0);
-   if ( FAILED(hr) )
-      return hr;
-
-   pStrSave->put_Property(_T("FScr"),CComVariant(MinFScr));
-   pStrSave->put_Property(_T("FSf"),CComVariant(MinFSf));
-   //pStrSave->put_Property(_T("CompressionCoefficient"),CComVariant(CompressionCoefficient)); // removed in version 2
-   pStrSave->put_Property(_T("GlobalCompressionCoefficient"), CComVariant(CompressionCoefficient_GlobalStress)); // add in version 2
-   pStrSave->put_Property(_T("PeakCompressionCoefficient"), CComVariant(CompressionCoefficient_PeakStress)); // add in version 2
-
-   auto* pTensionStressLimit = dynamic_cast<WBFL::Stability::CCHaulingTensionStressLimit*>(TensionStressLimit.get());
-
-   pStrSave->BeginUnit(_T("CrownSlope"),1.0);
-   pStrSave->put_Property(_T("TensionCoefficient"),CComVariant(pTensionStressLimit->TensionCoefficient[+WBFL::Stability::HaulingSlope::CrownSlope]));
-   pStrSave->put_Property(_T("UseMaxTension"),CComVariant(pTensionStressLimit->bMaxTension[+WBFL::Stability::HaulingSlope::CrownSlope]));
-   pStrSave->put_Property(_T("MaxTension"),CComVariant(pTensionStressLimit->MaxTension[+WBFL::Stability::HaulingSlope::CrownSlope]));
-   pStrSave->put_Property(_T("TensionCoefficientWithRebar"),CComVariant(pTensionStressLimit->TensionCoefficientWithRebar[+WBFL::Stability::HaulingSlope::CrownSlope]));
-   pStrSave->EndUnit(); // CrownSlope
-   pStrSave->BeginUnit(_T("MaxSuper"),1.0); // we mistakenly used MaxSuper when we meant Superelevation.... don't change the data block name since it would cause unnecessary changes in the file format
-   pStrSave->put_Property(_T("TensionCoefficient"),CComVariant(pTensionStressLimit->TensionCoefficient[+WBFL::Stability::HaulingSlope::Superelevation]));
-   pStrSave->put_Property(_T("UseMaxTension"),CComVariant(pTensionStressLimit->bMaxTension[+WBFL::Stability::HaulingSlope::Superelevation]));
-   pStrSave->put_Property(_T("MaxTension"),CComVariant(pTensionStressLimit->MaxTension[+WBFL::Stability::HaulingSlope::Superelevation]));
-   pStrSave->put_Property(_T("TensionCoefficientWithRebar"),CComVariant(pTensionStressLimit->TensionCoefficientWithRebar[+WBFL::Stability::HaulingSlope::Superelevation]));
-   pStrSave->EndUnit(); // MaxSuper
-   pStrSave->put_Property(_T("MaxClearSpan"),CComVariant(MaxClearSpan));
-   pStrSave->put_Property(_T("MaxLeadingOverhang"),CComVariant(MaxLeadingOverhang));
-   pStrSave->put_Property(_T("MaxGirderWeight"),CComVariant(MaxGirderWeight));
-
-   hr = pStrSave->EndUnit(); // Criteria
-   if ( FAILED(hr) )
-      return hr;
-
-   return S_OK;
-}
-
-HRESULT CPGStableHaulingCriteria::Load(IStructuredLoad* pStrLoad)
-{
-   CHRException hr;
-
-   try
+   PRECONDITION_NOT_NULL(pSave);
+   const auto& limit = GetTensionLimit();
+   pSave->BeginUnit(_T("Criteria"), CurrentVersion);
+   pSave->Property(_T("FScr"), MinFScr);
+   pSave->Property(_T("FSf"), MinFSf);
+   pSave->Property(_T("GlobalCompressionCoefficient"), CompressionCoefficient_GlobalStress);
+   pSave->Property(_T("PeakCompressionCoefficient"), CompressionCoefficient_PeakStress);
+   for (const auto& [name, slope] : Slopes)
    {
-      hr = pStrLoad->BeginUnit(_T("Criteria"));
-
-      Float64 version;
-      pStrLoad->get_Version(&version);
-
-      CComVariant var;
-
-      var.vt = VT_R8;
-      hr = pStrLoad->get_Property(_T("FScr"),&var);
-      MinFScr = var.dblVal;
-
-      hr = pStrLoad->get_Property(_T("FSf"),&var);
-      MinFSf = var.dblVal;
-
-      if (version < 2)
-      {
-         hr = pStrLoad->get_Property(_T("CompressionCoefficient"), &var);
-         CompressionCoefficient_GlobalStress = var.dblVal;
-      }
-      else
-      {
-         hr = pStrLoad->get_Property(_T("GlobalCompressionCoefficient"), &var);
-         CompressionCoefficient_GlobalStress = var.dblVal;
-
-         hr = pStrLoad->get_Property(_T("PeakCompressionCoefficient"), &var);
-         CompressionCoefficient_PeakStress = var.dblVal;
-      }
-
-      auto* pTensionStressLimit = dynamic_cast<WBFL::Stability::CCHaulingTensionStressLimit*>(TensionStressLimit.get());
-
-      hr = pStrLoad->BeginUnit(_T("CrownSlope"));
-      hr = pStrLoad->get_Property(_T("TensionCoefficient"),&var);
-      pTensionStressLimit->TensionCoefficient[+WBFL::Stability::HaulingSlope::CrownSlope] = var.dblVal;
-
-      var.vt = VT_BOOL;
-      hr = pStrLoad->get_Property(_T("UseMaxTension"),&var);
-      pTensionStressLimit->bMaxTension[+WBFL::Stability::HaulingSlope::CrownSlope] = (var.boolVal == VARIANT_TRUE ? true : false);
-
-      var.vt = VT_R8;
-      hr = pStrLoad->get_Property(_T("MaxTension"),&var);
-      pTensionStressLimit->MaxTension[+WBFL::Stability::HaulingSlope::CrownSlope] = var.dblVal;
-
-      hr = pStrLoad->get_Property(_T("TensionCoefficientWithRebar"),&var);
-      pTensionStressLimit->TensionCoefficientWithRebar[+WBFL::Stability::HaulingSlope::CrownSlope] = var.dblVal;
-      pStrLoad->EndUnit(); // CrownSlope
-
-
-      hr = pStrLoad->BeginUnit(_T("MaxSuper"));
-      hr = pStrLoad->get_Property(_T("TensionCoefficient"),&var);
-      pTensionStressLimit->TensionCoefficient[+WBFL::Stability::HaulingSlope::Superelevation] = var.dblVal;
-
-      var.vt = VT_BOOL;
-      hr = pStrLoad->get_Property(_T("UseMaxTension"),&var);
-      pTensionStressLimit->bMaxTension[+WBFL::Stability::HaulingSlope::Superelevation] = (var.boolVal == VARIANT_TRUE ? true : false);
-
-      var.vt = VT_R8;
-      hr = pStrLoad->get_Property(_T("MaxTension"),&var);
-      pTensionStressLimit->MaxTension[+WBFL::Stability::HaulingSlope::Superelevation] = var.dblVal;
-
-      hr = pStrLoad->get_Property(_T("TensionCoefficientWithRebar"),&var);
-      pTensionStressLimit->TensionCoefficientWithRebar[+WBFL::Stability::HaulingSlope::Superelevation] = var.dblVal;
-      pStrLoad->EndUnit(); // MaxSuper
-
-      hr = pStrLoad->get_Property(_T("MaxClearSpan"),&var);
-      MaxClearSpan = var.dblVal;
-
-      hr = pStrLoad->get_Property(_T("MaxLeadingOverhang"),&var);
-      MaxLeadingOverhang = var.dblVal;
-
-      hr = pStrLoad->get_Property(_T("MaxGirderWeight"),&var);
-      MaxGirderWeight = var.dblVal;
-
-      hr = pStrLoad->EndUnit(); // Criteria
+      pSave->BeginUnit(name, 1.0);
+      pSave->Property(_T("TensionCoefficient"), limit.TensionCoefficient[+slope]);
+      pSave->Property(_T("UseMaxTension"), limit.bMaxTension[+slope]);
+      pSave->Property(_T("MaxTension"), limit.MaxTension[+slope]);
+      pSave->Property(_T("TensionCoefficientWithRebar"), limit.TensionCoefficientWithRebar[+slope]);
+      pSave->EndUnit();
    }
-   catch(...)
-   {
-      THROW_LOAD(InvalidFileFormat,pStrLoad);
-   }
-
-   return S_OK;
+   pSave->Property(_T("MaxClearSpan"), MaxClearSpan);
+   pSave->Property(_T("MaxLeadingOverhang"), MaxLeadingOverhang);
+   pSave->Property(_T("MaxGirderWeight"), MaxGirderWeight);
+   pSave->EndUnit(); // Criteria
 }
 
+void CPGStableHaulingCriteria::Load(WBFL::System::IStructuredLoad* pLoad)
+{
+   PRECONDITION_NOT_NULL(pLoad);
+
+   CPGStableHaulingCriteria criteria(*this);
+   auto& limit = criteria.GetTensionLimit();
+   const auto version = BeginUnit(pLoad, _T("Criteria"), CurrentVersion);
+   criteria.MinFScr = ReadNumber(pLoad, _T("FScr"));
+   criteria.MinFSf = ReadNumber(pLoad, _T("FSf"));
+   if (version < 2)
+   {
+      // there was one coefficient
+      criteria.CompressionCoefficient_GlobalStress = ReadNumber(pLoad, _T("CompressionCoefficient"));
+   }
+   else
+   {
+      criteria.CompressionCoefficient_GlobalStress = ReadNumber(pLoad, _T("GlobalCompressionCoefficient"));
+      criteria.CompressionCoefficient_PeakStress = ReadNumber(pLoad, _T("PeakCompressionCoefficient"));
+   }
+   for (const auto& [name, slope] : Slopes)
+   {
+      BeginUnit(pLoad, name, 1.0);
+      limit.TensionCoefficient[+slope] = ReadNumber(pLoad, _T("TensionCoefficient"));
+      limit.bMaxTension[+slope] = WBFL::System::Read<bool>(pLoad, _T("UseMaxTension"));
+      limit.MaxTension[+slope] = ReadNumber(pLoad, _T("MaxTension"));
+      limit.TensionCoefficientWithRebar[+slope] = ReadNumber(pLoad, _T("TensionCoefficientWithRebar"));
+      EndUnit(pLoad);
+   }
+   criteria.MaxClearSpan = ReadNumber(pLoad, _T("MaxClearSpan"));
+   criteria.MaxLeadingOverhang = ReadNumber(pLoad, _T("MaxLeadingOverhang"));
+   criteria.MaxGirderWeight = ReadNumber(pLoad, _T("MaxGirderWeight"));
+   EndUnit(pLoad); // Criteria
+
+   *this = criteria;
+}

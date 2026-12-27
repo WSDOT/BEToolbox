@@ -22,6 +22,7 @@
 
 #pragma once
 #include "PGStableFpeGrid.h"
+#include "PGStableNumbers.h"
 #include "PGStableStrands.h"
 
 // CPGStableEffectivePrestressDlg dialog
@@ -43,6 +44,7 @@ protected:
 	virtual void DoDataExchange(CDataExchange* pDX) override;    // DDX/DDV support
 
    CPGStableFpeGrid m_Grid;
+   CPGStableNumbers m_Numbers;
 
 	DECLARE_MESSAGE_MAP()
 public:

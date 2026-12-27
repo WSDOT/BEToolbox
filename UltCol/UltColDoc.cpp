@@ -26,13 +26,13 @@
 #include "stdafx.h"
 #include "..\resource.h"
 #include "UltColDoc.h"
-#include <WBFLTools\StructuredStorageShim.h>
 #include "UltColTitlePageBuilder.h"
 #include "UltColChapterBuilder.h"
 #include "..\BEToolboxStatusBar.h"
 
 #include <EAF\EAFUtilities.h>
 #include <EAF\EAFApp.h>
+#include <System\Logger.h>
 
 // CUltColDoc
 
@@ -89,34 +89,21 @@ BOOL CUltColDoc::Init()
    if ( !CBEToolboxDoc::Init() )
       return FALSE;
 
-   // initialize with some defaults
-   m_Column.SetDiameter( WBFL::Units::ConvertToSysUnits(72.0,WBFL::Units::Measure::Inch) );
-   m_Column.SetCover( WBFL::Units::ConvertToSysUnits(2.0,WBFL::Units::Measure::Inch));
-   m_Column.SetAs( WBFL::Units::ConvertToSysUnits(10.0,WBFL::Units::Measure::Inch2));
-   m_Column.SetFc( WBFL::Units::ConvertToSysUnits(4.0,WBFL::Units::Measure::KSI));
-   m_Column.SetFy( WBFL::Units::ConvertToSysUnits(60.0,WBFL::Units::Measure::KSI));
-   m_Column.SetEs( WBFL::Units::ConvertToSysUnits(29000.0,WBFL::Units::Measure::KSI));
-
-   m_ecl = 0.0020;
-   m_etl = 0.0050;
+   // The data for a new document. If a file is being opened, LoadTheDocument is called next.
+   m_Model = CUltColModel();
 
    return TRUE;
 }
 
-void CUltColDoc::SetColumn(const WBFL::RCSection::CircularColumn& column, Float64 ecl, Float64 etl)
+void CUltColDoc::SetModel(const CUltColModel& model)
 {
-   m_Column = column;
-   m_ecl = ecl;
-   m_etl = etl;
+   m_Model = model;
+
+   const auto& column = m_Model.Column;
+   WBFL_LOG(_T("BEToolbox.UltCol"), Debug, _T("Column changed: diameter = {} m, As = {} m2, cover = {} m"), column.GetDiameter(), column.GetAs(), column.GetCover());
+
    SetModifiedFlag();
    UpdateAllViews(nullptr);
-}
-
-void CUltColDoc::GetColumn(WBFL::RCSection::CircularColumn& column, Float64& ecl, Float64& etl) const
-{
-   column = m_Column;
-   ecl = m_ecl;
-   etl = m_etl;
 }
 
 void CUltColDoc::OnRefreshReport()
@@ -126,146 +113,17 @@ void CUltColDoc::OnRefreshReport()
 
 bool CUltColDoc::WriteTheDocument(WBFL::System::IStructuredSave* pStrSave)
 {
-   // the data still persists through COM, so use the WBFLTools persistence shim
-   WBFL::Tools::ThrowIfSaveFailed(WriteTheDocumentCom(WBFL::Tools::WrapAsCom(pStrSave)));
+   m_Model.Save(pStrSave, EAFGetApp()->GetUnitsMode());
    return true;
 }
 
 WBFL::EAF::Broker::LoadResult CUltColDoc::LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad)
 {
-   // the data still persists through COM, so use the WBFLTools persistence shim
-   HRESULT hr = LoadTheDocumentCom(WBFL::Tools::WrapAsCom(pStrLoad));
-   WBFL::Tools::ThrowIfLoadFailed(hr);
-   return hr == S_FALSE ? WBFL::EAF::Broker::LoadResult::Modified : WBFL::EAF::Broker::LoadResult::Success;
-}
-
-HRESULT CUltColDoc::WriteTheDocumentCom(IStructuredSave* pStrSave)
-{
-   HRESULT hr = pStrSave->BeginUnit(_T("UltCol"),2.0);
-   if ( FAILED(hr) )
-      return hr;
-
-   Float64 diameter = m_Column.GetDiameter();
-   Float64 cover = m_Column.GetCover();
-   Float64 As = m_Column.GetAs();
-   Float64 fc = m_Column.GetFc();
-   Float64 fy = m_Column.GetFy();
-   Float64 Es = m_Column.GetEs();
-
-   CEAFApp* pApp = EAFGetApp();
-
-   hr = pStrSave->put_Property(_T("Units"),CComVariant(+pApp->GetUnitsMode()));
-   if ( FAILED(hr) )
-      return hr;
-
-   hr = pStrSave->put_Property(_T("Diameter"),CComVariant(diameter));
-   if ( FAILED(hr) )
-      return hr;
-
-   hr = pStrSave->put_Property(_T("Cover"),CComVariant(cover));
-   if ( FAILED(hr) )
-      return hr;
-
-   hr = pStrSave->put_Property(_T("As"),CComVariant(As));
-   if ( FAILED(hr) )
-      return hr;
-
-   hr = pStrSave->put_Property(_T("fc"),CComVariant(fc));
-   if ( FAILED(hr) )
-      return hr;
-
-   hr = pStrSave->put_Property(_T("fy"),CComVariant(fy));
-   if ( FAILED(hr) )
-      return hr;
-
-   hr = pStrSave->put_Property(_T("Es"),CComVariant(Es));
-   if ( FAILED(hr) )
-      return hr;
-
-   // added in version 2.0
-   hr = pStrSave->put_Property(_T("ecl"),CComVariant(m_ecl));
-   if ( FAILED(hr) )
-      return hr;
-
-   // added in version 2.0
-   hr = pStrSave->put_Property(_T("etl"),CComVariant(m_etl));
-   if ( FAILED(hr) )
-      return hr;
-
-   hr = pStrSave->EndUnit();
-   if ( FAILED(hr) )
-      return hr;
-
-   return S_OK;
-}
-
-HRESULT CUltColDoc::LoadTheDocumentCom(IStructuredLoad* pStrLoad)
-{
-   HRESULT hr = pStrLoad->BeginUnit(_T("UltCol"));
-   if ( FAILED(hr) )
-      return hr;
-
-   CComVariant var;
-
-   CEAFApp* pApp = EAFGetApp();
-
-   var.vt = VT_I4;
-   hr = pStrLoad->get_Property(_T("Units"),&var);
-   if ( FAILED(hr) )
-      return hr;
-   pApp->SetUnitsMode(WBFL::EAF::UnitMode(var.lVal));
-
-   var.vt = VT_R8;
-   hr = pStrLoad->get_Property(_T("Diameter"),&var);
-   if ( FAILED(hr) )
-      return hr;
-   m_Column.SetDiameter(var.dblVal);
-
-   hr = pStrLoad->get_Property(_T("Cover"),&var);
-   if ( FAILED(hr) )
-      return hr;
-   m_Column.SetCover(var.dblVal);
-
-   hr = pStrLoad->get_Property(_T("As"),&var);
-   if ( FAILED(hr) )
-      return hr;
-   m_Column.SetAs(var.dblVal);
-
-   hr = pStrLoad->get_Property(_T("fc"),&var);
-   if ( FAILED(hr) )
-      return hr;
-   m_Column.SetFc(var.dblVal);
-
-   hr = pStrLoad->get_Property(_T("fy"),&var);
-   if ( FAILED(hr) )
-      return hr;
-   m_Column.SetFy(var.dblVal);
-
-   hr = pStrLoad->get_Property(_T("Es"),&var);
-   if ( FAILED(hr) )
-      return hr;
-   m_Column.SetEs(var.dblVal);
-
-   Float64 version;
-   pStrLoad->get_Version(&version);
-   if ( 1 < version )
-   {
-      hr = pStrLoad->get_Property(_T("ecl"),&var);
-      if ( FAILED(hr) )
-         return hr;
-      m_ecl = var.dblVal;
-
-      hr = pStrLoad->get_Property(_T("etl"),&var);
-      if ( FAILED(hr) )
-         return hr;
-      m_etl = var.dblVal;
-   }
-
-   hr = pStrLoad->EndUnit();
-   if ( FAILED(hr) )
-      return hr;
-
-   return S_OK;
+   // The framework catches XStructuredLoad, logs it, and tells the user that the file can't be opened.
+   // The units change only when the whole column was read.
+   const auto unitMode = m_Model.Load(pStrLoad);
+   EAFGetApp()->SetUnitsMode(unitMode);
+   return WBFL::EAF::Broker::LoadResult::Success;
 }
 
 CString CUltColDoc::GetToolbarSectionName()

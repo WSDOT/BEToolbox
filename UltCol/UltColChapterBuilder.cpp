@@ -33,14 +33,6 @@ CUltColChapterBuilder::CUltColChapterBuilder(CUltColDoc* pDoc)
    m_pDoc = pDoc;
 }
 
-CUltColChapterBuilder::~CUltColChapterBuilder(void)
-{
-   for (const auto& file : m_TemporaryFiles)
-   {
-      ::DeleteFile( file.c_str() );
-   }
-}
-
 LPCTSTR CUltColChapterBuilder::GetName() const
 {
    return _T("UltCol");
@@ -73,9 +65,10 @@ Chapter* CUltColChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMg
    INIT_UV_PROTOTYPE( StressUnitValue,  stress, pDispUnits->Stress,       true);
    INIT_UV_PROTOTYPE( StressUnitValue,  modE,   pDispUnits->ModE,         true);
 
-   WBFL::RCSection::CircularColumn column;
-   Float64 ecl, etl;
-   m_pDoc->GetColumn(column, ecl, etl);
+   const auto& model = m_pDoc->GetModel();
+   const auto& column = model.Column;
+   const Float64 ecl = model.CompressionStrainLimit;
+   const Float64 etl = model.TensionStrainLimit;
 
    Float64 diameter = column.GetDiameter();
    Float64 cover = column.GetCover();
@@ -96,13 +89,18 @@ Chapter* CUltColChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMg
 
    (*pLayoutTable)(0,1) << rptNewLine;
 
-   //
-   // DO THE COLUMN ANALYSIS
-   //
-   std::vector<std::pair<Float64,Float64>> unfactored, factored;
-   column.ComputeInteraction(35,ecl,etl,unfactored,factored);
+   if (auto error = model.FindError())
+   {
+      (*pLayoutTable)(0,1) << *error << rptNewLine;
+      return pChapter;
+   }
 
-   (*pLayoutTable)(0,1) << CreateImage(unfactored,factored);
+   const auto points = model.ComputeInteraction();
+
+   if (Image* pImage = CreateImage(points))
+      (*pLayoutTable)(0,1) << pImage;
+   else
+      (*pLayoutTable)(0,1) << _T("The interaction diagram could not be created") << rptNewLine;
 
    //
    // Create the table
@@ -122,35 +120,21 @@ Chapter* CUltColChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMg
 
    RowIndexType row = pTable->GetNumberOfHeaderRows();
 
-   IndexType nPoints = unfactored.size();
-   for ( IndexType i = 0; i < nPoints; i++ )
+   for (const auto& point : points)
    {
-      const auto& pn = unfactored[i];
-      const auto& pr = factored[i];
-
-      auto Mn = pn.first;
-      auto Pn = pn.second;
-
-      auto Mr = pr.first;
-      auto Pr = pr.second;
-
-      Float64 phi = Pr/Pn;
-      ATLASSERT( IsEqual(phi,Mr/Mn) );
-
-      (*pTable)(row,0) << moment.SetValue(Mn);
-      (*pTable)(row,1) << axial.SetValue(-Pn); // minus because we want tension to be < 0
-      (*pTable)(row,2) << phi;
-      (*pTable)(row,3) << moment.SetValue(Mr);
-      (*pTable)(row,4) << axial.SetValue(-Pr); // minus because we want tension to be < 0
+      (*pTable)(row,0) << moment.SetValue(point.Mn);
+      (*pTable)(row,1) << axial.SetValue(point.Pn);
+      (*pTable)(row,2) << point.Phi;
+      (*pTable)(row,3) << moment.SetValue(point.Mr);
+      (*pTable)(row,4) << axial.SetValue(point.Pr);
 
       row++;
    }
 
-
    return pChapter;
 }
 
-Image* CUltColChapterBuilder::CreateImage(const std::vector<std::pair<Float64, Float64>>& unfactored,const std::vector<std::pair<Float64, Float64>>& factored) const
+Image* CUltColChapterBuilder::CreateImage(const std::vector<UltColPoint>& points) const
 {
    CEAFApp* pApp = EAFGetApp();
    const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
@@ -199,26 +183,12 @@ Image* CUltColChapterBuilder::CreateImage(const std::vector<std::pair<Float64, F
    IndexType series1 = graph.CreateDataSeries(_T(""),PS_SOLID,1,BLUE);
    IndexType series2 = graph.CreateDataSeries(_T(""),PS_SOLID,1,GREEN);
 
-   IndexType nPoints = factored.size();
-   for ( IndexType i = 0; i < nPoints; i++ )
+   const auto& momentUnit = pDispUnits->Moment.UnitOfMeasure;
+   const auto& forceUnit = pDispUnits->GeneralForce.UnitOfMeasure;
+   for (const auto& point : points)
    {
-      const auto& pn = unfactored[i];
-      const auto& pr = factored[i];
-
-      auto Mn = pn.first;
-      auto Pn = pn.second;
-
-      auto Mr = pr.first;
-      auto Pr = pr.second;
-
-      Mn = WBFL::Units::ConvertFromSysUnits(Mn,pDispUnits->Moment.UnitOfMeasure);
-      Pn = WBFL::Units::ConvertFromSysUnits(Pn,pDispUnits->GeneralForce.UnitOfMeasure);
-
-      Mr = WBFL::Units::ConvertFromSysUnits(Mr,pDispUnits->Moment.UnitOfMeasure);
-      Pr = WBFL::Units::ConvertFromSysUnits(Pr,pDispUnits->GeneralForce.UnitOfMeasure);
-
-      graph.AddPoint(series1, WBFL::Graphing::Point(Mn,-Pn));
-      graph.AddPoint(series2, WBFL::Graphing::Point(Mr,-Pr));
+      graph.AddPoint(series1, WBFL::Graphing::Point(WBFL::Units::ConvertFromSysUnits(point.Mn, momentUnit), WBFL::Units::ConvertFromSysUnits(point.Pn, forceUnit)));
+      graph.AddPoint(series2, WBFL::Graphing::Point(WBFL::Units::ConvertFromSysUnits(point.Mr, momentUnit), WBFL::Units::ConvertFromSysUnits(point.Pr, forceUnit)));
    }
 
    graph.UpdateGraphMetrics(pDC->GetSafeHdc());
@@ -226,64 +196,10 @@ Image* CUltColChapterBuilder::CreateImage(const std::vector<std::pair<Float64, F
 
    image.ReleaseDC();
 
+   const auto file = m_TemporaryFiles.CreateName(_T("ultcol_"), _T("png"));
+   if (!file || FAILED(image.Save(file->c_str(), Gdiplus::ImageFormatPNG)))
+      return nullptr;
 
-   // get a temporary file name for the image
-   TCHAR temp_path[ _MAX_PATH ];
-   TCHAR temp_file[ _MAX_PATH ];
-   bool should_delete = true;
-
-   if ( ::GetTempPath( _MAX_PATH, temp_path ) == 0 )
-      _tcscpy_s(temp_path,_MAX_PATH,_T("C:\\")); // Couldn't establish a temp path, just use the root drive.
-
-   //
-   // Make sure the temp path actually exists
-   // We do this by looking for any file in the directory.  If nothing shows up, then the
-   // path doesn't exist. (Well, this isn't exactly true, but its the best I can come up
-   // with).
-   CFileFind finder;
-   BOOL bExist;
-   CString path(temp_path);
-   if ( path[path.GetLength()-1] != '\\' )
-   {
-      path += _T("\\");
-   }
-   path += _T("*.*");
-   bExist = finder.FindFile(path);
-   if ( !bExist )
-   {
-      _tcscpy_s( temp_path,_MAX_PATH, _T("C:\\") );
-   }
-
-   // This creates a file called _T("temp_file").TMP
-   if ( ::GetTempFileName( temp_path, _T("ultcol_"), 0, temp_file ) == 0 )
-   {
-      // We could not get a temp name, so just use this default
-      // (Use a tmp extension so it is in the same format as the one
-      //  the OS would have created for us)
-      _tcscpy_s( temp_file, _MAX_PATH, _T("ultcol.tmp") );
-      should_delete = false;
-   }
-
-   // Replace the TMP extension with png
-   std::_tstring strFilename;
-   strFilename.assign( temp_file );
-   strFilename.replace( strFilename.end() - 3, strFilename.end(), _T("png") );
-
-   // We don't want the file Windows created for us
-   if ( should_delete )
-   {
-      ::DeleteFile( temp_file );
-   }
-
-   std::transform(strFilename.cbegin(),strFilename.cend(),strFilename.begin(),(int(*)(int))std::toupper);
-
-   // this is a const function so we have to cast away const-ness to save
-   // the file name
-   CUltColChapterBuilder* pMe = const_cast<CUltColChapterBuilder*>(this);
-   pMe->m_TemporaryFiles.push_back(strFilename);
-
-   image.Save(strFilename.c_str(),Gdiplus::ImageFormatPNG);
-
-   Image* pImage = new Image(strFilename.c_str(),Image::Baseline,Image::Right);
+   Image* pImage = new Image(file->c_str(),Image::Baseline,Image::Right);
    return pImage;
 }

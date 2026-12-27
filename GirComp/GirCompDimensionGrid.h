@@ -58,15 +58,22 @@ public:
 protected:
 	//{{AFX_MSG(CGirCompDimensionGrid)
 		// NOTE - the ClassWizard will add and remove member functions here.
-	afx_msg void OnEditInsertrow();
-	afx_msg void OnEditRemoverows();
-	afx_msg void OnUpdateEditRemoverows(CCmdUI* pCmdUI);
 	//}}AFX_MSG
    afx_msg LRESULT OnSectionChanged(WPARAM wParam,LPARAM lParam);
 	DECLARE_MESSAGE_MAP()
 
-   CString GetRolledSections(const GIRCOMPDIMENSIONS& dimensions,long& idx);
-   void InsertRow(const GIRCOMPDIMENSIONS& dimensions);
+   void InsertRow(const CompositeGirder& girder);
+   void SetRowNumber(ROWCOL nRow);
+
+   /// Fills the grid from the document, in the current display units
+   void Fill();
+
+   /// Reads every row, including a cell that is being edited. If a cell isn't right, tells the user which one,
+   /// makes it the current cell, and returns false.
+   bool ReadGirders(std::vector<CompositeGirder>& girders);
+
+   /// Gets the rows of the selected problems. Returns false if none are selected.
+   bool GetSelectedProblems(ROWCOL& top, ROWCOL& bottom);
 
    // virtual overrides for grid
    virtual BOOL OnValidateCell(ROWCOL nRow, ROWCOL nCol) override;
@@ -74,16 +81,17 @@ protected:
    virtual BOOL OnEndEditing(ROWCOL nRow,ROWCOL nCol) override;
 
    void UpdateColumnHeaders();
-   void OnUpdateCells(ROWCOL row);
-   void EnableCell(ROWCOL nRow, ROWCOL nCol, BOOL bEnable,BOOL bHide = TRUE);
+
+   /// Hides, shows or enables a row's cells for its type of girder, and shows its rolled section's properties
+   void UpdateCells(ROWCOL nRow);
+   void EnableCell(ROWCOL nRow, ROWCOL nCol, GirCompGrid::Use use);
+   void ResizeColumns();
 
 public:
    // custom stuff for grid
    void CustomInit();
    void AddProblem();
 
-   void GetProblemData(ROWCOL row,GIRCOMPDIMENSIONS& dimensions);
-   void SetProblemData(ROWCOL row,const GIRCOMPDIMENSIONS& dimensions);
    void RemoveSelectedProblems();
    BOOL AreProblemsSelected();
 

@@ -22,72 +22,15 @@
 
 #pragma once
 
-// PGStablePointLoadGrid.h : header file
-//
+#include "PGStableGrid.h"
 
-/////////////////////////////////////////////////////////////////////////////
-// CPGStablePointLoadGrid window
-
-class CPGStablePointLoadGrid : public CGXGridWnd
+/// The point loads on the girder: location and load. A load that acts downwards is negative in the data, and positive in the grid.
+class CPGStablePointLoadGrid : public CPGStableValueGrid<std::vector<std::pair<Float64, Float64>>>
 {
-	//GRID_DECLARE_REGISTER()
-// Construction
 public:
-	CPGStablePointLoadGrid();
+   CPGStablePointLoadGrid();
 
-// Attributes
-public:
-
-// Operations
-public:
-   virtual void DoDataExchange(CDataExchange* pDX) override;
-
-// Overrides
-	// ClassWizard generated virtual function overrides
-	//{{AFX_VIRTUAL(CPGStablePointLoadGrid)
-	//}}AFX_VIRTUAL
-
-// Implementation
-public:
-	virtual ~CPGStablePointLoadGrid();
-
-	// Generated message map functions
 protected:
-	//{{AFX_MSG(CPGStablePointLoadGrid)
-		// NOTE - the ClassWizard will add and remove member functions here.
-	//}}AFX_MSG
-	DECLARE_MESSAGE_MAP()
-
-   void InsertLoad(Float64 X,Float64 P);
-
-   // virtual overrides for grid
-   virtual BOOL OnValidateCell(ROWCOL nRow, ROWCOL nCol) override;
-
-   void UpdateColumnHeaders();
-
-   // get a cell value whether is is selected or not
-   CString GetCellValue(ROWCOL nRow, ROWCOL nCol);
-
-public:
-   // custom stuff for grid
-   void CustomInit();
-   void AddLoad();
-
-   void GetLoad(ROWCOL row,Float64* pX,Float64* pP);
-   void RemoveSelectedLoads();
-   BOOL AreLoadsSelected();
-
-   void FillGrid(const std::vector<std::pair<Float64,Float64>>& vLoads);
-   void GetLoads(std::vector<std::pair<Float64,Float64>>& vLoads);
-
-
-
-#if defined _DEBUG
-   void AssertValid() const;
-#endif
+   virtual PGStableGridText::Rows GetDefaultItem() const override;
+   virtual void FromRows(const PGStableGridText::Rows& rows, std::vector<std::pair<Float64, Float64>>& values) const override;
 };
-
-/////////////////////////////////////////////////////////////////////////////
-
-//{{AFX_INSERT_LOCATION}}
-// Microsoft Developer Studio will insert additional declarations immediately before the previous line.

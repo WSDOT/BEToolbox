@@ -95,6 +95,11 @@ void CPGStableGirderControl::OnPaint()
    // Set up coordinate mapping
    //
    std::vector<std::pair<Float64,Float64>> vProfile = pParent->GetGirderProfile();
+   if ( vProfile.empty() )
+   {
+      return; // the user is still typing, and the values aren't right yet
+   }
+
    WBFL::Graphing::Rect box(DBL_MAX,DBL_MAX,-DBL_MAX,-DBL_MAX);
    std::vector<std::pair<Float64,Float64>>::iterator iter(vProfile.begin());
    std::vector<std::pair<Float64,Float64>>::iterator end(vProfile.end());
@@ -164,7 +169,7 @@ void CPGStableGirderControl::Draw(CDC* pDC, WBFL::Graphing::PointMapper& mapper,
       nPoints += 2;
    }
 
-   CPoint* points = new CPoint[nPoints];
+   std::vector<CPoint> points(nPoints);
    LONG dx,dy;
    mapper.WPtoDP(vProfile.front().first,0,&dx,&dy);
    IndexType idx = 0;
@@ -184,13 +189,11 @@ void CPGStableGirderControl::Draw(CDC* pDC, WBFL::Graphing::PointMapper& mapper,
    {
       mapper.WPtoDP(vProfile.back().first,0,&dx,&dy);
       points[idx++] = CPoint(dx,dy);
-      pDC->Polygon(points,(int)nPoints);
+      pDC->Polygon(points.data(),(int)nPoints);
    }
    else
    {
-      pDC->Polyline(points,(int)nPoints);
+      pDC->Polyline(points.data(),(int)nPoints);
    }
 
-
-   delete[] points;
 }

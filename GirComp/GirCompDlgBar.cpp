@@ -69,8 +69,10 @@ void CGirCompDialogTopBar::DoDataExchange(CDataExchange* pDX)
 
 BOOL CGirCompDialogTopBar::Create(CWnd* pParentWnd,UINT nIDTemplate,UINT nStyle,UINT nID)
 {
-   if ( CDialogBar::Create(pParentWnd,nIDTemplate,nStyle,nID) )
-      InitGrid();
+   if ( !CDialogBar::Create(pParentWnd,nIDTemplate,nStyle,nID) )
+      return FALSE;
+
+   InitGrid();
 
    return TRUE;
 }

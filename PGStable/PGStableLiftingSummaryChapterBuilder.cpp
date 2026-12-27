@@ -22,7 +22,7 @@
 
 #include "stdafx.h"
 #include "PGStableLiftingSummaryChapterBuilder.h"
-#include <Reporter\Reporter.h>
+#include "PGStableChapter.h"
 
 using namespace WBFL::Reporter;
 
@@ -47,15 +47,13 @@ Uint16 CPGStableLiftingSummaryChapterBuilder::GetMaxLevel() const
 
 Chapter* CPGStableLiftingSummaryChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
 {
-   GirderType girderType = m_pDoc->GetGirderType();
-   WBFL::Stability::Girder girder = m_pDoc->GetGirder(girderType);
-   WBFL::Stability::LiftingCheckArtifact artifact = m_pDoc->GetLiftingCheckArtifact();
-   const WBFL::Stability::LiftingStabilityProblem& problem = m_pDoc->GetLiftingStabilityProblem();
+   return BuildPGStableChapter(*m_pDoc, ModelType::Lifting, [this](Chapter* pChapter)
+   {
+      const auto& girder = m_pDoc->GetGirder(m_pDoc->GetGirderType());
+      const auto artifact = m_pDoc->GetLiftingCheckArtifact(); // the analysis puts its values into the problem
+      const auto& problem = m_pDoc->GetLiftingStabilityProblem();
 
-   Chapter* pChapter = new Chapter;
-   WBFL::Stability::LiftingStabilityReporter reporter;
-   auto* pApp = EAFGetApp();
-   reporter.BuildSpecCheckChapter(&girder,&problem,&artifact,pChapter,pApp->GetDisplayUnits());
-
-   return pChapter;
+      WBFL::Stability::LiftingStabilityReporter reporter;
+      reporter.BuildSpecCheckChapter(&girder, &problem, &artifact, pChapter, EAFGetApp()->GetDisplayUnits());
+   });
 }

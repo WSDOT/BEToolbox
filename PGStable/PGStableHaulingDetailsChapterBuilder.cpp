@@ -22,7 +22,7 @@
 
 #include "stdafx.h"
 #include "PGStableHaulingDetailsChapterBuilder.h"
-#include <Reporter\Reporter.h>
+#include "PGStableChapter.h"
 
 using namespace WBFL::Reporter;
 
@@ -47,15 +47,13 @@ Uint16 CPGStableHaulingDetailsChapterBuilder::GetMaxLevel() const
 
 Chapter* CPGStableHaulingDetailsChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
 {
-   GirderType girderType = m_pDoc->GetGirderType();
-   WBFL::Stability::Girder girder = m_pDoc->GetGirder(girderType);
-   WBFL::Stability::HaulingResults results = m_pDoc->GetHaulingResults();
-   const WBFL::Stability::HaulingStabilityProblem& problem = m_pDoc->GetHaulingStabilityProblem();
+   return BuildPGStableChapter(*m_pDoc, ModelType::Hauling, [this](Chapter* pChapter)
+   {
+      const auto& girder = m_pDoc->GetGirder(m_pDoc->GetGirderType());
+      const auto results = m_pDoc->GetHaulingResults(); // the analysis puts its values into the problem
+      const auto& problem = m_pDoc->GetHaulingStabilityProblem();
 
-   Chapter* pChapter = new Chapter;
-   WBFL::Stability::HaulingStabilityReporter reporter;
-   auto* pApp = EAFGetApp();
-   reporter.BuildDetailsChapter(&girder,&problem,&results,pChapter,pApp->GetDisplayUnits());
-
-   return pChapter;
+      WBFL::Stability::HaulingStabilityReporter reporter;
+      reporter.BuildDetailsChapter(&girder, &problem, &results, pChapter, EAFGetApp()->GetDisplayUnits());
+   });
 }

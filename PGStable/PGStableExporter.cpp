@@ -25,11 +25,17 @@
 #include "..\resource.h"
 
 #include "PGStableExporter.h"
-#include "PGStableDoc.h"
-#include "PGStableModel.h"
+#include "PGStableFile.h"
+#include <PsgLib\GirderLibraryEntry.h>
 
 #include <EAF/AutoProgress.h>
+#include <EAF\EAFApp.h>
 #include <EAF\EAFDocument.h>
+#include <EAF\EAFUtilities.h>
+#include <EAF\NotificationService.h>
+#include <EAF\SafeSave.h>
+#include <System\Logger.h>
+#include <System\XStructuredSave.h>
 
 #include <IFace\Intervals.h>
 #include <IFace\Bridge.h>
@@ -115,7 +121,7 @@ HRESULT CPGStableExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
    GET_IFACE2(pBroker, IMaterials, pMaterials);
    if (::IsUHPC(pMaterials->GetSegmentConcreteType(segmentKey)))
    {
-      AfxMessageBox(_T("Cannot export. PGStable does not support UHPC concrete."));
+      EAFGetApp()->GetNotificationService().Notify(WBFL::EAF::NotificationSeverity::Error, _T("This girder can't be exported. PGStable does not support UHPC concrete."));
       return S_FALSE;
    }
 
@@ -145,76 +151,58 @@ HRESULT CPGStableExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
 	CFileDialog fileDlg(FALSE,strExtension,strDefaultFileName,OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT, _T("PGStable File (*.PGStable)|*.PGStable||"));
 	if (fileDlg.DoModal() == IDOK)
 	{
-      CComPtr<IStructuredSave> pStrSave;
-
-      CPGStableModel model;
-      if ( !ConfigureModel(pBroker,segmentKey,model) )
+      PGStableProject project;
+      if ( !ConfigureModel(pBroker,segmentKey,project.Model) )
       {
          return S_FALSE;
       }
 
-      HRESULT hr = ::CoCreateInstance( CLSID_StructuredSave, nullptr,  CLSCTX_INPROC_SERVER, IID_IStructuredSave, (void**)&pStrSave );
-      ATLASSERT(SUCCEEDED(hr));
-      CString strFile = fileDlg.GetPathName();
-      hr = pStrSave->Open( strFile );
-      if ( FAILED(hr) )
-      {
-         CString strMsg;
-         strMsg.Format(_T("The model was not exported. The file %s could not be opened for writing."),strFile.GetString());
-         AfxMessageBox(strMsg,MB_ICONEXCLAMATION | MB_OK);
-         return hr;
-      }
-
-      pStrSave->BeginUnit(_T("BEToolbox"),1.0);
-
       GET_IFACE2(pBroker,IProjectProperties,pProjProps);
-      pStrSave->BeginUnit(_T("ProjectProperties"),1.0);
-      pStrSave->put_Property(_T("Engineer"),CComVariant(pProjProps->GetEngineer()));
-      pStrSave->put_Property(_T("Company"),CComVariant(pProjProps->GetCompany()));
-      pStrSave->put_Property(_T("Job"),CComVariant(pProjProps->GetJobNumber()));
-      pStrSave->put_Property(_T("Comments"),CComVariant(_T("")));
-      pStrSave->EndUnit(); // ProjectProperties
+      project.Engineer = pProjProps->GetEngineer();
+      project.Company = pProjProps->GetCompany();
+      project.Job = pProjProps->GetJobNumber();
 
       GET_IFACE2(pBroker,ISpecification,pSpec);
       GET_IFACE2(pBroker,IBridgeDescription,pBridgeDesc);
-      CString strSpec = pSpec->GetSpecification().c_str();
-      CString strTruck = pBridgeDesc->GetGirder(segmentKey)->GetSegment(segmentKey.segmentIndex)->HandlingData.HaulTruckName.c_str();
-
-      CString strGirder = gs_strGirder;
+      project.ProjectCriteria = pSpec->GetSpecification();
+      project.HaulTruck = pBridgeDesc->GetGirder(segmentKey)->GetSegment(segmentKey.segmentIndex)->HandlingData.HaulTruckName;
+      project.OneEndSeatedHaulTruck = project.HaulTruck;
 
       const GirderLibraryEntry* pGirderEntry = pBridgeDesc->GetGirder(segmentKey)->GetGirderLibraryEntry();
-
       auto factory = pGirderEntry->GetBeamFactory();
 
       auto splicedBeamFactory = std::dynamic_pointer_cast<PGS::Beams::SplicedBeamFactory>(factory); // using only PGSuper prismatic beams... want splicedFactory to be nullptr
       if ( splicedBeamFactory == nullptr && factory->IsPrismatic(segmentKey) )
       {
-         strGirder = pBridgeDesc->GetGirder(segmentKey)->GetGirderName();
+         project.Girder = pBridgeDesc->GetGirder(segmentKey)->GetGirderName();
       }
 
-      pStrSave->BeginUnit(_T("LibraryReferences"),1.0);
-      pStrSave->put_Property(_T("ProjectCriteria"),CComVariant(strSpec));
-      pStrSave->put_Property(_T("Girder"),CComVariant(strGirder));
-      pStrSave->put_Property(_T("HaulTruck"),CComVariant(strTruck));
-      pStrSave->EndUnit(); // LibraryReferences
+      // An existing file is replaced only when the new one is complete
+      const auto unitMode = EAFGetApp()->GetUnitsMode();
+      const CString strFile = fileDlg.GetPathName();
+      bool bSaved = false;
+      try
+      {
+         bSaved = WBFL::EAF::SafeSave(strFile.GetString(), [&](const std::filesystem::path& file)
+         {
+            SavePGStableFile(file.c_str(), project, unitMode);
+            return true;
+         }) == WBFL::EAF::SafeSaveResult::Saved;
+      }
+      catch (const WBFL::System::XStructuredSave& e)
+      {
+         WBFL::System::Logger::Exception(_T("BET.PGStable"), e, WBFL::System::LogSeverity::Warning);
+      }
 
-      HRESULT hrModel = model.Save(pStrSave);
-
-      pStrSave->EndUnit(); // BEToolbox
-
-      hr = pStrSave->Close();
-      if ( SUCCEEDED(hr) )
-         hr = hrModel;
-
-      if ( FAILED(hr) )
+      if ( !bSaved )
       {
          CString strMsg;
-         strMsg.Format(_T("The export failed. The file %s could not be written and is not complete."),strFile.GetString());
-         AfxMessageBox(strMsg,MB_ICONEXCLAMATION | MB_OK);
-         return hr;
+         strMsg.Format(_T("The model wasn't exported. %s can't be written."),strFile.GetString());
+         EAFGetApp()->GetNotificationService().Notify(WBFL::EAF::NotificationSeverity::Error, strMsg.GetString());
+         return S_FALSE;
       }
 
-      AfxMessageBox(_T("Export Complete"));
+      AfxMessageBox(_T("Export complete"),MB_OK | MB_ICONINFORMATION);
    }
    return S_OK;
 }
@@ -342,7 +330,7 @@ bool CPGStableExporter::ConfigureModel(std::shared_ptr<WBFL::EAF::Broker> pBroke
          if (row.BarLayout == pgsTypes::blFullLength && row.Face == pgsTypes::TopFace)
          {
             CPGStableLongitudinalRebarData::RebarRow barRow;
-            barRow.Face = pgsTypes::TopFace;
+            barRow.Face = CPGStableLongitudinalRebarData::RebarFace::Top;
             barRow.BarSize = row.BarSize;
             barRow.BarSpacing = row.BarSpacing;
             barRow.Cover = row.Cover;

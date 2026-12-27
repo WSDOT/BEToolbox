@@ -25,6 +25,7 @@
 // CPGStableDoc document
 #include "..\BEToolboxLib.h"
 #include "..\BEToolboxDoc.h"
+#include "PGStableFile.h"
 #include "PGStableModel.h"
 #include "PGStablePluginCATID.h"
 
@@ -121,12 +122,14 @@ public:
    Float64 GetHeightOfGirderBottomAboveRoadway() const;
 
    void SetPGStableLongitudinalRebarData(const CPGStableLongitudinalRebarData& rData);
-   CPGStableLongitudinalRebarData GetPGStableLongitudinalRebarData() const;
+   const CPGStableLongitudinalRebarData& GetPGStableLongitudinalRebarData() const;
 
    CString UpdateEc(const CString& strFc);
 
-   void ResolveStrandLocations(const CPGStableStrands& strands,const WBFL::Stability::Girder& girder,Float64* pXs,Float64* pYs,Float64* pXh,Float64* pXh1,Float64* pYh1,Float64* pXh2,Float64* pYh2,Float64* pXh3,Float64* pYh3,Float64* pXh4,Float64* pYh4,Float64* pXt,Float64* pYt) const;
    void GetStrandProfiles(const CPGStableStrands& strands,const WBFL::Stability::Girder& girder,std::vector<std::pair<Float64,Float64>>* pvStraight,std::vector<std::pair<Float64,Float64>>* pvHarped,std::vector<std::pair<Float64,Float64>>* pvTemp) const;
+
+   /// Looks for values that the girder can't be analyzed with. Returns text for the user, or nothing if there aren't any.
+   std::optional<std::_tstring> FindError(ModelType modelType) const;
 
    WBFL::Stability::LiftingResults GetLiftingResults() const;
    WBFL::Stability::HaulingResults GetHaulingResults() const;
@@ -162,16 +165,13 @@ protected:
    // Plugins
    virtual CATID GetDocumentPluginCATID() override { return CATID_PGStablePlugin; };
 
+   /// Loads the library of project criteria, girders and haul trucks that PGSuper uses. If it can't be loaded, the user is told
+   /// and can enter the values.
    void LoadPGSLibrary();
 
    // Called by the framework when the document is to be loaded and saved
    virtual bool WriteTheDocument(WBFL::System::IStructuredSave* pStrSave) override;
    virtual WBFL::EAF::Broker::LoadResult LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad) override;
-
-   // This document's data still persists through WBFLTools' COM interfaces. The overrides above reach
-   // these through the WBFLTools persistence shim (COM Migration Plan, Part 2 step 4).
-   HRESULT WriteTheDocumentCom(IStructuredSave* pStrSave);
-   HRESULT LoadTheDocumentCom(IStructuredLoad* pStrLoad);
 
    virtual void LoadDocumentSettings() override;
    virtual void SaveDocumentSettings() override;
@@ -189,7 +189,7 @@ protected:
    CString m_strJob;
    CString m_strComments;
 
-   mutable CPGStableModel m_Model;
+   CPGStableModel m_Model;
 
    psgLibraryManager m_LibMgr;
 

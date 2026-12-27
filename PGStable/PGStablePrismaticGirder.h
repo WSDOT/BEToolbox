@@ -27,6 +27,8 @@
 #include "PGStablePointLoadGrid.h"
 #include "PGStableGirderControl.h"
 #include "PGStableLongRebarGrid.h"
+#include "PGStableNumbers.h"
+#include <optional>
 
 // CPGStablePrismaticGirder dialog
 
@@ -58,12 +60,13 @@ protected:
    std::unique_ptr<CPGStableStressPointGrid> m_pStressPointGrid;
    std::unique_ptr<CPGStableLongRebarGrid> m_pPGStableLongRebarGrid;
 
-   WBFL::Stability::Point m_pntTL, m_pntTR, m_pntBL, m_pntBR;
-   WBFL::Stability::Point m_pntTLCache, m_pntTRCache, m_pntBLCache, m_pntBRCache;
+   CPGStableNumbers m_Numbers;
+   std::optional<PGStableGridText::StressPoints> m_UserStressPoints; ///< the user's stress points, while computed ones are shown
 
    CRebarMaterialComboBox m_cbRebar;
 
-   void InitStressPoints(Float64 Wtf,Float64 Wbf,Float64 Ytop,Float64 Hg);
+   /// Reads the girder, and the strands if pStrands isn't nullptr. Returns false if a value isn't right.
+   bool TryReadGirder(WBFL::Stability::Girder& girder, CPGStableStrands* pStrands);
    void UpdateStressPoints();
 
 	DECLARE_MESSAGE_MAP()
@@ -81,12 +84,10 @@ public:
    afx_msg void OnBnClickedDefineStressPoints();
    afx_msg void OnBnClickedInsertRebarRow();
    afx_msg void OnChangedStressPointDimension();
-   afx_msg void OnShowWindow(BOOL bShow, UINT nStatus);
    afx_msg void OnRebarMaterialChanged();
    afx_msg void OnRemoveRebarRows();
    virtual void OnCancel();
    virtual void OnOK();
-   void OnEnableDeleteRebarRow(bool canDelete);
 
    void OnUnitsChanged();
    void UpdateRebarControls();

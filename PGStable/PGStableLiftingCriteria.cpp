@@ -20,12 +20,19 @@
 // Bridge_Support@wsdot.wa.gov
 ///////////////////////////////////////////////////////////////////////
 
-// PGStableLiftingCriteria.cpp : implementation file
-//
-
-#include "stdafx.h"
 #include "PGStableLiftingCriteria.h"
-#include <System\XStructuredLoad.h>
+#include "PGStablePersistence.h"
+#include <Units\Convert.h>
+#include <System\Checks.h>
+#include <MathEx.h>
+#include <utility>
+
+using namespace PGStablePersistence;
+
+namespace
+{
+   constexpr Float64 CurrentVersion = 2.0;
+}
 
 CPGStableLiftingCriteria::CPGStableLiftingCriteria()
 {
@@ -34,146 +41,103 @@ CPGStableLiftingCriteria::CPGStableLiftingCriteria()
    CompressionCoefficient_GlobalStress = 0.65;
    CompressionCoefficient_PeakStress = 0.70;
 
-   WBFL::Stability::CCLiftingTensionStressLimit* pTensionStressLimit = new WBFL::Stability::CCLiftingTensionStressLimit;
-   pTensionStressLimit->Lambda = 1.0;
-   pTensionStressLimit->TensionCoefficient = WBFL::Units::ConvertToSysUnits(0.0948,WBFL::Units::Measure::SqrtKSI);
-   pTensionStressLimit->bMaxTension = false;
-   pTensionStressLimit->MaxTension = WBFL::Units::ConvertToSysUnits(0.2,WBFL::Units::Measure::KSI);
-   pTensionStressLimit->bWithRebarLimit = false;
-   pTensionStressLimit->TensionCoefficientWithRebar = WBFL::Units::ConvertToSysUnits(0.1900,WBFL::Units::Measure::SqrtKSI);
-
-   TensionStressLimit.reset(pTensionStressLimit);
+   auto pLimit = std::make_shared<TensionLimit>();
+   pLimit->Lambda = 1.0;
+   pLimit->TensionCoefficient = WBFL::Units::ConvertToSysUnits(0.0948, WBFL::Units::Measure::SqrtKSI);
+   pLimit->bMaxTension = false;
+   pLimit->MaxTension = WBFL::Units::ConvertToSysUnits(0.2, WBFL::Units::Measure::KSI);
+   pLimit->TensionCoefficientWithRebar = WBFL::Units::ConvertToSysUnits(0.1900, WBFL::Units::Measure::SqrtKSI);
+   TensionStressLimit = pLimit;
 }
 
-CPGStableLiftingCriteria::~CPGStableLiftingCriteria()
+CPGStableLiftingCriteria::CPGStableLiftingCriteria(const CPGStableLiftingCriteria& other) : CPGStableLiftingCriteria()
 {
+   *this = other;
+}
+
+CPGStableLiftingCriteria& CPGStableLiftingCriteria::operator=(const CPGStableLiftingCriteria& other)
+{
+   return *this = static_cast<const WBFL::Stability::LiftingCriteria&>(other);
+}
+
+CPGStableLiftingCriteria& CPGStableLiftingCriteria::operator=(const WBFL::Stability::LiftingCriteria& other)
+{
+   const auto* pLimit = dynamic_cast<const TensionLimit*>(other.TensionStressLimit.get());
+   PRECONDITION_NOT_NULL(pLimit);
+   auto pCopy = std::make_shared<TensionLimit>(*pLimit); // before the assignment, because other can be this object
+   WBFL::Stability::LiftingCriteria::operator=(other);
+   TensionStressLimit = pCopy;
+   return *this;
+}
+
+CPGStableLiftingCriteria::TensionLimit& CPGStableLiftingCriteria::GetTensionLimit()
+{
+   return const_cast<TensionLimit&>(std::as_const(*this).GetTensionLimit());
+}
+
+const CPGStableLiftingCriteria::TensionLimit& CPGStableLiftingCriteria::GetTensionLimit() const
+{
+   const auto* pLimit = dynamic_cast<const TensionLimit*>(TensionStressLimit.get());
+   PRECONDITION_NOT_NULL(pLimit);
+   return *pLimit;
 }
 
 bool CPGStableLiftingCriteria::operator==(const CPGStableLiftingCriteria& other) const
 {
-   if ( !IsEqual(MinFScr,other.MinFScr) )
-      return false;
-   
-   if ( !IsEqual(MinFSf,other.MinFSf) )
-      return false;
+   const auto& limit = GetTensionLimit();
+   const auto& otherLimit = other.GetTensionLimit();
 
-   if (!IsEqual(CompressionCoefficient_GlobalStress, other.CompressionCoefficient_GlobalStress))
-      return false;
-
-   if (!IsEqual(CompressionCoefficient_PeakStress, other.CompressionCoefficient_PeakStress))
-      return false;
-
-   auto* pTensionStressLimit = dynamic_cast<WBFL::Stability::CCLiftingTensionStressLimit*>(TensionStressLimit.get());
-   auto* pOtherTensionStressLimit = dynamic_cast<WBFL::Stability::CCLiftingTensionStressLimit*>(other.TensionStressLimit.get());
-
-   if ( !IsEqual(pTensionStressLimit->TensionCoefficient, pOtherTensionStressLimit->TensionCoefficient) )
-      return false;
-
-   if (pTensionStressLimit->bMaxTension != pOtherTensionStressLimit->bMaxTension )
-      return false;
-   
-   if ( !IsEqual(pTensionStressLimit->MaxTension, pOtherTensionStressLimit->MaxTension) )
-      return false;
-   
-   if ( !IsEqual(pTensionStressLimit->TensionCoefficientWithRebar, pOtherTensionStressLimit->TensionCoefficientWithRebar) )
-      return false;
-
-   return true;
+   return IsEqual(MinFScr, other.MinFScr)
+      && IsEqual(MinFSf, other.MinFSf)
+      && IsEqual(CompressionCoefficient_GlobalStress, other.CompressionCoefficient_GlobalStress)
+      && IsEqual(CompressionCoefficient_PeakStress, other.CompressionCoefficient_PeakStress)
+      && IsEqual(limit.TensionCoefficient, otherLimit.TensionCoefficient)
+      && limit.bMaxTension == otherLimit.bMaxTension
+      && IsEqual(limit.MaxTension, otherLimit.MaxTension)
+      && IsEqual(limit.TensionCoefficientWithRebar, otherLimit.TensionCoefficientWithRebar);
 }
 
-bool CPGStableLiftingCriteria::operator!=(const CPGStableLiftingCriteria& other) const
+void CPGStableLiftingCriteria::Save(WBFL::System::IStructuredSave* pSave) const
 {
-   return !(*this == other);
+   PRECONDITION_NOT_NULL(pSave);
+   const auto& limit = GetTensionLimit();
+   pSave->BeginUnit(_T("Criteria"), CurrentVersion);
+   pSave->Property(_T("FScr"), MinFScr);
+   pSave->Property(_T("FSf"), MinFSf);
+   pSave->Property(_T("CompressionCoefficient_GlobalStress"), CompressionCoefficient_GlobalStress);
+   pSave->Property(_T("CompressionCoefficient_PeakStress"), CompressionCoefficient_PeakStress);
+   pSave->Property(_T("TensionCoefficient"), limit.TensionCoefficient);
+   pSave->Property(_T("UseMaxTension"), limit.bMaxTension);
+   pSave->Property(_T("MaxTension"), limit.MaxTension);
+   pSave->Property(_T("TensionCoefficientWithRebar"), limit.TensionCoefficientWithRebar);
+   pSave->EndUnit(); // Criteria
 }
 
-void CPGStableLiftingCriteria::operator=(const WBFL::Stability::LiftingCriteria& other)
+void CPGStableLiftingCriteria::Load(WBFL::System::IStructuredLoad* pLoad)
 {
-   *((WBFL::Stability::LiftingCriteria*)this) = other;
-}
+   PRECONDITION_NOT_NULL(pLoad);
 
-HRESULT CPGStableLiftingCriteria::Save(IStructuredSave* pStrSave)
-{
-   HRESULT hr = pStrSave->BeginUnit(_T("Criteria"),2.0);
-   if ( FAILED(hr) )
-      return hr;
-
-   pStrSave->put_Property(_T("FScr"),CComVariant(MinFScr));
-   pStrSave->put_Property(_T("FSf"),CComVariant(MinFSf));
-   //pStrSave->put_Property(_T("CompressionCoefficient"),CComVariant(CompressionCoefficient)); // removed in version 2
-   pStrSave->put_Property(_T("CompressionCoefficient_GlobalStress"),CComVariant(CompressionCoefficient_GlobalStress)); // added in version 2
-   pStrSave->put_Property(_T("CompressionCoefficient_PeakStress"),CComVariant(CompressionCoefficient_PeakStress)); // added in version 2
-
-   auto* pTensionStressLimit = dynamic_cast<WBFL::Stability::CCLiftingTensionStressLimit*>(TensionStressLimit.get());
-   pStrSave->put_Property(_T("TensionCoefficient"),CComVariant(pTensionStressLimit->TensionCoefficient));
-   pStrSave->put_Property(_T("UseMaxTension"),CComVariant(pTensionStressLimit->bMaxTension));
-   pStrSave->put_Property(_T("MaxTension"),CComVariant(pTensionStressLimit->MaxTension));
-   pStrSave->put_Property(_T("TensionCoefficientWithRebar"),CComVariant(pTensionStressLimit->TensionCoefficientWithRebar));
-
-   hr = pStrSave->EndUnit(); // Criteria
-   if ( FAILED(hr) )
-      return hr;
-
-   return S_OK;
-}
-
-HRESULT CPGStableLiftingCriteria::Load(IStructuredLoad* pStrLoad)
-{
-   CHRException hr;
-
-   try
+   CPGStableLiftingCriteria criteria(*this);
+   auto& limit = criteria.GetTensionLimit();
+   const auto version = BeginUnit(pLoad, _T("Criteria"), CurrentVersion);
+   criteria.MinFScr = ReadNumber(pLoad, _T("FScr"));
+   criteria.MinFSf = ReadNumber(pLoad, _T("FSf"));
+   if (version < 2)
    {
-      hr = pStrLoad->BeginUnit(_T("Criteria"));
-
-      Float64 version;
-      pStrLoad->get_Version(&version);
-
-      CComVariant var;
-
-      var.vt = VT_R8;
-      hr = pStrLoad->get_Property(_T("FScr"),&var);
-      MinFScr = var.dblVal;
-
-      hr = pStrLoad->get_Property(_T("FSf"),&var);
-      MinFSf = var.dblVal;
-
-      if (version < 2)
-      {
-         hr = pStrLoad->get_Property(_T("CompressionCoefficient"), &var);
-         CompressionCoefficient_GlobalStress = var.dblVal;
-         CompressionCoefficient_PeakStress = CompressionCoefficient_GlobalStress;
-      }
-      else
-      {
-         hr = pStrLoad->get_Property(_T("CompressionCoefficient_GlobalStress"), &var);
-         CompressionCoefficient_GlobalStress = var.dblVal;
-
-         hr = pStrLoad->get_Property(_T("CompressionCoefficient_PeakStress"), &var);
-         CompressionCoefficient_PeakStress = var.dblVal;
-      }
-
-      auto* pTensionStressLimit = dynamic_cast<WBFL::Stability::CCLiftingTensionStressLimit*>(TensionStressLimit.get());
-
-      hr = pStrLoad->get_Property(_T("TensionCoefficient"),&var);
-      pTensionStressLimit->TensionCoefficient = var.dblVal;
-
-      var.vt = VT_BOOL;
-      hr = pStrLoad->get_Property(_T("UseMaxTension"),&var);
-      pTensionStressLimit->bMaxTension = (var.boolVal == VARIANT_TRUE ? true : false);
-
-      var.vt = VT_R8;
-      hr = pStrLoad->get_Property(_T("MaxTension"),&var);
-      pTensionStressLimit->MaxTension = var.dblVal;
-
-      hr = pStrLoad->get_Property(_T("TensionCoefficientWithRebar"),&var);
-      pTensionStressLimit->TensionCoefficientWithRebar = var.dblVal;
-
-      hr = pStrLoad->EndUnit(); // Criteria
+      // there was one coefficient
+      criteria.CompressionCoefficient_GlobalStress = ReadNumber(pLoad, _T("CompressionCoefficient"));
+      criteria.CompressionCoefficient_PeakStress = criteria.CompressionCoefficient_GlobalStress;
    }
-   catch(...)
+   else
    {
-      THROW_LOAD(InvalidFileFormat,pStrLoad);
+      criteria.CompressionCoefficient_GlobalStress = ReadNumber(pLoad, _T("CompressionCoefficient_GlobalStress"));
+      criteria.CompressionCoefficient_PeakStress = ReadNumber(pLoad, _T("CompressionCoefficient_PeakStress"));
    }
+   limit.TensionCoefficient = ReadNumber(pLoad, _T("TensionCoefficient"));
+   limit.bMaxTension = WBFL::System::Read<bool>(pLoad, _T("UseMaxTension"));
+   limit.MaxTension = ReadNumber(pLoad, _T("MaxTension"));
+   limit.TensionCoefficientWithRebar = ReadNumber(pLoad, _T("TensionCoefficientWithRebar"));
+   EndUnit(pLoad); // Criteria
 
-   return S_OK;
+   *this = criteria;
 }
-

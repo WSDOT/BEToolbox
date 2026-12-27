@@ -25,6 +25,8 @@
 #include "PGStablePointLoadGrid.h"
 #include "PGStableGirderSectionGrid.h"
 #include "PGStableGirderControl.h"
+#include "PGStableNumbers.h"
+#include <memory>
 
 // CPGStableNonprismaticGirder dialog
 
@@ -48,12 +50,11 @@ protected:
 
    void FillComboBoxes(INT xIDC,INT yIDC);
 
-   CPGStableGirderSectionGrid* m_pGirderSectionGrid;
-   CPGStablePointLoadGrid* m_pPointLoadGrid;
+   std::unique_ptr<CPGStableGirderSectionGrid> m_pGirderSectionGrid;
+   std::unique_ptr<CPGStablePointLoadGrid> m_pPointLoadGrid;
    CPGStableGirderControl m_ctrlGirder;
 
-   std::vector<StressPoints> m_StressPointCache;
-   void InitStressPointCache(const WBFL::Stability::Girder& girder);
+   CPGStableNumbers m_Numbers;
 
 	DECLARE_MESSAGE_MAP()
 
@@ -71,13 +72,13 @@ public:
 
    BOOL AreLoadsSelected();
 
-   void SetGirderLength(Float64 Lg);
+   /// The section grid calls this when the user changes something
+   void OnSectionsChanged();
 
    virtual BOOL OnInitDialog() override;
    afx_msg void OnChange();
    afx_msg void OnBnClickedComputeStressPoints();
    afx_msg void OnBnClickedDefineStressPoints();
-   afx_msg void OnShowWindow(BOOL bShow, UINT nStatus);
    virtual void OnCancel();
    virtual void OnOK();
 

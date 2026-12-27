@@ -23,8 +23,9 @@
 #pragma once
 
 
+#include "CurvelModel.h"
+
 // CCurvelReportWizardStep1 dialog
-class CCurvelReportSpecification;
 
 class CCurvelReportWizardStep1 : public CPropertyPage
 {
@@ -34,7 +35,8 @@ public:
 	CCurvelReportWizardStep1();
 	virtual ~CCurvelReportWizardStep1();
 
-   void UpdateReportSpecification(std::shared_ptr<CCurvelReportSpecification>& pRptSpec);
+   /// Puts this page's values in the model
+   void UpdateModel(CurvelModel& model) const;
 
 // Dialog Data
 	enum { IDD = IDD_CURVEL_WIZ_1 };
@@ -48,7 +50,7 @@ public:
 protected:
 	virtual void DoDataExchange(CDataExchange* pDX) override;    // DDX/DDV support
 
-   void InitFromRptSpec();
+   void InitFromModel(const CurvelModel& model);
 
    afx_msg void OnHelp();
 

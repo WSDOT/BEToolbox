@@ -24,53 +24,8 @@
 
 // CGirCompDoc document
 #include "..\BEToolboxDoc.h"
-#include <WBFLTools.h>
-#include <WBFLUnitServer.h>
+#include "GirCompModel.h"
 #include <ReportManager\ReportManager.h>
-#include <GeomModel/ShapeProperties.h>
-#include <GeomModel/PlateGirder.h>
-#include <GeomModel/CompositeBeam.h>
-
-struct ROLLEDSECTION
-{
-   std::_tstring Name;
-   Float64 Area;
-   Float64 D;
-   Float64 wFlange;
-   Float64 I;
-
-   ROLLEDSECTION(LPCTSTR name,Float64 a=0,Float64 d=0,Float64 wf=0,Float64 i=0):
-   Name(name),Area(a),D(d),wFlange(wf),I(i) {}
-
-   bool operator<(const ROLLEDSECTION& other) const { return Name < other.Name; }
-};
-
-struct GIRCOMPDIMENSIONS
-{
-   GIRCOMPDIMENSIONS();
-
-   enum BeamType {Rolled,General,BuiltUp};
-   BeamType Type;
-   std::_tstring RolledSectionName; // key into the rolled section database
-
-   // General Properties
-   Float64 Area;
-   Float64 MomentOfInertia;
-
-   // Built-up Dimensions
-   Float64 D;
-   Float64 tWeb;
-   Float64 wTopFlange;
-   Float64 tTopFlange;
-   Float64 wBotFlange;
-   Float64 tBotFlange;
-   
-   // Slab
-   Float64 G;
-   Float64 tSlab;
-   Float64 wSlab;
-   Float64 N1, N2, N3;
-};
 
 class CGirCompDoc : public CBEToolboxDoc
 {
@@ -82,17 +37,10 @@ public:
 
    virtual CString GetToolbarSectionName() override;
 
-   IndexType GetProblemCount() const;
-   void AddProblem(const GIRCOMPDIMENSIONS& problem);
-   void AddProblems(const std::vector<GIRCOMPDIMENSIONS>& problems);
-   void RemoveProblem(IndexType idx);
-   const GIRCOMPDIMENSIONS& GetProblem(IndexType idx) const;
-   void ClearProblems();
+   const std::vector<CompositeGirder>& GetGirders() const { return m_Model.Girders; }
 
-   const std::vector<ROLLEDSECTION>& GetRolledSections() const;
-
-   WBFL::Geometry::PlateGirder GetBuiltUpGirder(IndexType idx) const;
-   WBFL::Geometry::CompositeBeam GetCompositeBeam(IndexType idx,int n) const;
+   /// Changes the girders and updates the report. Does nothing if they are the same.
+   void SetGirders(const std::vector<CompositeGirder>& girders);
 
 #ifdef _DEBUG
 	virtual void AssertValid() const override;
@@ -109,11 +57,6 @@ protected:
    virtual bool WriteTheDocument(WBFL::System::IStructuredSave* pStrSave) override;
    virtual WBFL::EAF::Broker::LoadResult LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad) override;
 
-   // This document's data still persists through WBFLTools' COM interfaces. The overrides above reach
-   // these through the WBFLTools persistence shim (COM Migration Plan, Part 2 step 4).
-   HRESULT WriteTheDocumentCom(IStructuredSave* pStrSave);
-   HRESULT LoadTheDocumentCom(IStructuredLoad* pStrLoad);
-
    virtual void LoadDocumentSettings() override;
    virtual void SaveDocumentSettings() override;
 
@@ -121,10 +64,7 @@ protected:
 
    virtual void OnOldFormat(LPCTSTR lpszPathName) override;
 
-   std::vector<GIRCOMPDIMENSIONS> m_Problems;
-
-   std::vector<ROLLEDSECTION> m_RolledSections;
-   void InitRolledSections();
+   CGirCompModel m_Model;
 
    afx_msg void OnHelpFinder();
 	DECLARE_MESSAGE_MAP()

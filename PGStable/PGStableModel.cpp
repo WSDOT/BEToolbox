@@ -20,808 +20,517 @@
 // Bridge_Support@wsdot.wa.gov
 ///////////////////////////////////////////////////////////////////////
 
-// PGStableModel.cpp : implementation file
-//
-
-#include "stdafx.h"
 #include "PGStableModel.h"
-#include <EAF\EAFApp.h>
-#include <System\XStructuredLoad.h>
+#include "PGStablePersistence.h"
+#include <LRFD\BDSManager.h>
+#include <LRFD\ConcreteUtil.h>
+#include <System\Checks.h>
+#include <Units\Convert.h>
+#include <MathEx.h>
+#include <WBFLGeometry.h>
+#include <cmath>
+#include <memory>
+
+using namespace WBFL::Stability;
+using WBFL::System::Read;
+using WBFL::System::ReadEnum;
+using WBFL::Units::ConvertToSysUnits;
+using WBFL::Units::Measure;
+
+namespace
+{
+   /// The properties at one end of a girder section
+   struct Face
+   {
+      Float64 Ag, Ixx, Iyy, Ixy = 0, Xleft, Ytop, Hg, Wtf, Wbf;
+      Point TL, TR, BL, BR; ///< stress points, if the user defines them
+   };
+
+   Face GetFace(const Girder& girder, IndexType sectIdx, Section section)
+   {
+      Face f;
+      girder.GetSectionProperties(sectIdx, section, &f.Ag, &f.Ixx, &f.Iyy, &f.Ixy, &f.Xleft, &f.Ytop, &f.Hg, &f.Wtf, &f.Wbf);
+      girder.GetStressPoints(sectIdx, section, &f.TL, &f.TR, &f.BL, &f.BR);
+      return f;
+   }
+
+   Float64 GetHeight(const Girder& girder, Float64 X)
+   {
+      Float64 Ag, Ixx, Iyy, Ixy, Xleft, Ytop, Hg, Wtf, Wbf;
+      girder.GetSectionProperties(X, &Ag, &Ixx, &Iyy, &Ixy, &Xleft, &Ytop, &Hg, &Wtf, &Wbf);
+      return Hg;
+   }
+
+   /// Converts a distance from the top or the bottom of the girder to girder section coordinates
+   Float64 GetElevation(Float64 Y, int measure, Float64 Hg)
+   {
+      return measure == TOP_STRANDS ? -Y : Y - Hg;
+   }
+
+   /// The stability library compares numbers with a tolerance of 0.00001. That is too much for the sweep tolerance.
+   template <class Problem>
+   bool SetProblem(Problem& problem, const Problem& newProblem)
+   {
+      const bool bChanged = problem != newProblem || problem.GetSweepTolerance() != newProblem.GetSweepTolerance();
+      problem = newProblem;
+      return bChanged;
+   }
+
+   template <class T>
+   bool Set(T& value, const T& newValue)
+   {
+      const bool bChanged = !(value == newValue);
+      value = newValue;
+      return bChanged;
+   }
+
+   bool IsPositive(Float64 value) { return 0 < value && std::isfinite(value); }
+   bool IsZeroOrMore(Float64 value) { return 0 <= value && std::isfinite(value); }
+}
 
 CPGStableModel::CPGStableModel()
 {
-   m_GirderType = GirderType::Prismatic;
-   m_StressPointType = COMPUTE_STRESS_POINTS;
+   auto inches = [](Float64 value) { return ConvertToSysUnits(value, Measure::Inch); };
+   auto feet = [](Float64 value) { return ConvertToSysUnits(value, Measure::Feet); };
 
-   Float64 Hg  = WBFL::Units::ConvertToSysUnits(72,WBFL::Units::Measure::Inch);
-   Float64 Wtf = WBFL::Units::ConvertToSysUnits(42,WBFL::Units::Measure::Inch);
-   Float64 Wbf = WBFL::Units::ConvertToSysUnits(26,WBFL::Units::Measure::Inch);
-   
-   Float64 Ag = WBFL::Units::ConvertToSysUnits(767,WBFL::Units::Measure::Inch2);
-   Float64 Ixx = WBFL::Units::ConvertToSysUnits(545894,WBFL::Units::Measure::Inch4);
-   Float64 Iyy = WBFL::Units::ConvertToSysUnits(37634,WBFL::Units::Measure::Inch4);
-   Float64 Ixy = 0.0;
-   Float64 Xleft = Wtf / 2;
-   Float64 Ytop = WBFL::Units::ConvertToSysUnits(36.6-72,WBFL::Units::Measure::Inch); // want neg because we are in section coordinates
-   Float64 L = WBFL::Units::ConvertToSysUnits(100,WBFL::Units::Measure::Feet);
-   m_Girder[GirderType::Prismatic].AddSection(L,Ag,Ixx,Iyy,Ixy,Xleft,Ytop,Hg,Wtf,Wbf);
+   const Float64 Wtf = inches(42);
+   const Float64 Ytop = inches(36.6 - 72); // want neg because we are in section coordinates
+   m_Girder[Prismatic].AddSection(feet(100), ConvertToSysUnits(767, Measure::Inch2), ConvertToSysUnits(545894, Measure::Inch4), ConvertToSysUnits(37634, Measure::Inch4), 0.0,
+      Wtf / 2, Ytop, inches(72), Wtf, inches(26));
+   m_Girder[Nonprismatic] = m_Girder[Prismatic];
 
-   m_Girder[GirderType::Nonprismatic] = m_Girder[GirderType::Prismatic];
+   const Float64 density = ConvertToSysUnits(0.155, Measure::KipPerFeet3); // without rebar (used to compute Ec)
+   const Float64 densityWithRebar = ConvertToSysUnits(0.165, Measure::KipPerFeet3); // including allowance for rebar (used for computing dead load)
+   m_LiftingFrCoefficient = ConvertToSysUnits(0.24, Measure::SqrtKSI);
+   m_HaulingFrCoefficient = m_LiftingFrCoefficient;
+   m_OneEndSeatedFrCoefficient = m_LiftingFrCoefficient;
 
-   WBFL::Materials::SimpleConcrete liftingConcrete, haulingConcrete, oneEndSeatedConcrete;
-
-   Float64 density = WBFL::Units::ConvertToSysUnits(0.155,WBFL::Units::Measure::KipPerFeet3); // without rebar (used to compute Ec)
-   Float64 densityWithRebar = WBFL::Units::ConvertToSysUnits(0.165,WBFL::Units::Measure::KipPerFeet3); // including allowance for rebar (used for computing dead load)
-   liftingConcrete.SetDensity(density);
-   haulingConcrete.SetDensity(density);
-   oneEndSeatedConcrete.SetDensity(density);
-
-   liftingConcrete.SetDensityForWeight(densityWithRebar);
-   haulingConcrete.SetDensityForWeight(densityWithRebar);
-   oneEndSeatedConcrete.SetDensityForWeight(densityWithRebar);
-
-   m_LiftingFrCoefficient = WBFL::Units::ConvertToSysUnits(0.24,WBFL::Units::Measure::SqrtKSI);
-   m_HaulingFrCoefficient = WBFL::Units::ConvertToSysUnits(0.24, WBFL::Units::Measure::SqrtKSI);
-   m_OneEndSeatedFrCoefficient = WBFL::Units::ConvertToSysUnits(0.24, WBFL::Units::Measure::SqrtKSI);
-
-   m_bComputeEci = true;
-   m_bComputeEc = true;
-   m_bComputeEcOneEndSeated = true;
-
-   Float64 fci = WBFL::Units::ConvertToSysUnits(5.5,WBFL::Units::Measure::KSI);
-   Float64 fc  = WBFL::Units::ConvertToSysUnits(7.0,WBFL::Units::Measure::KSI);
-   m_K1 = 1.0;
-   m_K2 = 1.0;
-
-   liftingConcrete.SetFc(fci);
-   haulingConcrete.SetFc(fc);
-   oneEndSeatedConcrete.SetFc(fc);
-
-   Float64 Eci = ::WBFL::LRFD::ConcreteUtil::ModE(liftingConcrete.GetType(),fci,density,false/*ignore LRFD range checks*/);
-   Float64 Ec  = ::WBFL::LRFD::ConcreteUtil::ModE(liftingConcrete.GetType(), fc, density,false/*ignore LRFD range checks*/);
-
-   liftingConcrete.SetE(Eci);
-   haulingConcrete.SetE(Ec);
-   oneEndSeatedConcrete.SetE(Ec);
-
-   liftingConcrete.SetFlexureFr(WBFL::Units::ConvertToSysUnits(0.24*sqrt(fci),WBFL::Units::Measure::KSI));
-   haulingConcrete.SetFlexureFr(WBFL::Units::ConvertToSysUnits(0.24*sqrt(fc),WBFL::Units::Measure::KSI));
-   oneEndSeatedConcrete.SetFlexureFr(WBFL::Units::ConvertToSysUnits(0.24 * sqrt(fc), WBFL::Units::Measure::KSI));
-
-   m_LiftingStabilityProblem.SetConcrete(liftingConcrete);
-   m_HaulingStabilityProblem.SetConcrete(haulingConcrete);
-   m_OneEndSeatedStabilityProblem.SetConcrete(oneEndSeatedConcrete);
-
-   Float64 rebarFy = WBFL::Units::ConvertToSysUnits(60.0, WBFL::Units::Measure::KSI);
-   m_LiftingStabilityProblem.SetRebarYieldStrength(rebarFy);
-   m_HaulingStabilityProblem.SetRebarYieldStrength(rebarFy);
-   m_OneEndSeatedStabilityProblem.SetRebarYieldStrength(rebarFy);
-
-   m_LiftingStabilityProblem.SetCamber(WBFL::Units::ConvertToSysUnits(0,WBFL::Units::Measure::Inch));
-   m_LiftingStabilityProblem.SetLateralCamber(0.0);
-   m_LiftingStabilityProblem.IncludeLateralRollAxisOffset(false);
-
-   m_LiftingStabilityProblem.SetSweepTolerance(WBFL::Units::ConvertToSysUnits(0.125,WBFL::Units::Measure::Inch)/WBFL::Units::ConvertToSysUnits(10.0,WBFL::Units::Measure::Feet));
-   m_LiftingStabilityProblem.SetSupportPlacementTolerance( WBFL::Units::ConvertToSysUnits(0.25,WBFL::Units::Measure::Inch) );
-   m_LiftingStabilityProblem.SetSupportLocations(WBFL::Units::ConvertToSysUnits(3,WBFL::Units::Measure::Feet),WBFL::Units::ConvertToSysUnits(3,WBFL::Units::Measure::Feet));
-   m_LiftingStabilityProblem.SetLiftAngle(PI_OVER_2);
-   m_LiftingStabilityProblem.SetYRollAxis(WBFL::Units::ConvertToSysUnits(0.0,WBFL::Units::Measure::Inch));
-   m_LiftingStabilityProblem.SetImpact(0,0);
-
-   ///////////////////////////////////////////////////
-
-   m_HaulingStabilityProblem.SetCamber(WBFL::Units::ConvertToSysUnits(0,WBFL::Units::Measure::Inch));
-   m_HaulingStabilityProblem.SetLateralCamber(0.0);
-   m_HaulingStabilityProblem.IncludeLateralRollAxisOffset(false);
-
-   m_HaulingStabilityProblem.SetSupportLocations(WBFL::Units::ConvertToSysUnits(5,WBFL::Units::Measure::Feet),WBFL::Units::ConvertToSysUnits(5,WBFL::Units::Measure::Feet));
-   m_HaulingStabilityProblem.SetSweepTolerance(WBFL::Units::ConvertToSysUnits(0.125,WBFL::Units::Measure::Inch)/WBFL::Units::ConvertToSysUnits(10.0,WBFL::Units::Measure::Feet));
-   m_HaulingStabilityProblem.SetSupportPlacementTolerance(WBFL::Units::ConvertToSysUnits(1.0,WBFL::Units::Measure::Inch));
-   m_HaulingStabilityProblem.SetRotationalStiffness(WBFL::Units::ConvertToSysUnits(40500.,WBFL::Units::Measure::KipInchPerRadian));
-   m_HaulingStabilityProblem.SetSupportSlope(0.02);
-   m_HaulingStabilityProblem.SetSuperelevation(0.06);
-   m_HaulingStabilityProblem.SetSupportWidth(WBFL::Units::ConvertToSysUnits(72.,WBFL::Units::Measure::Inch));
-   m_HaulingStabilityProblem.SetHeightOfRollAxis(WBFL::Units::ConvertToSysUnits(24.,WBFL::Units::Measure::Inch));
-   m_HaulingStabilityProblem.SetImpact(0,0);
-   m_HaulingStabilityProblem.SetImpactUsage(WBFL::Stability::HaulingImpact::NormalCrown);
-   m_HaulingStabilityProblem.SetVelocity(0);
-   m_HaulingStabilityProblem.SetTurningRadius(WBFL::Units::ConvertToSysUnits(100,WBFL::Units::Measure::Feet));
-
-   ///////////////////////////////////////////////////
-
-   m_OneEndSeatedStabilityProblem.SetCamber(WBFL::Units::ConvertToSysUnits(0, WBFL::Units::Measure::Inch));
-   m_OneEndSeatedStabilityProblem.SetLateralCamber(0.0);
-   m_OneEndSeatedStabilityProblem.IncludeLateralRollAxisOffset(false);
-
-   m_OneEndSeatedStabilityProblem.SetSupportLocations(WBFL::Units::ConvertToSysUnits(5, WBFL::Units::Measure::Feet), WBFL::Units::ConvertToSysUnits(5, WBFL::Units::Measure::Feet));
-   m_OneEndSeatedStabilityProblem.SetSweepTolerance(WBFL::Units::ConvertToSysUnits(0.125, WBFL::Units::Measure::Inch) / WBFL::Units::ConvertToSysUnits(10.0, WBFL::Units::Measure::Feet));
-   m_OneEndSeatedStabilityProblem.SetSupportPlacementTolerance(WBFL::Units::ConvertToSysUnits(1.0, WBFL::Units::Measure::Inch));
-   m_OneEndSeatedStabilityProblem.SetRotationalStiffness(WBFL::Units::ConvertToSysUnits(40500., WBFL::Units::Measure::KipInchPerRadian));
-   m_OneEndSeatedStabilityProblem.SetSupportSlope(0.02);
-   m_OneEndSeatedStabilityProblem.SetSupportWidth(WBFL::Units::ConvertToSysUnits(72., WBFL::Units::Measure::Inch));
-   m_OneEndSeatedStabilityProblem.SetHeightOfRollAxis(WBFL::Units::ConvertToSysUnits(24., WBFL::Units::Measure::Inch));
-   m_OneEndSeatedStabilityProblem.SetImpact(0, 0);
-
-   m_Hgb = WBFL::Units::ConvertToSysUnits(72.0,WBFL::Units::Measure::Inch);
-
-   auto* pLiftingTensionStressLimit = new WBFL::Stability::CCLiftingTensionStressLimit;
-   m_LiftingCriteria.TensionStressLimit.reset(pLiftingTensionStressLimit);
-   pLiftingTensionStressLimit->bMaxTension = true;
-
-   auto* pHaulingTensionStressLimit = new WBFL::Stability::CCHaulingTensionStressLimit;
-   m_HaulingCriteria.TensionStressLimit.reset(pHaulingTensionStressLimit);
-   pHaulingTensionStressLimit->bMaxTension[+WBFL::Stability::HaulingSlope::CrownSlope] = true;
-
-   auto* pOneEndSeatedTensionStressLimit = new WBFL::Stability::CCOneEndSeatedTensionStressLimit;
-   m_OneEndSeatedCriteria.TensionStressLimit.reset(pOneEndSeatedTensionStressLimit);
-   pOneEndSeatedTensionStressLimit->bMaxTension = true;
-
-   m_DocUnitServer.CoCreateInstance(CLSID_UnitServer);
-   m_DocUnitServer->SetSystemUnits(CComBSTR(WBFL::Units::System::GetMassUnit().UnitTag().c_str()),
-                            CComBSTR(WBFL::Units::System::GetLengthUnit().UnitTag().c_str()),
-                            CComBSTR(WBFL::Units::System::GetTimeUnit().UnitTag().c_str()),
-                            CComBSTR(WBFL::Units::System::GetTemperatureUnit().UnitTag().c_str()),
-                            CComBSTR(WBFL::Units::System::GetAngleUnit().UnitTag().c_str()));  
-   m_DocUnitServer->QueryInterface(&m_DocConvert);
-
-
-   for ( int girderType = 0; girderType < 2; girderType++ )
+   auto initConcrete = [&](auto& problem, Float64 fc)
    {
-      for ( int modelType = 0; modelType < 2; modelType++ )
-      {
-         MapSimplifiedToExactStrandLocations(&m_Strands[girderType][modelType]);
-      }
+      WBFL::Materials::SimpleConcrete concrete;
+      concrete.SetDensity(density);
+      concrete.SetDensityForWeight(densityWithRebar);
+      concrete.SetFc(fc);
+      concrete.SetE(WBFL::LRFD::ConcreteUtil::ModE(concrete.GetType(), fc, density, false/*ignore LRFD range checks*/));
+      concrete.SetFlexureFr(ConvertToSysUnits(0.24 * sqrt(fc), Measure::KSI)); // the analysis computes it again
+      problem.SetConcrete(concrete);
+      problem.SetRebarYieldStrength(ConvertToSysUnits(60.0, Measure::KSI));
+
+      problem.SetCamber(0.0);
+      problem.SetLateralCamber(0.0);
+      problem.IncludeLateralRollAxisOffset(false);
+      problem.SetSweepTolerance(inches(0.125) / feet(10.0));
+      problem.SetImpact(0, 0);
+   };
+
+   initConcrete(m_LiftingStabilityProblem, ConvertToSysUnits(5.5, Measure::KSI));
+   m_LiftingStabilityProblem.SetSupportPlacementTolerance(inches(0.25));
+   m_LiftingStabilityProblem.SetSupportLocations(feet(3), feet(3));
+   m_LiftingStabilityProblem.SetLiftAngle(PI_OVER_2);
+   m_LiftingStabilityProblem.SetYRollAxis(0.0);
+
+   auto initTruck = [&](auto& problem)
+   {
+      initConcrete(problem, ConvertToSysUnits(7.0, Measure::KSI));
+      problem.SetSupportLocations(feet(5), feet(5));
+      problem.SetSupportPlacementTolerance(inches(1.0));
+      problem.SetRotationalStiffness(ConvertToSysUnits(40500., Measure::KipInchPerRadian));
+      problem.SetSupportSlope(0.02);
+      problem.SetSupportWidth(inches(72.));
+      problem.SetHeightOfRollAxis(inches(24.));
+   };
+
+   initTruck(m_HaulingStabilityProblem);
+   m_HaulingStabilityProblem.SetSuperelevation(0.06);
+   m_HaulingStabilityProblem.SetImpactUsage(HaulingImpact::NormalCrown);
+   m_HaulingStabilityProblem.SetVelocity(0);
+   m_HaulingStabilityProblem.SetTurningRadius(feet(100));
+
+   initTruck(m_OneEndSeatedStabilityProblem);
+
+   m_Hgb = inches(72.0);
+
+   // A new document starts without tension stress limits. The user enters them or chooses project criteria.
+   m_LiftingCriteria.GetTensionLimit() = CPGStableLiftingCriteria::TensionLimit();
+   m_LiftingCriteria.GetTensionLimit().bMaxTension = true;
+   m_HaulingCriteria.GetTensionLimit() = CPGStableHaulingCriteria::TensionLimit();
+   m_HaulingCriteria.GetTensionLimit().bMaxTension[+HaulingSlope::CrownSlope] = true;
+   m_OneEndSeatedCriteria.GetTensionLimit() = CPGStableOneEndSeatedCriteria::TensionLimit();
+   m_OneEndSeatedCriteria.GetTensionLimit().bMaxTension = true;
+
+   for (auto girderType : { Prismatic, Nonprismatic })
+   {
+      for (auto& strands : m_Strands[girderType])
+         MapSimplifiedToExactStrandLocations(strands, m_Girder[girderType]);
    }
 }
 
-CPGStableModel::~CPGStableModel()
+std::optional<std::_tstring> CPGStableModel::FindError(ModelType modelType) const
 {
-}
-
-
-WBFL::Stability::LiftingResults CPGStableModel::GetLiftingResults() const
-{
-   WBFL::Stability::LiftingCheckArtifact artifact = GetLiftingCheckArtifact();
-   return artifact.GetLiftingResults();
-}
-
-WBFL::Stability::LiftingCheckArtifact CPGStableModel::GetLiftingCheckArtifact() const
-{
-   WBFL::Materials::SimpleConcrete concrete = m_LiftingStabilityProblem.GetConcrete();
-   Float64 fci = concrete.GetFc();
-   if ( m_bComputeEci )
+   const auto& girder = m_Girder[m_GirderType];
+   for (IndexType sectIdx = 0; sectIdx < girder.GetSectionCount(); sectIdx++)
    {
-      Float64 density = concrete.GetDensity();
-      Float64 Ec = WBFL::LRFD::ConcreteUtil::ModE(concrete.GetType(),fci,density,false/*ignore LRFD range checks*/);
-      if ( WBFL::LRFD::BDSManager::Edition::ThirdEditionWith2005Interims <= WBFL::LRFD::BDSManager::GetEdition() )
+      if (!IsPositive(girder.GetSectionLength(sectIdx)))
+         return _T("The length of every girder section must be more than zero.");
+
+      for (auto section : { Section::Start, Section::End })
       {
-         Ec *= m_K1*m_K2;
+         const auto f = GetFace(girder, sectIdx, section);
+         if (!IsPositive(f.Ag) || !IsPositive(f.Ixx) || !IsPositive(f.Iyy) || !IsPositive(f.Hg))
+            return _T("The height, area and moments of inertia of the girder must be more than zero.");
+
+         if (!IsPositive(f.Ixx*f.Iyy - f.Ixy*f.Ixy))
+            return _T("The product of inertia of the girder, Ixy, is too large for its moments of inertia.");
+
+         if (!IsZeroOrMore(f.Wtf) || !IsZeroOrMore(f.Wbf))
+            return _T("The width of a girder flange can't be less than zero.");
       }
+   }
+
+   const Float64 L = girder.GetGirderLength();
+   for (const auto& [X, P] : girder.GetAdditionalLoads())
+   {
+      if (!::InRange(0.0, X, L))
+         return _T("The point loads must be between the ends of the girder.");
+   }
+
+   auto findProblemError = [&](const auto& problem, bool bComputeEc) -> std::optional<std::_tstring>
+   {
+      Float64 Ll, Lr;
+      problem.GetSupportLocations(&Ll, &Lr);
+      if (!IsZeroOrMore(Ll) || !IsZeroOrMore(Lr) || L <= Ll + Lr)
+         return _T("The girder must be supported at two different locations between its ends.");
+
+      if (!IsPositive(problem.GetConcrete().GetFc()))
+         return _T("The concrete strength must be more than zero.");
+
+      if (!bComputeEc && !IsPositive(problem.GetConcrete().GetE()))
+         return _T("The modulus of elasticity of the concrete must be more than zero.");
+
+      if (bComputeEc && (!IsPositive(problem.GetConcrete().GetDensity()) || !IsPositive(m_K1) || !IsPositive(m_K2)))
+         return _T("The unit weight of the concrete, K1 and K2 must be more than zero to compute the modulus of elasticity.");
+
+      return std::nullopt;
+   };
+
+   // one end seated uses the setting for hauling, like the analysis
+   auto error = modelType == Lifting ? findProblemError(m_LiftingStabilityProblem, m_bComputeEci) : modelType == Hauling ? findProblemError(m_HaulingStabilityProblem, m_bComputeEc) : findProblemError(m_OneEndSeatedStabilityProblem, m_bComputeEc);
+   if (error)
+      return error;
+
+   const auto& strands = m_Strands[m_GirderType][modelType];
+   if (!IsZeroOrMore(strands.XferLength) || L < strands.XferLength)
+      return _T("The prestress transfer length must be between zero and the length of the girder.");
+
+   // One section can be extended past the ends of the girder
+   if (strands.strandMethod == CPGStableStrands::Simplified && 1 < girder.GetSectionCount())
+   {
+      auto isOnGirder = [L](Float64 X, int measure) { const Float64 x = measure == FRACTION ? X * L : X; return ::InRange(0.0, x, L); };
+      if (!isOnGirder(strands.Xh1, strands.Xh1Measure) || !isOnGirder(strands.Xh2, strands.Xh2Measure) || !isOnGirder(strands.Xh3, strands.Xh3Measure) || !isOnGirder(strands.Xh4, strands.Xh4Measure))
+         return _T("The harping points must be between the ends of the girder.");
+   }
+
+   return std::nullopt;
+}
+
+template <class Problem>
+Float64 CPGStableModel::UpdateConcrete(Problem& problem,bool bComputeEc,Float64 frCoefficient) const
+{
+   auto concrete = problem.GetConcrete();
+   const Float64 fc = concrete.GetFc();
+   if (bComputeEc)
+   {
+      Float64 Ec = WBFL::LRFD::ConcreteUtil::ModE(concrete.GetType(), fc, concrete.GetDensity(), false/*ignore LRFD range checks*/);
+      if (WBFL::LRFD::BDSManager::Edition::ThirdEditionWith2005Interims <= WBFL::LRFD::BDSManager::GetEdition())
+         Ec *= m_K1*m_K2;
+
       concrete.SetE(Ec);
    }
 
-   Float64 lambda = WBFL::LRFD::ConcreteUtil::ComputeConcreteDensityModificationFactor(concrete.GetType(), concrete.GetDensity(), false, 0, 0);
+   const Float64 lambda = WBFL::LRFD::ConcreteUtil::ComputeConcreteDensityModificationFactor(concrete.GetType(), concrete.GetDensity(), false, 0, 0);
    concrete.SetLambda(lambda);
+   concrete.SetFlexureFr(lambda * WBFL::LRFD::ConcreteUtil::ModRupture(fc, frCoefficient));
 
-   auto* pTensionStressLimit = dynamic_cast<WBFL::Stability::CCLiftingTensionStressLimit*>(m_LiftingCriteria.TensionStressLimit.get());
-   pTensionStressLimit->Lambda = concrete.GetLambda();
+   problem.SetConcrete(concrete);
+   return fc;
+}
 
-   Float64 fr = ::WBFL::LRFD::ConcreteUtil::ModRupture(fci,m_LiftingFrCoefficient);
-   concrete.SetFlexureFr(lambda*fr);
+template <class Problem>
+void CPGStableModel::AddAnalysisPoints(Problem& problem) const
+{
+   const Float64 L = m_Girder[m_GirderType].GetGirderLength();
+   problem.ClearAnalysisPoints();
+   const int n = 10;
+   for (int i = 0; i <= n; i++)
+      problem.AddAnalysisPoint(std::make_unique<AnalysisPoint>(i*L/n));
+}
 
+template <class Problem>
+void CPGStableModel::AddTransferPoints(Problem& problem,ModelType modelType) const
+{
+   const Float64 L = m_Girder[m_GirderType].GetGirderLength();
+   Float64 Ll, Lr;
+   problem.GetSupportLocations(&Ll, &Lr);
 
-   m_LiftingStabilityProblem.SetConcrete(concrete);
+   // The supports are always compared with the transfer length for lifting, also when the girder is on a truck.
+   // It only decides if there is another analysis point. See the open questions in devdocs/PGStable.md.
+   const Float64 liftingXferLength = m_Strands[m_GirderType][Lifting].XferLength;
+   const Float64 XferLength = m_Strands[m_GirderType][modelType].XferLength;
+   if (!IsEqual(Ll, liftingXferLength))
+      problem.AddAnalysisPoint(std::make_unique<AnalysisPoint>(XferLength));
 
-   WBFL::Stability::Girder* pGirder = &m_Girder[m_GirderType];
-   Float64 L = pGirder->GetGirderLength();
-   m_LiftingStabilityProblem.ClearAnalysisPoints();
-   int n = 10;
-   for ( int i = 0; i <= n; i++ )
+   if (!IsEqual(Lr, liftingXferLength))
+      problem.AddAnalysisPoint(std::make_unique<AnalysisPoint>(L - XferLength));
+}
+
+template <class Problem>
+void CPGStableModel::ApplyRollAxis(Problem& problem) const
+{
+   // location of roll axis relative to the top of girder
+   problem.SetYRollAxis(-(GetFace(m_Girder[m_GirderType], 0, Section::Start).Hg + m_Hgb) + problem.GetHeightOfRollAxis());
+}
+
+template <class Problem>
+void CPGStableModel::ApplyStrands(Problem& problem,ModelType modelType) const
+{
+   const auto& strands = m_Strands[m_GirderType][modelType];
+   const auto& girder = m_Girder[m_GirderType];
+   const Float64 L = girder.GetGirderLength();
+
+   problem.ClearFpe();
+   if (strands.strandMethod == CPGStableStrands::Simplified)
    {
-      Float64 X = i*L/n;
-      m_LiftingStabilityProblem.AddAnalysisPoint(std::move(std::make_unique<WBFL::Stability::AnalysisPoint>(X)));
+      problem.AdjustForXferLength(true);
+      problem.SetXferLength(strands.XferLength, L);
+
+      const auto locations = GetSimplifiedStrandLocations(strands, girder);
+      const auto& hp = locations.HarpPoints;
+      for (auto [X, Yharped] : { std::pair(0.0, hp.front().second), hp[0], hp[1], hp[2], hp[3], std::pair(L, hp.back().second) })
+      {
+         problem.AddFpe(_T("Straight"), X, strands.FpeStraight, locations.Xps, locations.YpsStraight);
+         problem.AddFpe(_T("Harped"), X, strands.FpeHarped, locations.Xps, Yharped);
+         problem.AddFpe(_T("Temporary"), X, strands.FpeTemp, locations.Xps, locations.YpsTemp);
+      }
    }
+   else
+   {
+      for (const auto& fpe : strands.m_vFpe)
+      {
+         if (::InRange(0.0, fpe.X, L))
+         {
+            const Float64 Hg = GetHeight(girder, fpe.X);
+            problem.AddFpe(_T("Straight"), fpe.X, fpe.FpeStraight, fpe.XpsStraight, GetElevation(fpe.YpsStraight, fpe.YpsStraightMeasure, Hg));
+            problem.AddFpe(_T("Harped"), fpe.X, fpe.FpeHarped, fpe.XpsHarped, GetElevation(fpe.YpsHarped, fpe.YpsHarpedMeasure, Hg));
+            problem.AddFpe(_T("Temporary"), fpe.X, fpe.FpeTemp, fpe.XpsTemp, GetElevation(fpe.YpsTemp, fpe.YpsTempMeasure, Hg));
+         }
+      }
+   }
+}
+
+LiftingResults CPGStableModel::GetLiftingResults() const
+{
+   return GetLiftingCheckArtifact().GetLiftingResults();
+}
+
+HaulingResults CPGStableModel::GetHaulingResults() const
+{
+   return GetHaulingCheckArtifact().GetHaulingResults();
+}
+
+OneEndSeatedResults CPGStableModel::GetOneEndSeatedResults() const
+{
+   return GetOneEndSeatedCheckArtifact().GetOneEndSeatedResults();
+}
+
+LiftingCheckArtifact CPGStableModel::GetLiftingCheckArtifact() const
+{
+   PRECONDITION(!FindError(Lifting));
+
+   auto& problem = m_LiftingStabilityProblem;
+   const Float64 fci = UpdateConcrete(problem, m_bComputeEci, m_LiftingFrCoefficient);
+
+   AddAnalysisPoints(problem);
 
    // when the lifting cables are inclined, the moment diagram due to the horizontal component of the lift force
    // jumps from zero to some value at the lift point. We need to add analysis points just outside of the lift
-   // point to capture the effect of the jump.
-   bool bAddExtraLiftPointAnalysisPoints(IsEqual(m_LiftingStabilityProblem.GetLiftAngle(), PI_OVER_2) ? false : true);
-
+   // point to capture the effect of the jump. There isn't anything outside of a lift point at the end of the girder.
+   const bool bAddExtraLiftPointAnalysisPoints = !IsEqual(problem.GetLiftAngle(), PI_OVER_2);
+   const Float64 offset = ConvertToSysUnits(0.001, Measure::Feet);
+   const Float64 L = m_Girder[m_GirderType].GetGirderLength();
    Float64 Ll, Lr;
-   m_LiftingStabilityProblem.GetSupportLocations(&Ll,&Lr);
-   Float64 offset = WBFL::Units::ConvertToSysUnits(0.001, WBFL::Units::Measure::Feet);
+   problem.GetSupportLocations(&Ll, &Lr);
 
-   if (bAddExtraLiftPointAnalysisPoints)
-   {
-      m_LiftingStabilityProblem.AddAnalysisPoint(std::move(std::make_unique<WBFL::Stability::AnalysisPoint>(Ll - offset)));
-   }
+   if (bAddExtraLiftPointAnalysisPoints && offset <= Ll)
+      problem.AddAnalysisPoint(std::make_unique<AnalysisPoint>(Ll - offset));
 
-   m_LiftingStabilityProblem.AddAnalysisPoint(std::move(std::make_unique<WBFL::Stability::AnalysisPoint>(Ll)));
-   m_LiftingStabilityProblem.AddAnalysisPoint(std::move(std::make_unique<WBFL::Stability::AnalysisPoint>(L - Lr)));
+   problem.AddAnalysisPoint(std::make_unique<AnalysisPoint>(Ll));
+   problem.AddAnalysisPoint(std::make_unique<AnalysisPoint>(L - Lr));
 
-   if (bAddExtraLiftPointAnalysisPoints)
-   {
-      m_LiftingStabilityProblem.AddAnalysisPoint(std::move(std::make_unique<WBFL::Stability::AnalysisPoint>(L - Lr + offset)));
-   }
+   if (bAddExtraLiftPointAnalysisPoints && offset <= Lr)
+      problem.AddAnalysisPoint(std::make_unique<AnalysisPoint>(L - Lr + offset));
 
-   if (!IsEqual(Ll, m_Strands[m_GirderType][ModelType::Lifting].XferLength))
-   {
-      m_LiftingStabilityProblem.AddAnalysisPoint(std::move(std::make_unique<WBFL::Stability::AnalysisPoint>(m_Strands[m_GirderType][ModelType::Lifting].XferLength)));
-   }
-   if (!IsEqual(Lr, m_Strands[m_GirderType][ModelType::Lifting].XferLength))
-   {
-      m_LiftingStabilityProblem.AddAnalysisPoint(std::move(std::make_unique<WBFL::Stability::AnalysisPoint>(L - m_Strands[m_GirderType][ModelType::Lifting].XferLength)));
-   }
-
-   ResolveLiftingStrandLocations();
-
-   // Criteria
+   AddTransferPoints(problem, Lifting);
+   ApplyStrands(problem, Lifting);
 
    // Don't use longitudinal rebar for higher tensile stress unless the input says so
-   bool bUseRebar = DoUseTensileLongRebar();
-   pTensionStressLimit->bWithRebarLimit = bUseRebar;
-
+   const bool bUseRebar = DoUseTensileLongRebar();
    if (bUseRebar)
-   {
-      m_LiftingStabilityProblem.SetMaxCoverToUseHigherTensionStressLimit(m_LongitudinalRebarData.MaxCoverToUseHigherTensionStressLimit);
-   }
+      problem.SetMaxCoverToUseHigherTensionStressLimit(m_LongitudinalRebarData.MaxCoverToUseHigherTensionStressLimit);
 
-   m_LiftingCriteria.AllowableCompression_GlobalStress = -m_LiftingCriteria.CompressionCoefficient_GlobalStress*fci;
-   m_LiftingCriteria.AllowableCompression_PeakStress   = -m_LiftingCriteria.CompressionCoefficient_PeakStress*fci;
-   pTensionStressLimit->AllowableTension = pTensionStressLimit->Lambda * pTensionStressLimit->TensionCoefficient*sqrt(fci);
-   if (pTensionStressLimit->bMaxTension )
-   {
-      pTensionStressLimit->AllowableTension = Min(pTensionStressLimit->AllowableTension, pTensionStressLimit->MaxTension);
-   }
-   pTensionStressLimit->AllowableTensionWithRebar = pTensionStressLimit->Lambda * pTensionStressLimit->TensionCoefficientWithRebar*sqrt(fci);
+   auto criteria = m_LiftingCriteria;
+   criteria.AllowableCompression_GlobalStress = -criteria.CompressionCoefficient_GlobalStress*fci;
+   criteria.AllowableCompression_PeakStress   = -criteria.CompressionCoefficient_PeakStress*fci;
 
-   WBFL::Stability::StabilityEngineer stabilityEngineer;
-   WBFL::Stability::LiftingCheckArtifact artifact = stabilityEngineer.CheckLifting(pGirder,&m_LiftingStabilityProblem,m_LiftingCriteria);
-   return artifact;
+   auto& limit = criteria.GetTensionLimit();
+   limit.Lambda = problem.GetConcrete().GetLambda();
+   limit.bWithRebarLimit = bUseRebar;
+   limit.AllowableTension = limit.Lambda*limit.TensionCoefficient*sqrt(fci);
+   if (limit.bMaxTension)
+      limit.AllowableTension = Min(limit.AllowableTension, limit.MaxTension);
+   limit.AllowableTensionWithRebar = limit.Lambda*limit.TensionCoefficientWithRebar*sqrt(fci);
+
+   return StabilityEngineer().CheckLifting(&m_Girder[m_GirderType], &problem, criteria);
 }
 
-WBFL::Stability::HaulingResults CPGStableModel::GetHaulingResults() const
+HaulingCheckArtifact CPGStableModel::GetHaulingCheckArtifact() const
 {
-   WBFL::Stability::HaulingCheckArtifact artifact = GetHaulingCheckArtifact();
-   return artifact.GetHaulingResults();
-}
+   PRECONDITION(!FindError(Hauling));
 
-WBFL::Stability::OneEndSeatedResults CPGStableModel::GetOneEndSeatedResults() const
-{
-   WBFL::Stability::OneEndSeatedCheckArtifact artifact = GetOneEndSeatedCheckArtifact();
-   return artifact.GetOneEndSeatedResults();
-}
+   auto& problem = m_HaulingStabilityProblem;
+   const Float64 fc = UpdateConcrete(problem, m_bComputeEc, m_HaulingFrCoefficient);
 
-WBFL::Stability::HaulingCheckArtifact CPGStableModel::GetHaulingCheckArtifact() const
-{
-   WBFL::Materials::SimpleConcrete concrete = m_HaulingStabilityProblem.GetConcrete();
-   Float64 fc = concrete.GetFc();
-   if ( m_bComputeEc )
-   {
-      Float64 density = concrete.GetDensity();
-      Float64 Ec = ::WBFL::LRFD::ConcreteUtil::ModE(concrete.GetType(),fc,density,false/*ignore LRFD range checks*/);
-      if ( WBFL::LRFD::BDSManager::Edition::ThirdEditionWith2005Interims <= WBFL::LRFD::BDSManager::GetEdition() )
-      {
-         Ec *= m_K1*m_K2;
-      }
-
-      concrete.SetE(Ec);
-   }
-
-   Float64 lambda = WBFL::LRFD::ConcreteUtil::ComputeConcreteDensityModificationFactor(concrete.GetType(), concrete.GetDensity(), false, 0, 0);
-   concrete.SetLambda(lambda);
-
-   auto* pTensionStressLimit = dynamic_cast<WBFL::Stability::CCHaulingTensionStressLimit*>(m_HaulingCriteria.TensionStressLimit.get());
-   pTensionStressLimit->Lambda = concrete.GetLambda();
-
-   Float64 fr = ::WBFL::LRFD::ConcreteUtil::ModRupture(fc,m_HaulingFrCoefficient);
-   concrete.SetFlexureFr(lambda*fr);
-
-
-   m_HaulingStabilityProblem.SetConcrete(concrete);
-
-   WBFL::Stability::Girder* pGirder = &m_Girder[m_GirderType];
-   Float64 L = pGirder->GetGirderLength();
-   m_HaulingStabilityProblem.ClearAnalysisPoints();
-   int n = 10;
-   for ( int i = 0; i <= n; i++ )
-   {
-      Float64 X = i*L/n;
-      m_HaulingStabilityProblem.AddAnalysisPoint(std::move(std::make_unique<WBFL::Stability::AnalysisPoint>(X)));
-   }
-
+   AddAnalysisPoints(problem);
+   const Float64 L = m_Girder[m_GirderType].GetGirderLength();
    Float64 Ll, Lr;
-   m_HaulingStabilityProblem.GetSupportLocations(&Ll,&Lr);
-   m_HaulingStabilityProblem.AddAnalysisPoint(std::move(std::make_unique<WBFL::Stability::AnalysisPoint>(Ll)));
-   m_HaulingStabilityProblem.AddAnalysisPoint(std::move(std::make_unique<WBFL::Stability::AnalysisPoint>(L-Lr)));
+   problem.GetSupportLocations(&Ll, &Lr);
+   problem.AddAnalysisPoint(std::make_unique<AnalysisPoint>(Ll));
+   problem.AddAnalysisPoint(std::make_unique<AnalysisPoint>(L - Lr));
+   AddTransferPoints(problem, Hauling);
 
-   if (!IsEqual(Ll, m_Strands[m_GirderType][ModelType::Lifting].XferLength))
-   {
-      m_HaulingStabilityProblem.AddAnalysisPoint(std::move(std::make_unique<WBFL::Stability::AnalysisPoint>(m_Strands[m_GirderType][ModelType::Hauling].XferLength)));
-   }
-   if (!IsEqual(Lr, m_Strands[m_GirderType][ModelType::Lifting].XferLength))
-   {
-      m_HaulingStabilityProblem.AddAnalysisPoint(std::move(std::make_unique<WBFL::Stability::AnalysisPoint>(L - m_Strands[m_GirderType][ModelType::Hauling].XferLength)));
-   }
+   ApplyRollAxis(problem);
+   ApplyStrands(problem, Hauling);
 
-   Float64 Ag,Ixx,Iyy,Ixy,Xleft,Ytop,Hg,Wtop,Wbot;
-   pGirder->GetSectionProperties(0,WBFL::Stability::Section::Start,&Ag,&Ixx,&Iyy,&Ixy,&Xleft,&Ytop,&Hg,&Wtop,&Wbot);
-   Float64 Yra = -(Hg + m_Hgb) + m_HaulingStabilityProblem.GetHeightOfRollAxis();
-   ATLASSERT(Yra < 0);
-   m_HaulingStabilityProblem.SetYRollAxis(Yra); // location of roll axes relative to the top of girder
-
-   ResolveHaulingStrandLocations();
-
-   m_HaulingCriteria.AllowableCompression_GlobalStress = -m_HaulingCriteria.CompressionCoefficient_GlobalStress*fc;
-   m_HaulingCriteria.AllowableCompression_PeakStress = -m_HaulingCriteria.CompressionCoefficient_PeakStress*fc;
-
-   // Don't use longitudinal rebar for higher tensile stress unless the input says so
-   bool bUseRebar = DoUseTensileLongRebar();
-   pTensionStressLimit->bWithRebarLimit[+WBFL::Stability::HaulingSlope::CrownSlope] = bUseRebar;
-   pTensionStressLimit->bWithRebarLimit[+WBFL::Stability::HaulingSlope::Superelevation] = bUseRebar;
-
+   const bool bUseRebar = DoUseTensileLongRebar();
    if (bUseRebar)
-   {
-      m_HaulingStabilityProblem.SetMaxCoverToUseHigherTensionStressLimit(m_LongitudinalRebarData.MaxCoverToUseHigherTensionStressLimit);
-   }
+      problem.SetMaxCoverToUseHigherTensionStressLimit(m_LongitudinalRebarData.MaxCoverToUseHigherTensionStressLimit);
 
-   pTensionStressLimit->AllowableTension[+WBFL::Stability::HaulingSlope::CrownSlope] = pTensionStressLimit->Lambda * pTensionStressLimit->TensionCoefficient[+WBFL::Stability::HaulingSlope::CrownSlope]*sqrt(fc);
-   if (pTensionStressLimit->bMaxTension[+WBFL::Stability::HaulingSlope::CrownSlope] )
-   {
-      pTensionStressLimit->AllowableTension[+WBFL::Stability::HaulingSlope::CrownSlope] = Min(pTensionStressLimit->AllowableTension[+WBFL::Stability::HaulingSlope::CrownSlope], pTensionStressLimit->MaxTension[+WBFL::Stability::HaulingSlope::CrownSlope]);
-   }
-   pTensionStressLimit->AllowableTensionWithRebar[+WBFL::Stability::HaulingSlope::CrownSlope] = pTensionStressLimit->Lambda * pTensionStressLimit->TensionCoefficientWithRebar[+WBFL::Stability::HaulingSlope::CrownSlope]*sqrt(fc);
+   auto criteria = m_HaulingCriteria;
+   criteria.AllowableCompression_GlobalStress = -criteria.CompressionCoefficient_GlobalStress*fc;
+   criteria.AllowableCompression_PeakStress = -criteria.CompressionCoefficient_PeakStress*fc;
 
+   auto& limit = criteria.GetTensionLimit();
+   limit.Lambda = problem.GetConcrete().GetLambda();
+   limit.bWithRebarLimit.fill(bUseRebar);
 
-   pTensionStressLimit->AllowableTension[+WBFL::Stability::HaulingSlope::Superelevation] = concrete.GetFlexureFr();
-   pTensionStressLimit->TensionCoefficient[+WBFL::Stability::HaulingSlope::Superelevation] = m_HaulingFrCoefficient;
-   pTensionStressLimit->bMaxTension[+WBFL::Stability::HaulingSlope::Superelevation] = false;
-   pTensionStressLimit->AllowableTensionWithRebar[+WBFL::Stability::HaulingSlope::Superelevation] = concrete.GetFlexureFr();
-   pTensionStressLimit->TensionCoefficientWithRebar[+WBFL::Stability::HaulingSlope::Superelevation] = m_HaulingFrCoefficient;
+   constexpr auto crown = +HaulingSlope::CrownSlope;
+   limit.AllowableTension[crown] = limit.Lambda*limit.TensionCoefficient[crown]*sqrt(fc);
+   if (limit.bMaxTension[crown])
+      limit.AllowableTension[crown] = Min(limit.AllowableTension[crown], limit.MaxTension[crown]);
+   limit.AllowableTensionWithRebar[crown] = limit.Lambda*limit.TensionCoefficientWithRebar[crown]*sqrt(fc);
 
-   WBFL::Stability::StabilityEngineer stabilityEngineer;
-   WBFL::Stability::HaulingCheckArtifact artifact = stabilityEngineer.CheckHauling(pGirder,&m_HaulingStabilityProblem,m_HaulingCriteria);
-   return artifact;
+   // at the maximum superelevation the limit is the modulus of rupture
+   constexpr auto super = +HaulingSlope::Superelevation;
+   limit.AllowableTension[super] = problem.GetConcrete().GetFlexureFr();
+   limit.TensionCoefficient[super] = m_HaulingFrCoefficient;
+   limit.bMaxTension[super] = false;
+   limit.AllowableTensionWithRebar[super] = limit.AllowableTension[super];
+   limit.TensionCoefficientWithRebar[super] = m_HaulingFrCoefficient;
+
+   return StabilityEngineer().CheckHauling(&m_Girder[m_GirderType], &problem, criteria);
 }
 
-WBFL::Stability::OneEndSeatedCheckArtifact CPGStableModel::GetOneEndSeatedCheckArtifact() const
+OneEndSeatedCheckArtifact CPGStableModel::GetOneEndSeatedCheckArtifact() const
 {
-   WBFL::Materials::SimpleConcrete concrete = m_OneEndSeatedStabilityProblem.GetConcrete();
-   Float64 fc = concrete.GetFc();
-   if (m_bComputeEc)
-   {
-      Float64 density = concrete.GetDensity();
-      Float64 Ec = ::WBFL::LRFD::ConcreteUtil::ModE(concrete.GetType(), fc, density, false/*ignore LRFD range checks*/);
-      if (WBFL::LRFD::BDSManager::Edition::ThirdEditionWith2005Interims <= WBFL::LRFD::BDSManager::GetEdition())
-      {
-         Ec *= m_K1 * m_K2;
-      }
+   PRECONDITION(!FindError(OneEndSeated));
 
-      concrete.SetE(Ec);
-   }
+   auto& problem = m_OneEndSeatedStabilityProblem;
+   // One end seated is the girder on the truck with one end lifted off, so it uses hauling's choice to compute Ec
+   const Float64 fc = UpdateConcrete(problem, m_bComputeEc, m_OneEndSeatedFrCoefficient);
 
-   Float64 lambda = WBFL::LRFD::ConcreteUtil::ComputeConcreteDensityModificationFactor(concrete.GetType(), concrete.GetDensity(), false, 0, 0);
-   concrete.SetLambda(lambda);
-
-   auto* pTensionStressLimit = dynamic_cast<WBFL::Stability::CCOneEndSeatedTensionStressLimit*>(m_OneEndSeatedCriteria.TensionStressLimit.get());
-   pTensionStressLimit->Lambda = concrete.GetLambda();
-
-   Float64 fr = ::WBFL::LRFD::ConcreteUtil::ModRupture(fc, m_OneEndSeatedFrCoefficient);
-   concrete.SetFlexureFr(lambda * fr);
-
-
-   m_OneEndSeatedStabilityProblem.SetConcrete(concrete);
-
-   WBFL::Stability::Girder* pGirder = &m_Girder[m_GirderType];
-   Float64 L = pGirder->GetGirderLength();
-   m_OneEndSeatedStabilityProblem.ClearAnalysisPoints();
-   int n = 10;
-   for (int i = 0; i <= n; i++)
-   {
-      Float64 X = i * L / n;
-      m_OneEndSeatedStabilityProblem.AddAnalysisPoint(std::move(std::make_unique<WBFL::Stability::AnalysisPoint>(X)));
-   }
-
+   AddAnalysisPoints(problem);
+   const Float64 L = m_Girder[m_GirderType].GetGirderLength();
    Float64 Ll, Lr;
-   m_OneEndSeatedStabilityProblem.GetSupportLocations(&Ll, &Lr);
-   m_OneEndSeatedStabilityProblem.AddAnalysisPoint(std::move(std::make_unique<WBFL::Stability::AnalysisPoint>(Ll)));
-   m_OneEndSeatedStabilityProblem.AddAnalysisPoint(std::move(std::make_unique<WBFL::Stability::AnalysisPoint>(L - Lr)));
+   problem.GetSupportLocations(&Ll, &Lr);
+   problem.AddAnalysisPoint(std::make_unique<AnalysisPoint>(Ll));
+   problem.AddAnalysisPoint(std::make_unique<AnalysisPoint>(L - Lr));
+   AddTransferPoints(problem, OneEndSeated);
 
-   if (!IsEqual(Ll, m_Strands[m_GirderType][ModelType::Lifting].XferLength))
-   {
-      m_OneEndSeatedStabilityProblem.AddAnalysisPoint(std::move(std::make_unique<WBFL::Stability::AnalysisPoint>(m_Strands[m_GirderType][ModelType::OneEndSeated].XferLength)));
-   }
-   if (!IsEqual(Lr, m_Strands[m_GirderType][ModelType::Lifting].XferLength))
-   {
-      m_OneEndSeatedStabilityProblem.AddAnalysisPoint(std::move(std::make_unique<WBFL::Stability::AnalysisPoint>(L - m_Strands[m_GirderType][ModelType::OneEndSeated].XferLength)));
-   }
+   ApplyRollAxis(problem);
+   ApplyStrands(problem, OneEndSeated);
 
-   Float64 Ag, Ixx, Iyy, Ixy, Xleft, Ytop, Hg, Wtop, Wbot;
-   pGirder->GetSectionProperties(0, WBFL::Stability::Section::Start, &Ag, &Ixx, &Iyy, &Ixy, &Xleft, &Ytop, &Hg, &Wtop, &Wbot);
-   Float64 Yra = -(Hg + m_Hgb) + m_OneEndSeatedStabilityProblem.GetHeightOfRollAxis();
-   ATLASSERT(Yra < 0);
-   m_OneEndSeatedStabilityProblem.SetYRollAxis(Yra); // location of roll axes relative to the top of girder
-
-   ResolveOneEndSeatedStrandLocations();
-
-   m_OneEndSeatedCriteria.AllowableCompression_GlobalStress = -m_OneEndSeatedCriteria.CompressionCoefficient_GlobalStress * fc;
-   m_OneEndSeatedCriteria.AllowableCompression_PeakStress = -m_OneEndSeatedCriteria.CompressionCoefficient_PeakStress * fc;
-
-   bool bUseRebar = DoUseTensileLongRebar();
-   pTensionStressLimit->bWithRebarLimit = bUseRebar;
-
+   const bool bUseRebar = DoUseTensileLongRebar();
    if (bUseRebar)
-   {
-      m_OneEndSeatedStabilityProblem.SetMaxCoverToUseHigherTensionStressLimit(m_LongitudinalRebarData.MaxCoverToUseHigherTensionStressLimit);
-   }
+      problem.SetMaxCoverToUseHigherTensionStressLimit(m_LongitudinalRebarData.MaxCoverToUseHigherTensionStressLimit);
 
-   pTensionStressLimit->AllowableTension = pTensionStressLimit->Lambda * pTensionStressLimit->TensionCoefficient * sqrt(fc);
-   if (pTensionStressLimit->bMaxTension)
-   {
-      pTensionStressLimit->AllowableTension = Min(pTensionStressLimit->AllowableTension, pTensionStressLimit->MaxTension);
-   }
-   pTensionStressLimit->AllowableTensionWithRebar = pTensionStressLimit->Lambda * pTensionStressLimit->TensionCoefficientWithRebar * sqrt(fc);
+   auto criteria = m_OneEndSeatedCriteria;
+   criteria.AllowableCompression_GlobalStress = -criteria.CompressionCoefficient_GlobalStress*fc;
+   criteria.AllowableCompression_PeakStress = -criteria.CompressionCoefficient_PeakStress*fc;
 
-   WBFL::Stability::StabilityEngineer stabilityEngineer;
-   WBFL::Stability::OneEndSeatedCheckArtifact artifact = stabilityEngineer.CheckOneEndSeated(pGirder, &m_OneEndSeatedStabilityProblem, m_OneEndSeatedCriteria);
-   return artifact;
+   auto& limit = criteria.GetTensionLimit();
+   limit.Lambda = problem.GetConcrete().GetLambda();
+   limit.bWithRebarLimit = bUseRebar;
+   limit.AllowableTension = limit.Lambda*limit.TensionCoefficient*sqrt(fc);
+   if (limit.bMaxTension)
+      limit.AllowableTension = Min(limit.AllowableTension, limit.MaxTension);
+   limit.AllowableTensionWithRebar = limit.Lambda*limit.TensionCoefficientWithRebar*sqrt(fc);
+
+   return StabilityEngineer().CheckOneEndSeated(&m_Girder[m_GirderType], &problem, criteria);
 }
 
-void CPGStableModel::ResolveLiftingStrandLocations() const
+CPGStableModel::StrandLocations CPGStableModel::GetSimplifiedStrandLocations(const CPGStableStrands& strands,const Girder& girder)
 {
-   if ( m_Strands[m_GirderType][ModelType::Lifting].strandMethod == CPGStableStrands::Simplified )
+   const Float64 L = girder.GetGirderLength();
+   const auto start = GetFace(girder, 0, Section::Start);
+
+   StrandLocations locations;
+   locations.Xps = start.Xleft + strands.ex;
+   locations.YpsStraight = GetElevation(strands.Ys, strands.YsMeasure, start.Hg);
+   locations.YpsTemp = GetElevation(strands.Yt, strands.YtMeasure, start.Hg);
+
+   auto harpPoint = [&](Float64 X, int Xmeasure, Float64 Y, int Ymeasure)
    {
-      ResolveSimplifedLiftingStrandLocations();
-   }
-   else
-   {
-      ResolveExactLiftingStrandLocations();
-   }
+      if (Xmeasure == FRACTION)
+         X *= L;
+      return std::pair(X, GetElevation(Y, Ymeasure, GetHeight(girder, X)));
+   };
+   locations.HarpPoints = { harpPoint(strands.Xh1, strands.Xh1Measure, strands.Yh1, strands.Yh1Measure),
+                            harpPoint(strands.Xh2, strands.Xh2Measure, strands.Yh2, strands.Yh2Measure),
+                            harpPoint(strands.Xh3, strands.Xh3Measure, strands.Yh3, strands.Yh3Measure),
+                            harpPoint(strands.Xh4, strands.Xh4Measure, strands.Yh4, strands.Yh4Measure) };
+   return locations;
 }
 
-void CPGStableModel::ResolveSimplifedLiftingStrandLocations() const
+void CPGStableModel::MapSimplifiedToExactStrandLocations(CPGStableStrands& strands,const Girder& girder)
 {
-   Float64 L = m_Girder[m_GirderType].GetGirderLength();
-   m_LiftingStabilityProblem.AdjustForXferLength(true);
-   m_LiftingStabilityProblem.SetXferLength(m_Strands[m_GirderType][ModelType::Lifting].XferLength,L);
+   PRECONDITION(strands.strandMethod == CPGStableStrands::Simplified);
 
-   Float64 XpsStraight,YpsStraight,XpsHarped,Xh1,Yh1,Xh2,Yh2,Xh3,Yh3,Xh4,Yh4,XpsTemp,YpsTemp;
-   GetSimplifiedStrandLocations(&m_Strands[m_GirderType][ModelType::Lifting],&m_Girder[m_GirderType],&XpsStraight,&YpsStraight,&XpsHarped,&Xh1,&Yh1,&Xh2,&Yh2,&Xh3,&Yh3,&Xh4,&Yh4,&XpsTemp,&YpsTemp);
+   const Float64 L = girder.GetGirderLength();
+   const Float64 Xps = GetFace(girder, 0, Section::Start).Xleft + strands.ex;
 
-   m_LiftingStabilityProblem.ClearFpe();
-
-   Float64 FpeStraight = m_Strands[m_GirderType][ModelType::Lifting].FpeStraight;
-   Float64 FpeHarped   = m_Strands[m_GirderType][ModelType::Lifting].FpeHarped;
-   Float64 FpeTemp     = m_Strands[m_GirderType][ModelType::Lifting].FpeTemp;
-   m_LiftingStabilityProblem.AddFpe(_T("Straight"), 0,   FpeStraight, XpsStraight, YpsStraight);
-   m_LiftingStabilityProblem.AddFpe(_T("Straight"), Xh1, FpeStraight, XpsStraight, YpsStraight);
-   m_LiftingStabilityProblem.AddFpe(_T("Straight"), Xh2, FpeStraight, XpsStraight, YpsStraight);
-   m_LiftingStabilityProblem.AddFpe(_T("Straight"), Xh3, FpeStraight, XpsStraight, YpsStraight);
-   m_LiftingStabilityProblem.AddFpe(_T("Straight"), Xh4, FpeStraight, XpsStraight, YpsStraight);
-   m_LiftingStabilityProblem.AddFpe(_T("Straight"), L,   FpeStraight, XpsStraight, YpsStraight);
-
-   m_LiftingStabilityProblem.AddFpe(_T("Harped"), 0,   FpeHarped, XpsHarped, Yh1);
-   m_LiftingStabilityProblem.AddFpe(_T("Harped"), Xh1, FpeHarped, XpsHarped, Yh1);
-   m_LiftingStabilityProblem.AddFpe(_T("Harped"), Xh2, FpeHarped, XpsHarped, Yh2);
-   m_LiftingStabilityProblem.AddFpe(_T("Harped"), Xh3, FpeHarped, XpsHarped, Yh3);
-   m_LiftingStabilityProblem.AddFpe(_T("Harped"), Xh4, FpeHarped, XpsHarped, Yh4);
-   m_LiftingStabilityProblem.AddFpe(_T("Harped"), L,   FpeHarped, XpsHarped, Yh4);
-
-   m_LiftingStabilityProblem.AddFpe(_T("Temporary"), 0,   FpeTemp, XpsTemp, YpsTemp);
-   m_LiftingStabilityProblem.AddFpe(_T("Temporary"), Xh1, FpeTemp, XpsTemp, YpsTemp);
-   m_LiftingStabilityProblem.AddFpe(_T("Temporary"), Xh2, FpeTemp, XpsTemp, YpsTemp);
-   m_LiftingStabilityProblem.AddFpe(_T("Temporary"), Xh3, FpeTemp, XpsTemp, YpsTemp);
-   m_LiftingStabilityProblem.AddFpe(_T("Temporary"), Xh4, FpeTemp, XpsTemp, YpsTemp);
-   m_LiftingStabilityProblem.AddFpe(_T("Temporary"), L,   FpeTemp, XpsTemp, YpsTemp);
-}
-
-void CPGStableModel::ResolveExactLiftingStrandLocations() const
-{
-   Float64 Lg = m_Girder[m_GirderType].GetGirderLength();
-   m_LiftingStabilityProblem.ClearFpe();
-   for (const auto& fpe : m_Strands[m_GirderType][ModelType::Lifting].m_vFpe)
+   strands.m_vFpe.clear();
+   auto add = [&](Float64 X, int Xmeasure, Float64 Yh, int YhMeasure)
    {
-      if ( ::InRange(0.0,fpe.X,Lg) )
-      {
-         Float64 Xs,Ys,Xh,Yh,Xt,Yt;
-         GetStrandLocations(fpe,&m_Girder[m_GirderType],&Xs,&Ys,&Xh,&Yh,&Xt,&Yt);
-         m_LiftingStabilityProblem.AddFpe(_T("Straight"),  fpe.X, fpe.FpeStraight, Xs, Ys);
-         m_LiftingStabilityProblem.AddFpe(_T("Harped"),    fpe.X, fpe.FpeHarped,   Xh, Yh);
-         m_LiftingStabilityProblem.AddFpe(_T("Temporary"), fpe.X, fpe.FpeTemp,     Xt, Yt);
-      }
-   }
-}
-
-void CPGStableModel::ResolveHaulingStrandLocations() const
-{
-   if ( m_Strands[m_GirderType][ModelType::Hauling].strandMethod == CPGStableStrands::Simplified )
-   {
-      ResolveSimplifedHaulingStrandLocations();
-   }
-   else
-   {
-      ResolveExactHaulingStrandLocations();
-   }
-}
-
-void CPGStableModel::ResolveSimplifedHaulingStrandLocations() const
-{
-   Float64 L = m_Girder[m_GirderType].GetGirderLength();
-   m_HaulingStabilityProblem.AdjustForXferLength(true);
-   m_HaulingStabilityProblem.SetXferLength(m_Strands[m_GirderType][ModelType::Hauling].XferLength,L);
-
-   Float64 XpsStraight,YpsStraight,XpsHarped,Xh1,Yh1,Xh2,Yh2,Xh3,Yh3,Xh4,Yh4,XpsTemp,YpsTemp;
-   GetSimplifiedStrandLocations(&m_Strands[m_GirderType][ModelType::Hauling],&m_Girder[m_GirderType],&XpsStraight,&YpsStraight,&XpsHarped,&Xh1,&Yh1,&Xh2,&Yh2,&Xh3,&Yh3,&Xh4,&Yh4,&XpsTemp,&YpsTemp);
-
-   m_HaulingStabilityProblem.ClearFpe();
-
-   Float64 FpeStraight = m_Strands[m_GirderType][ModelType::Hauling].FpeStraight;
-   Float64 FpeHarped   = m_Strands[m_GirderType][ModelType::Hauling].FpeHarped;
-   Float64 FpeTemp     = m_Strands[m_GirderType][ModelType::Hauling].FpeTemp;
-
-   m_HaulingStabilityProblem.AddFpe(_T("Straight"), 0, FpeStraight, XpsStraight, YpsStraight);
-   m_HaulingStabilityProblem.AddFpe(_T("Straight"), Xh1, FpeStraight, XpsStraight, YpsStraight);
-   m_HaulingStabilityProblem.AddFpe(_T("Straight"), Xh2, FpeStraight, XpsStraight, YpsStraight);
-   m_HaulingStabilityProblem.AddFpe(_T("Straight"), Xh3, FpeStraight, XpsStraight, YpsStraight);
-   m_HaulingStabilityProblem.AddFpe(_T("Straight"), Xh4, FpeStraight, XpsStraight, YpsStraight);
-   m_HaulingStabilityProblem.AddFpe(_T("Straight"), L, FpeStraight, XpsStraight, YpsStraight);
-
-   m_HaulingStabilityProblem.AddFpe(_T("Harped"), 0, FpeHarped, XpsHarped, Yh1);
-   m_HaulingStabilityProblem.AddFpe(_T("Harped"), Xh1, FpeHarped, XpsHarped, Yh1);
-   m_HaulingStabilityProblem.AddFpe(_T("Harped"), Xh2, FpeHarped, XpsHarped, Yh2);
-   m_HaulingStabilityProblem.AddFpe(_T("Harped"), Xh3, FpeHarped, XpsHarped, Yh3);
-   m_HaulingStabilityProblem.AddFpe(_T("Harped"), Xh4, FpeHarped, XpsHarped, Yh4);
-   m_HaulingStabilityProblem.AddFpe(_T("Harped"), L, FpeHarped, XpsHarped, Yh4);
-
-   m_HaulingStabilityProblem.AddFpe(_T("Temporary"), 0, FpeTemp, XpsTemp, YpsTemp);
-   m_HaulingStabilityProblem.AddFpe(_T("Temporary"), Xh1, FpeTemp, XpsTemp, YpsTemp);
-   m_HaulingStabilityProblem.AddFpe(_T("Temporary"), Xh2, FpeTemp, XpsTemp, YpsTemp);
-   m_HaulingStabilityProblem.AddFpe(_T("Temporary"), Xh3, FpeTemp, XpsTemp, YpsTemp);
-   m_HaulingStabilityProblem.AddFpe(_T("Temporary"), Xh4, FpeTemp, XpsTemp, YpsTemp);
-   m_HaulingStabilityProblem.AddFpe(_T("Temporary"), L, FpeTemp, XpsTemp, YpsTemp);
-}
-
-void CPGStableModel::ResolveExactHaulingStrandLocations() const
-{
-   Float64 Lg = m_Girder[m_GirderType].GetGirderLength();
-   m_HaulingStabilityProblem.ClearFpe();
-   for (const auto& fpe : m_Strands[m_GirderType][ModelType::Hauling].m_vFpe)
-   {
-      if ( ::InRange(0.0,fpe.X,Lg) )
-      {
-         Float64 Xs, Ys, Xh, Yh, Xt, Yt;
-         GetStrandLocations(fpe, &m_Girder[m_GirderType], &Xs, &Ys, &Xh, &Yh, &Xt, &Yt);
-         m_HaulingStabilityProblem.AddFpe(_T("Straight"), fpe.X, fpe.FpeStraight, Xs, Ys);
-         m_HaulingStabilityProblem.AddFpe(_T("Harped"), fpe.X, fpe.FpeHarped, Xh, Yh);
-         m_HaulingStabilityProblem.AddFpe(_T("Temporary"), fpe.X, fpe.FpeTemp, Xt, Yt);
-      }
-   }
-}
-
-void CPGStableModel::ResolveOneEndSeatedStrandLocations() const
-{
-   if (m_Strands[m_GirderType][ModelType::OneEndSeated].strandMethod == CPGStableStrands::Simplified)
-   {
-      ResolveSimplifedOneEndSeatedStrandLocations();
-   }
-   else
-   {
-      ResolveExactOneEndSeatedStrandLocations();
-   }
-}
-void CPGStableModel::ResolveSimplifedOneEndSeatedStrandLocations() const
-{
-   Float64 L = m_Girder[m_GirderType].GetGirderLength();
-   m_OneEndSeatedStabilityProblem.AdjustForXferLength(true);
-   m_OneEndSeatedStabilityProblem.SetXferLength(m_Strands[m_GirderType][ModelType::OneEndSeated].XferLength, L);
-
-   Float64 XpsStraight, YpsStraight, XpsHarped, Xh1, Yh1, Xh2, Yh2, Xh3, Yh3, Xh4, Yh4, XpsTemp, YpsTemp;
-   GetSimplifiedStrandLocations(&m_Strands[m_GirderType][ModelType::OneEndSeated], &m_Girder[m_GirderType], &XpsStraight, &YpsStraight, &XpsHarped, &Xh1, &Yh1, &Xh2, &Yh2, &Xh3, &Yh3, &Xh4, &Yh4, &XpsTemp, &YpsTemp);
-
-   m_OneEndSeatedStabilityProblem.ClearFpe();
-
-   Float64 FpeStraight = m_Strands[m_GirderType][ModelType::OneEndSeated].FpeStraight;
-   Float64 FpeHarped = m_Strands[m_GirderType][ModelType::OneEndSeated].FpeHarped;
-   Float64 FpeTemp = m_Strands[m_GirderType][ModelType::OneEndSeated].FpeTemp;
-
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Straight"), 0, FpeStraight, XpsStraight, YpsStraight);
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Straight"), Xh1, FpeStraight, XpsStraight, YpsStraight);
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Straight"), Xh2, FpeStraight, XpsStraight, YpsStraight);
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Straight"), Xh3, FpeStraight, XpsStraight, YpsStraight);
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Straight"), Xh4, FpeStraight, XpsStraight, YpsStraight);
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Straight"), L, FpeStraight, XpsStraight, YpsStraight);
-
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Harped"), 0, FpeHarped, XpsHarped, Yh1);
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Harped"), Xh1, FpeHarped, XpsHarped, Yh1);
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Harped"), Xh2, FpeHarped, XpsHarped, Yh2);
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Harped"), Xh3, FpeHarped, XpsHarped, Yh3);
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Harped"), Xh4, FpeHarped, XpsHarped, Yh4);
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Harped"), L, FpeHarped, XpsHarped, Yh4);
-
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Temporary"), 0, FpeTemp, XpsTemp, YpsTemp);
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Temporary"), Xh1, FpeTemp, XpsTemp, YpsTemp);
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Temporary"), Xh2, FpeTemp, XpsTemp, YpsTemp);
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Temporary"), Xh3, FpeTemp, XpsTemp, YpsTemp);
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Temporary"), Xh4, FpeTemp, XpsTemp, YpsTemp);
-   m_OneEndSeatedStabilityProblem.AddFpe(_T("Temporary"), L, FpeTemp, XpsTemp, YpsTemp);
-}
-
-void CPGStableModel::ResolveExactOneEndSeatedStrandLocations() const
-{
-   Float64 Lg = m_Girder[m_GirderType].GetGirderLength();
-   m_OneEndSeatedStabilityProblem.ClearFpe();
-   for (const auto& fpe : m_Strands[m_GirderType][ModelType::OneEndSeated].m_vFpe)
-   {
-      if (::InRange(0.0, fpe.X, Lg))
-      {
-         Float64 Xs, Ys, Xh, Yh, Xt, Yt;
-         GetStrandLocations(fpe, &m_Girder[m_GirderType], &Xs, &Ys, &Xh, &Yh, &Xt, &Yt);
-         m_OneEndSeatedStabilityProblem.AddFpe(_T("Straight"), fpe.X, fpe.FpeStraight, Xs, Ys);
-         m_OneEndSeatedStabilityProblem.AddFpe(_T("Harped"), fpe.X, fpe.FpeHarped, Xh, Yh);
-         m_OneEndSeatedStabilityProblem.AddFpe(_T("Temporary"), fpe.X, fpe.FpeTemp, Xt, Yt);
-      }
-   }
-}
-
-void CPGStableModel::MapSimplifiedToExactStrandLocations(CPGStableStrands* pStrands)
-{
-   ATLASSERT(pStrands->strandMethod == CPGStableStrands::Simplified);
-
-   // this call gets the strand location information for the stability engine.
-   // we only want to create input parameters so we only want the X values for the harped strands
-   Float64 XpsStraight,YpsStraight,XpsHarped,Xh1,Yh1,Xh2,Yh2,Xh3,Yh3,Xh4,Yh4,XpsTemp,YpsTemp;
-   GetSimplifiedStrandLocations(pStrands,&m_Girder[m_GirderType],&XpsStraight,&YpsStraight,&XpsHarped,&Xh1,&Yh1,&Xh2,&Yh2,&Xh3,&Yh3,&Xh4,&Yh4,&XpsTemp,&YpsTemp);
-
-   Float64 L = m_Girder[m_GirderType].GetGirderLength();
-
-   pStrands->m_vFpe.clear();
-   pStrands->m_vFpe.insert(CPGStableFpe(0,  pStrands->FpeStraight, XpsStraight, pStrands->Ys,pStrands->YsMeasure, pStrands->FpeHarped, XpsHarped, pStrands->Yh1,pStrands->Yh1Measure, pStrands->FpeTemp, XpsTemp, pStrands->Yt,pStrands->YtMeasure));
-   pStrands->m_vFpe.insert(CPGStableFpe(Xh1,pStrands->FpeStraight, XpsStraight, pStrands->Ys,pStrands->YsMeasure, pStrands->FpeHarped, XpsHarped, pStrands->Yh1,pStrands->Yh1Measure, pStrands->FpeTemp, XpsTemp, pStrands->Yt,pStrands->YtMeasure));
-   pStrands->m_vFpe.insert(CPGStableFpe(Xh2,pStrands->FpeStraight, XpsStraight, pStrands->Ys,pStrands->YsMeasure, pStrands->FpeHarped, XpsHarped, pStrands->Yh2,pStrands->Yh2Measure, pStrands->FpeTemp, XpsTemp, pStrands->Yt,pStrands->YtMeasure));
-   pStrands->m_vFpe.insert(CPGStableFpe(Xh3,pStrands->FpeStraight, XpsStraight, pStrands->Ys,pStrands->YsMeasure, pStrands->FpeHarped, XpsHarped, pStrands->Yh3,pStrands->Yh3Measure, pStrands->FpeTemp, XpsTemp, pStrands->Yt,pStrands->YtMeasure));
-   pStrands->m_vFpe.insert(CPGStableFpe(Xh4,pStrands->FpeStraight, XpsStraight, pStrands->Ys,pStrands->YsMeasure, pStrands->FpeHarped, XpsHarped, pStrands->Yh4,pStrands->Yh4Measure, pStrands->FpeTemp, XpsTemp, pStrands->Yt,pStrands->YtMeasure));
-   pStrands->m_vFpe.insert(CPGStableFpe(L,  pStrands->FpeStraight, XpsStraight, pStrands->Ys,pStrands->YsMeasure, pStrands->FpeHarped, XpsHarped, pStrands->Yh4,pStrands->Yh4Measure, pStrands->FpeTemp, XpsTemp, pStrands->Yt,pStrands->YtMeasure));
-}
-
-void CPGStableModel::GetSimplifiedStrandLocations(const CPGStableStrands* pStrands,const WBFL::Stability::Girder* pGirder,Float64* pXpsStraight,Float64* pYpsStraight,Float64* pXpsHarped,Float64* pXh1,Float64* pYh1,Float64* pXh2,Float64* pYh2,Float64* pXh3,Float64* pYh3,Float64* pXh4,Float64* pYh4,Float64* pXpsTemp,Float64* pYpsTemp) const
-{
-   Float64 L = pGirder->GetGirderLength();
-
-   Float64 Ag,Ixx,Iyy,Ixy,Xleft,Ytop,Hg,Wtf,Wbf;
-   pGirder->GetSectionProperties(0,WBFL::Stability::Section::Start,&Ag,&Ixx,&Iyy,&Ixy,&Xleft,&Ytop,&Hg,&Wtf,&Wbf);
-
-   Float64 XpsStraight = Xleft + pStrands->ex;
-   Float64 XpsHarped = Xleft + pStrands->ex;
-   Float64 XpsTemp = Xleft + pStrands->ex;
-
-   Float64 YpsStraight = (pStrands->YsMeasure == TOP_STRANDS ? -pStrands->Ys : pStrands->Ys - Hg);
-   Float64 YpsTemp = (pStrands->YtMeasure == TOP_STRANDS ? -pStrands->Yt : pStrands->Yt - Hg);
-   Float64 Xh1,Yh1,Xh2,Yh2,Xh3,Yh3,Xh4,Yh4;
-   if ( pStrands->Xh1Measure == FRACTION )
-   {
-      Xh1 = L*(pStrands->Xh1);
-   }
-   else
-   {
-      Xh1 = pStrands->Xh1;
-   }
-
-   pGirder->GetSectionProperties(Xh1,&Ag,&Ixx,&Iyy,&Ixy,&Xleft,&Ytop,&Hg,&Wtf,&Wbf);
-   if ( pStrands->Yh1Measure == TOP_STRANDS)
-   {
-      Yh1 = -pStrands->Yh1;
-   }
-   else
-   {
-      Yh1 = pStrands->Yh1 - Hg;
-   }
-
-   if ( pStrands->Xh2Measure == FRACTION )
-   {
-      Xh2 = L*(pStrands->Xh2);
-   }
-   else
-   {
-      Xh2 = pStrands->Xh2;
-   }
-
-   pGirder->GetSectionProperties(Xh2,&Ag,&Ixx,&Iyy,&Ixy,&Xleft,&Ytop,&Hg,&Wtf,&Wbf);
-   if ( pStrands->Yh2Measure == TOP_STRANDS)
-   {
-      Yh2 = -pStrands->Yh2;
-   }
-   else
-   {
-      Yh2 = pStrands->Yh2 - Hg;
-   }
-
-   if ( pStrands->Xh3Measure == FRACTION )
-   {
-      Xh3 = L*(pStrands->Xh3);
-   }
-   else
-   {
-      Xh3 = pStrands->Xh3;
-   }
-
-   pGirder->GetSectionProperties(Xh3,&Ag,&Ixx,&Iyy,&Ixy,&Xleft,&Ytop,&Hg,&Wtf,&Wbf);
-   if ( pStrands->Yh3Measure == TOP_STRANDS)
-   {
-      Yh3 = -pStrands->Yh3;
-   }
-   else
-   {
-      Yh3 = pStrands->Yh3 - Hg;
-   }
-
-   if ( pStrands->Xh4Measure == FRACTION )
-   {
-      Xh4 = L*(pStrands->Xh4);
-   }
-   else
-   {
-      Xh4 = pStrands->Xh4;
-   }
-
-   pGirder->GetSectionProperties(Xh4,&Ag,&Ixx,&Iyy,&Ixy,&Xleft,&Ytop,&Hg,&Wtf,&Wbf);
-   if ( pStrands->Yh4Measure == TOP_STRANDS)
-   {
-      Yh4 = -pStrands->Yh4;
-   }
-   else
-   {
-      Yh4 = pStrands->Yh4 - Hg;
-   }
-   
-   *pXpsStraight = XpsStraight;
-   *pYpsStraight = YpsStraight;
-   *pXpsHarped = XpsHarped;
-   *pXh1 = Xh1;
-   *pYh1 = Yh1;
-   *pXh2 = Xh2;
-   *pYh2 = Yh2;
-   *pXh3 = Xh3;
-   *pYh3 = Yh3;
-   *pXh4 = Xh4;
-   *pYh4 = Yh4;
-   *pXpsTemp = XpsTemp;
-   *pYpsTemp = YpsTemp;
-}
-
-Float64 CPGStableModel::GetHarpedStrandLocation(Float64 X,Float64 X1,Float64 Y1,Float64 X2,Float64 Y2,Float64 X3,Float64 Y3,Float64 X4,Float64 Y4) const
-{
-   if ( ::InRange(0.0,X,X1) )
-   {
-      return Y1;
-   }
-   else if ( ::InRange(X1,X,X2) )
-   {
-      return ::LinInterp(X - X1,Y1,Y2,X2-X1);
-   }
-   else if ( ::InRange(X2,X,X3) )
-   {
-      return ::LinInterp(X - X2,Y2,Y3,X3-X2);
-   }
-   else if ( ::InRange(X3,X,X4) )
-   {
-      return ::LinInterp(X - X3,Y3,Y4,X4-X3);
-   }
-   else
-   {
-      return Y4;
-   }
+      if (Xmeasure == FRACTION)
+         X *= L;
+      strands.m_vFpe.insert(CPGStableFpe(X, strands.FpeStraight, Xps, strands.Ys, strands.YsMeasure, strands.FpeHarped, Xps, Yh, YhMeasure, strands.FpeTemp, Xps, strands.Yt, strands.YtMeasure));
+   };
+   add(0.0, DISTANCE, strands.Yh1, strands.Yh1Measure);
+   add(strands.Xh1, strands.Xh1Measure, strands.Yh1, strands.Yh1Measure);
+   add(strands.Xh2, strands.Xh2Measure, strands.Yh2, strands.Yh2Measure);
+   add(strands.Xh3, strands.Xh3Measure, strands.Yh3, strands.Yh3Measure);
+   add(strands.Xh4, strands.Xh4Measure, strands.Yh4, strands.Yh4Measure);
+   add(L, DISTANCE, strands.Yh4, strands.Yh4Measure);
 }
 
 bool CPGStableModel::SetConcreteType(WBFL::Materials::ConcreteType type)
 {
-   if (m_LiftingStabilityProblem.GetConcrete().GetType() != type)
-   {
-      m_LiftingStabilityProblem.GetConcrete().SetType(type);
-      m_HaulingStabilityProblem.GetConcrete().SetType(type);
-      m_OneEndSeatedStabilityProblem.GetConcrete().SetType(type);
-      return true;
-   }
-   return false;
+   if (GetConcreteType() == type)
+      return false;
+
+   m_LiftingStabilityProblem.GetConcrete().SetType(type);
+   m_HaulingStabilityProblem.GetConcrete().SetType(type);
+   m_OneEndSeatedStabilityProblem.GetConcrete().SetType(type);
+   return true;
 }
 
 WBFL::Materials::ConcreteType CPGStableModel::GetConcreteType() const
@@ -831,50 +540,39 @@ WBFL::Materials::ConcreteType CPGStableModel::GetConcreteType() const
 
 bool CPGStableModel::SetDensity(Float64 density)
 {
-   if ( !::IsEqual(m_LiftingStabilityProblem.GetConcrete().GetDensity(),density) )
-   {
-      ATLASSERT(!::IsEqual(m_HaulingStabilityProblem.GetConcrete().GetDensity(),density));
-      m_LiftingStabilityProblem.GetConcrete().SetDensity(density);
-      m_HaulingStabilityProblem.GetConcrete().SetDensity(density);
-      m_OneEndSeatedStabilityProblem.GetConcrete().SetDensity(density);
-      return true;
-   }
-   return false;
+   if (GetDensity() == density)
+      return false;
+
+   m_LiftingStabilityProblem.GetConcrete().SetDensity(density);
+   m_HaulingStabilityProblem.GetConcrete().SetDensity(density);
+   m_OneEndSeatedStabilityProblem.GetConcrete().SetDensity(density);
+   return true;
 }
 
 Float64 CPGStableModel::GetDensity() const
 {
-   ATLASSERT(::IsEqual(m_LiftingStabilityProblem.GetConcrete().GetDensity(),m_HaulingStabilityProblem.GetConcrete().GetDensity()));
    return m_LiftingStabilityProblem.GetConcrete().GetDensity();
 }
 
 bool CPGStableModel::SetDensityWithRebar(Float64 density)
 {
-   if ( !::IsEqual(m_LiftingStabilityProblem.GetConcrete().GetDensityForWeight(),density) )
-   {
-      ATLASSERT(!::IsEqual(m_HaulingStabilityProblem.GetConcrete().GetDensityForWeight(),density));
-      m_LiftingStabilityProblem.GetConcrete().SetDensityForWeight(density);
-      m_HaulingStabilityProblem.GetConcrete().SetDensityForWeight(density);
-      m_OneEndSeatedStabilityProblem.GetConcrete().SetDensityForWeight(density);
-      return true;
-   }
-   return false;
+   if (GetDensityWithRebar() == density)
+      return false;
+
+   m_LiftingStabilityProblem.GetConcrete().SetDensityForWeight(density);
+   m_HaulingStabilityProblem.GetConcrete().SetDensityForWeight(density);
+   m_OneEndSeatedStabilityProblem.GetConcrete().SetDensityForWeight(density);
+   return true;
 }
 
 Float64 CPGStableModel::GetDensityWithRebar() const
 {
-   ATLASSERT(::IsEqual(m_LiftingStabilityProblem.GetConcrete().GetDensityForWeight(),m_HaulingStabilityProblem.GetConcrete().GetDensityForWeight()));
    return m_LiftingStabilityProblem.GetConcrete().GetDensityForWeight();
 }
 
 bool CPGStableModel::SetGirderType(GirderType girderType)
 {
-   if ( m_GirderType != girderType )
-   {
-      m_GirderType = girderType;
-      return true;
-   }
-   return false;
+   return Set(m_GirderType, girderType);
 }
 
 GirderType CPGStableModel::GetGirderType() const
@@ -884,12 +582,7 @@ GirderType CPGStableModel::GetGirderType() const
 
 bool CPGStableModel::SetStressPointType(int stressPointType)
 {
-   if (m_StressPointType != stressPointType)
-   {
-      m_StressPointType = stressPointType;
-      return true;
-   }
-   return false;
+   return Set(m_StressPointType, stressPointType);
 }
 
 int CPGStableModel::GetStressPointType() const
@@ -899,16 +592,14 @@ int CPGStableModel::GetStressPointType() const
 
 bool CPGStableModel::SetStrands(GirderType girderType,ModelType modelType,const CPGStableStrands& strands)
 {
-   if ( m_Strands[girderType][modelType] != strands )
-   {
-      m_Strands[girderType][modelType] = strands;
-      if ( m_Strands[girderType][modelType].strandMethod == CPGStableStrands::Simplified )
-      {
-         MapSimplifiedToExactStrandLocations(&m_Strands[girderType][modelType]);
-      }
-      return true;
-   }
-   return false;
+   auto& modelStrands = m_Strands[girderType][modelType];
+   if (!Set(modelStrands, strands))
+      return false;
+
+   if (modelStrands.strandMethod == CPGStableStrands::Simplified)
+      MapSimplifiedToExactStrandLocations(modelStrands, m_Girder[girderType]);
+
+   return true;
 }
 
 const CPGStableStrands& CPGStableModel::GetStrands(GirderType girderType,ModelType modelType) const
@@ -916,74 +607,67 @@ const CPGStableStrands& CPGStableModel::GetStrands(GirderType girderType,ModelTy
    return m_Strands[girderType][modelType];
 }
 
-bool CPGStableModel::SetGirder(GirderType girderType,const WBFL::Stability::Girder& girder)
+bool CPGStableModel::SetGirder(GirderType girderType,const Girder& girder)
 {
-   if ( m_Girder[girderType] != girder )
+   PRECONDITION(0 < girder.GetSectionCount());
+
+   // The rebar data provider isn't the user's input. It is made again every time the girder's view is read.
+   Girder previous = m_Girder[girderType];
+   previous.SetAlternateTensStressDataProvider(girder.GetAlternateTensStressDataProvider());
+
+   // The stability library compares numbers with a tolerance of 0.00001. That is too much for moments of inertia.
+   bool bChanged = previous != girder;
+   for (IndexType i = 0; !bChanged && i < girder.GetSectionCount(); i++)
    {
-      m_Girder[girderType] = girder;
-      return true;
+      for (auto section : { Section::Start, Section::End })
+      {
+         const auto a = GetFace(previous, i, section), b = GetFace(girder, i, section);
+         bChanged |= a.Ag != b.Ag || a.Ixx != b.Ixx || a.Iyy != b.Iyy || a.Ixy != b.Ixy;
+      }
    }
-   return false;
+
+   m_Girder[girderType] = girder;
+   return bChanged;
 }
 
-const WBFL::Stability::Girder& CPGStableModel::GetGirder(GirderType girderType) const
+const Girder& CPGStableModel::GetGirder(GirderType girderType) const
 {
    return m_Girder[girderType];
 }
 
-bool CPGStableModel::SetLiftingStabilityProblem(const WBFL::Stability::LiftingStabilityProblem& problem)
+bool CPGStableModel::SetLiftingStabilityProblem(const LiftingStabilityProblem& problem)
 {
-   if ( m_LiftingStabilityProblem != problem )
-   {
-      m_LiftingStabilityProblem = problem;
-      return true;
-   }
-   return false;
+   return SetProblem(m_LiftingStabilityProblem, problem);
 }
 
-const WBFL::Stability::LiftingStabilityProblem& CPGStableModel::GetLiftingStabilityProblem() const
+const LiftingStabilityProblem& CPGStableModel::GetLiftingStabilityProblem() const
 {
    return m_LiftingStabilityProblem;
 }
 
-bool CPGStableModel::SetHaulingStabilityProblem(const WBFL::Stability::HaulingStabilityProblem& problem)
+bool CPGStableModel::SetHaulingStabilityProblem(const HaulingStabilityProblem& problem)
 {
-   if ( m_HaulingStabilityProblem != problem )
-   {
-      m_HaulingStabilityProblem = problem;
-      return true;
-   }
-   return false;
+   return SetProblem(m_HaulingStabilityProblem, problem);
 }
 
-const WBFL::Stability::HaulingStabilityProblem& CPGStableModel::GetHaulingStabilityProblem() const
+const HaulingStabilityProblem& CPGStableModel::GetHaulingStabilityProblem() const
 {
    return m_HaulingStabilityProblem;
 }
 
-bool CPGStableModel::SetOneEndSeatedStabilityProblem(const WBFL::Stability::OneEndSeatedStabilityProblem& problem)
+bool CPGStableModel::SetOneEndSeatedStabilityProblem(const OneEndSeatedStabilityProblem& problem)
 {
-   if (m_OneEndSeatedStabilityProblem != problem)
-   {
-      m_OneEndSeatedStabilityProblem = problem;
-      return true;
-   }
-   return false;
+   return SetProblem(m_OneEndSeatedStabilityProblem, problem);
 }
 
-const WBFL::Stability::OneEndSeatedStabilityProblem& CPGStableModel::GetOneEndSeatedStabilityProblem() const
+const OneEndSeatedStabilityProblem& CPGStableModel::GetOneEndSeatedStabilityProblem() const
 {
    return m_OneEndSeatedStabilityProblem;
 }
 
 bool CPGStableModel::SetLiftingCriteria(const CPGStableLiftingCriteria& criteria)
 {
-   if ( m_LiftingCriteria != criteria )
-   {
-      m_LiftingCriteria = criteria;
-      return true;
-   }
-   return false;
+   return Set(m_LiftingCriteria, criteria);
 }
 
 const CPGStableLiftingCriteria& CPGStableModel::GetLiftingCriteria() const
@@ -993,12 +677,7 @@ const CPGStableLiftingCriteria& CPGStableModel::GetLiftingCriteria() const
 
 bool CPGStableModel::SetHaulingCriteria(const CPGStableHaulingCriteria& criteria)
 {
-   if ( m_HaulingCriteria != criteria )
-   {
-      m_HaulingCriteria = criteria;
-      return true;
-   }
-   return false;
+   return Set(m_HaulingCriteria, criteria);
 }
 
 const CPGStableHaulingCriteria& CPGStableModel::GetHaulingCriteria() const
@@ -1008,12 +687,7 @@ const CPGStableHaulingCriteria& CPGStableModel::GetHaulingCriteria() const
 
 bool CPGStableModel::SetOneEndSeatedCriteria(const CPGStableOneEndSeatedCriteria& criteria)
 {
-   if (m_OneEndSeatedCriteria != criteria)
-   {
-      m_OneEndSeatedCriteria = criteria;
-      return true;
-   }
-   return false;
+   return Set(m_OneEndSeatedCriteria, criteria);
 }
 
 const CPGStableOneEndSeatedCriteria& CPGStableModel::GetOneEndSeatedCriteria() const
@@ -1028,12 +702,7 @@ Float64 CPGStableModel::GetK1() const
 
 bool CPGStableModel::SetK1(Float64 k1)
 {
-   if ( !IsEqual(m_K1,k1) )
-   {
-      m_K1 = k1;
-      return true;
-   }
-   return false;
+   return Set(m_K1, k1);
 }
 
 Float64 CPGStableModel::GetK2() const
@@ -1043,14 +712,8 @@ Float64 CPGStableModel::GetK2() const
 
 bool CPGStableModel::SetK2(Float64 k2)
 {
-   if ( !IsEqual(m_K2,k2) )
-   {
-      m_K2 = k2;
-      return true;
-   }
-   return false;
+   return Set(m_K2, k2);
 }
-
 
 void CPGStableModel::GetLiftingMaterials(Float64* pFci,bool* pbComputeEci,Float64* pFrCoefficient) const
 {
@@ -1061,14 +724,11 @@ void CPGStableModel::GetLiftingMaterials(Float64* pFci,bool* pbComputeEci,Float6
 
 bool CPGStableModel::SetLiftingMaterials(Float64 fci,bool bComputeEci,Float64 frCoefficient)
 {
-   if ( !IsEqual(m_LiftingStabilityProblem.GetConcrete().GetFc(),fci) || m_bComputeEci != bComputeEci || !IsEqual(m_LiftingFrCoefficient,frCoefficient) )
-   {
-      m_LiftingStabilityProblem.GetConcrete().SetFc(fci);
-      m_bComputeEci = bComputeEci;
-      m_LiftingFrCoefficient = frCoefficient;
-      return true;
-   }
-   return false;
+   const bool bChanged = m_LiftingStabilityProblem.GetConcrete().GetFc() != fci || m_bComputeEci != bComputeEci || m_LiftingFrCoefficient != frCoefficient;
+   m_LiftingStabilityProblem.GetConcrete().SetFc(fci);
+   m_bComputeEci = bComputeEci;
+   m_LiftingFrCoefficient = frCoefficient;
+   return bChanged;
 }
 
 void CPGStableModel::GetHaulingMaterials(Float64* pFc,bool* pbComputeEc,Float64* pFrCoefficient) const
@@ -1080,33 +740,27 @@ void CPGStableModel::GetHaulingMaterials(Float64* pFc,bool* pbComputeEc,Float64*
 
 bool CPGStableModel::SetHaulingMaterials(Float64 fc,bool bComputeEc,Float64 frCoefficient)
 {
-   if ( !IsEqual(m_HaulingStabilityProblem.GetConcrete().GetFc(),fc) || m_bComputeEc != bComputeEc || !IsEqual(m_HaulingFrCoefficient,frCoefficient) )
-   {
-      m_HaulingStabilityProblem.GetConcrete().SetFc(fc);
-      m_bComputeEc = bComputeEc;
-      m_HaulingFrCoefficient = frCoefficient;
-      return true;
-   }
-   return false;
+   const bool bChanged = m_HaulingStabilityProblem.GetConcrete().GetFc() != fc || m_bComputeEc != bComputeEc || m_HaulingFrCoefficient != frCoefficient;
+   m_HaulingStabilityProblem.GetConcrete().SetFc(fc);
+   m_bComputeEc = bComputeEc;
+   m_HaulingFrCoefficient = frCoefficient;
+   return bChanged;
 }
 
-void CPGStableModel::GetOneEndSeatedMaterials(Float64* pFc, bool* pbComputeEc, Float64* pFrCoefficient) const
+void CPGStableModel::GetOneEndSeatedMaterials(Float64* pFc,bool* pbComputeEc,Float64* pFrCoefficient) const
 {
    *pFc = m_OneEndSeatedStabilityProblem.GetConcrete().GetFc();
    *pbComputeEc = m_bComputeEcOneEndSeated;
    *pFrCoefficient = m_OneEndSeatedFrCoefficient;
 }
 
-bool CPGStableModel::SetOneEndSeatedMaterials(Float64 fc, bool bComputeEc, Float64 frCoefficient)
+bool CPGStableModel::SetOneEndSeatedMaterials(Float64 fc,bool bComputeEc,Float64 frCoefficient)
 {
-   if (!IsEqual(m_OneEndSeatedStabilityProblem.GetConcrete().GetFc(), fc) || m_bComputeEcOneEndSeated != bComputeEc || !IsEqual(m_OneEndSeatedFrCoefficient, frCoefficient))
-   {
-      m_OneEndSeatedStabilityProblem.GetConcrete().SetFc(fc);
-      m_bComputeEcOneEndSeated = bComputeEc;
-      m_OneEndSeatedFrCoefficient = frCoefficient;
-      return true;
-   }
-   return false;
+   const bool bChanged = m_OneEndSeatedStabilityProblem.GetConcrete().GetFc() != fc || m_bComputeEcOneEndSeated != bComputeEc || m_OneEndSeatedFrCoefficient != frCoefficient;
+   m_OneEndSeatedStabilityProblem.GetConcrete().SetFc(fc);
+   m_bComputeEcOneEndSeated = bComputeEc;
+   m_OneEndSeatedFrCoefficient = frCoefficient;
+   return bChanged;
 }
 
 Float64 CPGStableModel::GetHeightOfGirderBottomAboveRoadway() const
@@ -1116,1262 +770,603 @@ Float64 CPGStableModel::GetHeightOfGirderBottomAboveRoadway() const
 
 bool CPGStableModel::SetHeightOfGirderBottomAboveRoadway(Float64 Hgb)
 {
-   if ( !IsEqual(m_Hgb,Hgb) )
-   {
-      m_Hgb = Hgb;
-      return true;
-   }
-   return false;
+   return Set(m_Hgb, Hgb);
 }
 
-void CPGStableModel::SetPGStableLongitudinalRebarData(const CPGStableLongitudinalRebarData& rData)
+bool CPGStableModel::SetPGStableLongitudinalRebarData(const CPGStableLongitudinalRebarData& rData)
 {
-   m_LongitudinalRebarData = rData;
+   return Set(m_LongitudinalRebarData, rData);
 }
 
-CPGStableLongitudinalRebarData CPGStableModel::GetPGStableLongitudinalRebarData() const
+const CPGStableLongitudinalRebarData& CPGStableModel::GetPGStableLongitudinalRebarData() const
 {
    return m_LongitudinalRebarData;
 }
 
-void CPGStableModel::ResolveStrandLocations(const CPGStableStrands& strands,const WBFL::Stability::Girder& girder,Float64* pXs,Float64* pYs,Float64* pXh,Float64* pXh1,Float64* pYh1,Float64* pXh2,Float64* pYh2,Float64* pXh3,Float64* pYh3,Float64* pXh4,Float64* pYh4,Float64* pXt,Float64* pYt)
+void CPGStableModel::GetStrandProfiles(const CPGStableStrands& strands,const Girder& girder,Profile* pvStraight,Profile* pvHarped,Profile* pvTemp) const
 {
-   GetSimplifiedStrandLocations(&strands,&girder,pXs,pYs,pXh,pXh1,pYh1,pXh2,pYh2,pXh3,pYh3,pXh4,pYh4,pXt,pYt);
-}
+   pvStraight->clear();
+   pvHarped->clear();
+   pvTemp->clear();
 
-void CPGStableModel::GetStrandProfiles(const CPGStableStrands& strands,const WBFL::Stability::Girder& girder,std::vector<std::pair<Float64,Float64>>* pvStraight,std::vector<std::pair<Float64,Float64>>* pvHarped,std::vector<std::pair<Float64,Float64>>* pvTemp) const
-{
-   if ( strands.strandMethod == CPGStableStrands::Simplified )
+   const Float64 Lg = girder.GetGirderLength();
+   if (strands.strandMethod == CPGStableStrands::Simplified)
    {
-      Float64 Xs,Ys,Xh,Xh1,Yh1,Xh2,Yh2,Xh3,Yh3,Xh4,Yh4,Xt,Yt;
-      GetSimplifiedStrandLocations(&strands,&girder,&Xs,&Ys,&Xh,&Xh1,&Yh1,&Xh2,&Yh2,&Xh3,&Yh3,&Xh4,&Yh4,&Xt,&Yt);
+      const auto locations = GetSimplifiedStrandLocations(strands, girder);
+      *pvStraight = { { 0.0, locations.YpsStraight }, { Lg, locations.YpsStraight } };
+      *pvTemp = { { 0.0, locations.YpsTemp }, { Lg, locations.YpsTemp } };
 
-      Float64 Lg = girder.GetGirderLength();
-
-      pvStraight->clear();
-      pvStraight->emplace_back(0, Ys);
-      pvStraight->emplace_back(Lg,Ys);
-
-      pvHarped->clear();
-      pvHarped->emplace_back(0,Yh1);
-      pvHarped->emplace_back(Xh1,Yh1);
-      pvHarped->emplace_back(Xh2,Yh2);
-      pvHarped->emplace_back(Xh3,Yh3);
-      pvHarped->emplace_back(Xh4,Yh4);
-      pvHarped->emplace_back(Lg, Yh4);
-
-      pvTemp->clear();
-      pvTemp->emplace_back(0, Yt);
-      pvTemp->emplace_back(Lg,Yt);
+      pvHarped->emplace_back(0.0, locations.HarpPoints.front().second);
+      pvHarped->insert(pvHarped->end(), locations.HarpPoints.begin(), locations.HarpPoints.end());
+      pvHarped->emplace_back(Lg, locations.HarpPoints.back().second);
    }
    else
    {
-      Float64 Lg = girder.GetGirderLength();
+      auto add = [&](Float64 X, const CPGStableFpe& fpe)
+      {
+         const Float64 Hg = GetHeight(girder, fpe.X);
+         pvStraight->emplace_back(X, GetElevation(fpe.YpsStraight, fpe.YpsStraightMeasure, Hg));
+         pvHarped->emplace_back(X, GetElevation(fpe.YpsHarped, fpe.YpsHarpedMeasure, Hg));
+         pvTemp->emplace_back(X, GetElevation(fpe.YpsTemp, fpe.YpsTempMeasure, Hg));
+      };
 
-      pvStraight->clear();
-      pvHarped->clear();
-      pvTemp->clear();
-
-      Float64 Xs,Ys,Xh,Yh,Xt,Yt;
-      const CPGStableFpe& firstFpe = *strands.m_vFpe.begin();
-      GetStrandLocations(firstFpe,&girder,&Xs,&Ys,&Xh,&Yh,&Xt,&Yt);
-      pvStraight->emplace_back(0,Ys);
-      pvHarped->emplace_back(0,Yh);
-      pvTemp->emplace_back(0,Yt);
-
+      // ignore all fpe values that aren't on the girder, and extend the first and last one to the ends of the girder
+      const CPGStableFpe* pLast = nullptr;
       for (const auto& fpe : strands.m_vFpe)
       {
-         if ( ::InRange(0.0,fpe.X,Lg) )
-         {
-            // ignore all fpe values that aren't on the girder
-            GetStrandLocations(fpe,&girder,&Xs,&Ys,&Xh,&Yh,&Xt,&Yt);
-            pvStraight->emplace_back(fpe.X,Ys);
-            pvHarped->emplace_back(fpe.X,Yh);
-            pvTemp->emplace_back(fpe.X,Yt);
-         }
+         if (!::InRange(0.0, fpe.X, Lg))
+            continue;
+
+         if (pLast == nullptr)
+            add(0.0, fpe);
+
+         add(fpe.X, fpe);
+         pLast = &fpe;
       }
 
-      const CPGStableFpe& lastFpe = *strands.m_vFpe.rbegin();
-      if (::InRange(0.0,lastFpe.X,Lg) )
-      {
-         GetStrandLocations(lastFpe,&girder,&Xs,&Ys,&Xh,&Yh,&Xt,&Yt);
-         pvStraight->emplace_back(Lg,Ys);
-         pvHarped->emplace_back(Lg,Yh);
-         pvTemp->emplace_back(Lg,Yt);
-      }
+      if (pLast)
+         add(Lg, *pLast);
    }
-}
-
-void CPGStableModel::GetStrandLocations(const CPGStableFpe& fpe,const WBFL::Stability::Girder* pGirder,Float64* pXs,Float64* pYs,Float64* pXh,Float64* pYh,Float64* pXt,Float64* pYt) const
-{
-   Float64 Ag,Ixx,Iyy,Ixy,Xleft,Ytop,Hg,Wtf,Wbf;
-   pGirder->GetSectionProperties(fpe.X,&Ag,&Ixx,&Iyy,&Ixy,&Xleft,&Ytop,&Hg,&Wtf,&Wbf);
-
-   if ( fpe.YpsStraightMeasure == TOP_STRANDS)
-   {
-      *pYs = -fpe.YpsStraight;
-   }
-   else
-   {
-      *pYs = fpe.YpsStraight - Hg;
-   }
-   *pXs = fpe.XpsStraight;
-
-   if ( fpe.YpsHarpedMeasure == TOP_STRANDS)
-   {
-      *pYh = -fpe.YpsHarped;
-   }
-   else
-   {
-      *pYh = fpe.YpsHarped - Hg;
-   }
-   *pXh = fpe.XpsHarped;
-
-   if ( fpe.YpsTempMeasure == TOP_STRANDS)
-   {
-      *pYt = -fpe.YpsTemp;
-   }
-   else
-   {
-      *pYt = fpe.YpsTemp - Hg;
-   }
-   *pXt = fpe.XpsTemp;
 }
 
 bool CPGStableModel::DoUseTensileLongRebar() const
 {
    // Use of long rebar for tension began in 10th edition (although we can use in previous), and girders need to be prismatic and defined by a library entry
-   if (m_GirderType == Prismatic) // WBFL::LRFD::BDSManager::Edition::TenthEdition2024 <= WBFL::LRFD::BDSManager::GetEdition() 
-   {
-      std::shared_ptr<WBFL::Stability::IAlternateTensStressDataProvider> patsdp = m_Girder[Prismatic].GetAlternateTensStressDataProvider();
-      {
-         if (patsdp)
-         {
-            CComPtr<IShape> pShape;
-            patsdp->GetGirderShape(0.0, &pShape);
-            if (pShape)
-            {
-               return true;
-            }
-         }
-      }
-   }
-   return false;
+   if (m_GirderType != Prismatic)
+      return false;
+
+   auto pProvider = m_Girder[Prismatic].GetAlternateTensStressDataProvider();
+   if (!pProvider)
+      return false;
+
+   CComPtr<IShape> pShape;
+   pProvider->GetGirderShape(0.0, &pShape);
+   return pShape != nullptr;
 }
 
-HRESULT CPGStableModel::Save(IStructuredSave* pStrSave)
+/////////////////////////////////////////////////////////////////////////////////////////////////
+// File
+
+namespace
 {
-   HRESULT hr = pStrSave->BeginUnit(_T("PGStable"),4.0);
-   if ( FAILED(hr) )
-      return hr;
+   using namespace PGStablePersistence;
 
-   CEAFApp* pApp = EAFGetApp();
-   hr = pStrSave->put_Property(_T("Units"),CComVariant(+pApp->GetUnitsMode()));
+   constexpr Float64 ModelVersion = 4.0;
+   constexpr Float64 GirderVersion = 3.0;
+   constexpr Float64 FaceVersion = 2.0;
 
-   pStrSave->put_Property(_T("GirderType"),CComVariant(m_GirderType));
-   pStrSave->put_Property(_T("StressPointType"), CComVariant(m_StressPointType)); // added in version 2
-   pStrSave->put_Property(_T("DragCoefficient"),CComVariant(m_Girder[m_GirderType].GetDragCoefficient()));
-   pStrSave->put_Property(_T("Precamber"), CComVariant(m_Girder[m_GirderType].GetPrecamber())); // added in version 2
+   // These two versions have the camber multiplier. The version before them is written when the multiplier is 1, so earlier
+   // versions of the program can still open most files.
+   constexpr Float64 ProblemVersion = 7.0;
+   constexpr Float64 OneEndSeatedProblemVersion = 2.0;
 
-   pStrSave->BeginUnit(_T("Girder"),3.0);
-   pStrSave->BeginUnit(_T("Sections"),1.0);
-   IndexType nSections = m_Girder[m_GirderType].GetSectionCount();
-   for ( IndexType sectIdx = 0; sectIdx < nSections; sectIdx++ )
+   template <class Problem>
+   Float64 GetProblemVersion(const Problem& problem, Float64 currentVersion)
    {
-      pStrSave->BeginUnit(_T("Section"),1.0);
+      return problem.GetCamberMultiplier() == 1.0 ? currentVersion - 1 : currentVersion;
+   }
 
-      Float64 L = m_Girder[m_GirderType].GetSectionLength(sectIdx);
-      pStrSave->put_Property(_T("L"),CComVariant(L));
+   void SavePoint(WBFL::System::IStructuredSave* pSave, LPCTSTR name, const Point& point)
+   {
+      pSave->BeginUnit(name, 1.0);
+      pSave->Property(_T("X"), point.X());
+      pSave->Property(_T("Y"), point.Y());
+      pSave->EndUnit();
+   }
 
-      Float64 Ag,Ixx,Iyy,Ixy,Xleft,Ytop,Hg,Wtf,Wbf;
-      m_Girder[m_GirderType].GetSectionProperties(sectIdx,WBFL::Stability::Section::Start,&Ag,&Ixx,&Iyy,&Ixy,&Xleft,&Ytop,&Hg,&Wtf,&Wbf);
-      pStrSave->BeginUnit(_T("StartFace"),2.0);
-      pStrSave->put_Property(_T("Ag"),CComVariant(Ag));
-      pStrSave->put_Property(_T("Ix"),CComVariant(Ixx));
-      pStrSave->put_Property(_T("Iy"), CComVariant(Iyy));
-      pStrSave->put_Property(_T("Ixy"), CComVariant(Ixy)); // added in version 2
-      pStrSave->put_Property(_T("Xleft"), CComVariant(Xleft)); // added in version 2
-      pStrSave->put_Property(_T("Ytop"), CComVariant(Ytop)); // changed from "Yt" to "Ytop" in version 2
-      pStrSave->put_Property(_T("Hg"),CComVariant(Hg));
-      pStrSave->put_Property(_T("Wtf"),CComVariant(Wtf));
-      pStrSave->put_Property(_T("Wbf"),CComVariant(Wbf));
+   Point LoadPoint(WBFL::System::IStructuredLoad* pLoad, LPCTSTR name)
+   {
+      Point point;
+      BeginUnit(pLoad, name, 1.0);
+      point.X() = ReadNumber(pLoad, _T("X"));
+      point.Y() = ReadNumber(pLoad, _T("Y"));
+      EndUnit(pLoad);
+      return point;
+   }
 
-      if (m_StressPointType == DEFINE_STRESS_POINTS)
+   void SaveFace(WBFL::System::IStructuredSave* pSave, LPCTSTR name, const Face& face, bool bStressPoints)
+   {
+      pSave->BeginUnit(name, FaceVersion);
+      pSave->Property(_T("Ag"), face.Ag);
+      pSave->Property(_T("Ix"), face.Ixx);
+      pSave->Property(_T("Iy"), face.Iyy);
+      pSave->Property(_T("Ixy"), face.Ixy); // added in version 2
+      pSave->Property(_T("Xleft"), face.Xleft); // added in version 2
+      pSave->Property(_T("Ytop"), face.Ytop); // changed from "Yt" to "Ytop" in version 2
+      pSave->Property(_T("Hg"), face.Hg);
+      pSave->Property(_T("Wtf"), face.Wtf);
+      pSave->Property(_T("Wbf"), face.Wbf);
+      if (bStressPoints)
       {
          // added in version 2
-         pStrSave->BeginUnit(_T("StressPoints"), 1.0);
-
-         WBFL::Stability::Point pntTL, pntTR, pntBL, pntBR;
-         m_Girder[m_GirderType].GetStressPoints(sectIdx, WBFL::Stability::Section::Start, &pntTL, &pntTR, &pntBL, &pntBR);
-         pStrSave->BeginUnit(_T("TopLeft"), 1.0);
-         pStrSave->put_Property(_T("X"), CComVariant(pntTL.X()));
-         pStrSave->put_Property(_T("Y"), CComVariant(pntTL.Y()));
-         pStrSave->EndUnit(); // TopLeft
-
-         pStrSave->BeginUnit(_T("TopRight"), 1.0);
-         pStrSave->put_Property(_T("X"), CComVariant(pntTR.X()));
-         pStrSave->put_Property(_T("Y"), CComVariant(pntTR.Y()));
-         pStrSave->EndUnit(); // TopRight
-
-         pStrSave->BeginUnit(_T("BottomLeft"), 1.0);
-         pStrSave->put_Property(_T("X"), CComVariant(pntBL.X()));
-         pStrSave->put_Property(_T("Y"), CComVariant(pntBL.Y()));
-         pStrSave->EndUnit(); // BottomLeft
-
-         pStrSave->BeginUnit(_T("BottomRight"), 1.0);
-         pStrSave->put_Property(_T("X"), CComVariant(pntBR.X()));
-         pStrSave->put_Property(_T("Y"), CComVariant(pntBR.Y()));
-         pStrSave->EndUnit(); // BottomRight
-
-         pStrSave->EndUnit(); // StressPoints
+         pSave->BeginUnit(_T("StressPoints"), 1.0);
+         SavePoint(pSave, _T("TopLeft"), face.TL);
+         SavePoint(pSave, _T("TopRight"), face.TR);
+         SavePoint(pSave, _T("BottomLeft"), face.BL);
+         SavePoint(pSave, _T("BottomRight"), face.BR);
+         pSave->EndUnit(); // StressPoints
       }
+      pSave->EndUnit();
+   }
 
-      pStrSave->EndUnit(); // LeftFace
-
-      m_Girder[m_GirderType].GetSectionProperties(sectIdx,WBFL::Stability::Section::End,&Ag,&Ixx,&Iyy,&Ixy,&Xleft,&Ytop,&Hg,&Wtf,&Wbf);
-      pStrSave->BeginUnit(_T("EndFace"),2.0);
-      pStrSave->put_Property(_T("Ag"),CComVariant(Ag));
-      pStrSave->put_Property(_T("Ix"),CComVariant(Ixx));
-      pStrSave->put_Property(_T("Iy"), CComVariant(Iyy));
-      pStrSave->put_Property(_T("Ixy"), CComVariant(Ixy)); // added in version 2
-      pStrSave->put_Property(_T("Xleft"), CComVariant(Xleft)); // added in version 2
-      pStrSave->put_Property(_T("Ytop"), CComVariant(Ytop)); // changed from "Yt" to "Ytop" in version 2
-      pStrSave->put_Property(_T("Hg"),CComVariant(Hg));
-      pStrSave->put_Property(_T("Wtf"),CComVariant(Wtf));
-      pStrSave->put_Property(_T("Wbf"),CComVariant(Wbf));
-
-      if (m_StressPointType == DEFINE_STRESS_POINTS)
+   Face LoadFace(WBFL::System::IStructuredLoad* pLoad, LPCTSTR name, bool bStressPoints)
+   {
+      Face face;
+      const auto version = BeginUnit(pLoad, name, FaceVersion);
+      face.Ag = ReadNumber(pLoad, _T("Ag"));
+      face.Ixx = ReadNumber(pLoad, _T("Ix"));
+      face.Iyy = ReadNumber(pLoad, _T("Iy"));
+      if (version < 2)
       {
-         // added in version 2
-         pStrSave->BeginUnit(_T("StressPoints"), 1.0);
-
-         WBFL::Stability::Point pntTL, pntTR, pntBL, pntBR;
-         m_Girder[m_GirderType].GetStressPoints(sectIdx, WBFL::Stability::Section::End, &pntTL, &pntTR, &pntBL, &pntBR);
-         pStrSave->BeginUnit(_T("TopLeft"), 1.0);
-         pStrSave->put_Property(_T("X"), CComVariant(pntTL.X()));
-         pStrSave->put_Property(_T("Y"), CComVariant(pntTL.Y()));
-         pStrSave->EndUnit(); // TopLeft
-
-         pStrSave->BeginUnit(_T("TopRight"), 1.0);
-         pStrSave->put_Property(_T("X"), CComVariant(pntTR.X()));
-         pStrSave->put_Property(_T("Y"), CComVariant(pntTR.Y()));
-         pStrSave->EndUnit(); // TopRight
-
-         pStrSave->BeginUnit(_T("BottomLeft"), 1.0);
-         pStrSave->put_Property(_T("X"), CComVariant(pntBL.X()));
-         pStrSave->put_Property(_T("Y"), CComVariant(pntBL.Y()));
-         pStrSave->EndUnit(); // BottomLeft
-
-         pStrSave->BeginUnit(_T("BottomRight"), 1.0);
-         pStrSave->put_Property(_T("X"), CComVariant(pntBR.X()));
-         pStrSave->put_Property(_T("Y"), CComVariant(pntBR.Y()));
-         pStrSave->EndUnit(); // BottomRight
-
-         pStrSave->EndUnit(); // StressPoints
-      }
-
-      pStrSave->EndUnit(); // RightFace
-
-      pStrSave->EndUnit(); // Section
-   }
-   pStrSave->EndUnit(); // Sections
-
-   pStrSave->put_Property(_T("DensityWithRebar"),CComVariant(GetDensityWithRebar()));
-   pStrSave->put_Property(_T("Density"),CComVariant(GetDensity()));
-   pStrSave->put_Property(_T("K1"),CComVariant(m_K1));
-   pStrSave->put_Property(_T("K2"),CComVariant(m_K2));
-   pStrSave->put_Property(_T("ConcreteType"), CComVariant((long)GetConcreteType())); // added in version 2 of Girder datablock
-
-   std::vector<std::pair<Float64,Float64>> vLoads = m_Girder[m_GirderType].GetAdditionalLoads();
-   if ( 0 < vLoads.size() )
-   {
-      pStrSave->BeginUnit(_T("AdditionalLoads"),1.0);
-      std::vector<std::pair<Float64,Float64>>::iterator iter(vLoads.begin());
-      std::vector<std::pair<Float64,Float64>>::iterator end(vLoads.end());
-      for ( ; iter != end; iter++ )
-      {
-         pStrSave->BeginUnit(_T("AdditionalLoad"),1.0);
-         pStrSave->put_Property(_T("X"),CComVariant(iter->first));
-         pStrSave->put_Property(_T("P"),CComVariant(iter->second));
-         pStrSave->EndUnit(); // AdditionalLoad
-      }
-      pStrSave->EndUnit(); // AdditionalLoads
-   }
-
-   m_LongitudinalRebarData.Save(pStrSave); // Added in version 3 of girder, 4 of model
-
-   pStrSave->EndUnit(); // Girder
-
-   {
-   pStrSave->BeginUnit(_T("LiftingProblem"),6.0);
-   const WBFL::Stability::LiftingStabilityProblem& liftingProblem = GetLiftingStabilityProblem();
-   m_Strands[m_GirderType][ModelType::Lifting].Save(pStrSave);
-
-   Float64 camber = liftingProblem.GetCamber();
-   //pStrSave->put_Property(_T("DirectCamber"),CComVariant(bDirectCamber)); // removed in version 4
-   pStrSave->put_Property(_T("Camber"),CComVariant(camber));
-
-   // added version 3
-   Float64 lateralCamber = liftingProblem.GetLateralCamber();
-   pStrSave->put_Property(_T("LateralCamber"), CComVariant(lateralCamber));
-
-   Float64 Ll,Lr;
-   liftingProblem.GetSupportLocations(&Ll,&Lr);
-   ATLASSERT(IsEqual(Ll,Lr));
-   pStrSave->put_Property(_T("LiftPoint"),CComVariant(Ll));
-
-   Float64 Yra = liftingProblem.GetYRollAxis();
-   pStrSave->put_Property(_T("Yra"),CComVariant(Yra));
-
-   Float64 SweepTolerance = liftingProblem.GetSweepTolerance();
-   pStrSave->put_Property(_T("SweepTolerance"),CComVariant(SweepTolerance));
-
-   Float64 SweepGrowth = liftingProblem.GetSweepGrowth();
-   pStrSave->put_Property(_T("SweepGrowth"), CComVariant(SweepGrowth)); // added in version 5
-
-   Float64 SupportPlacementTolerance = liftingProblem.GetSupportPlacementTolerance();
-   pStrSave->put_Property(_T("SupportPlacementTolerance"),CComVariant(SupportPlacementTolerance));
-
-   Float64 imup,imdn;
-   liftingProblem.GetImpact(&imup,&imdn);
-   pStrSave->put_Property(_T("ImpactUp"),CComVariant(imup));
-   pStrSave->put_Property(_T("ImpactDown"),CComVariant(imdn));
-
-   // changed in version 2.0
-   //bool bPlumbGirderStresses = liftingProblem.EvaluateStressesForPlumbGirder();
-   //pStrSave->put_Property(_T("PlumbGirderStresses"),CComVariant(bPlumbGirderStresses));
-   // removed in version 4
-   //bool bEvaluateStressesAtEquilibriumAngle = liftingProblem.EvaluateStressesAtEquilibriumAngle();
-   //pStrSave->put_Property(_T("EvaluateStressesAtEquilibriumAngle"), CComVariant(bEvaluateStressesAtEquilibriumAngle));
-
-   WBFL::Stability::WindLoadType windLoadType;
-   Float64 windLoad;
-   liftingProblem.GetWindLoading(&windLoadType,&windLoad);
-   pStrSave->put_Property(_T("WindLoadType"),CComVariant(+windLoadType));
-   pStrSave->put_Property(_T("WindLoad"),CComVariant(windLoad));
-
-   // added in version 6 of this datablock
-   Float64 eb, wb;
-   liftingProblem.GetAppurtenanceLoading(&eb, &wb);
-   pStrSave->put_Property(_T("BracketEccentricity"), CComVariant(eb));
-   pStrSave->put_Property(_T("BracketWeight"), CComVariant(wb));
-
-   Float64 liftAngle = liftingProblem.GetLiftAngle();
-   pStrSave->put_Property(_T("LiftAngle"),CComVariant(liftAngle));
-
-   const WBFL::Materials::SimpleConcrete& concrete = liftingProblem.GetConcrete();
-   pStrSave->put_Property(_T("FrCoefficient"),CComVariant(m_LiftingFrCoefficient));
-   pStrSave->put_Property(_T("Fci"),CComVariant(concrete.GetFc()));
-   pStrSave->put_Property(_T("ComputeEci"),CComVariant(m_bComputeEci));
-   pStrSave->put_Property(_T("Eci"),CComVariant(concrete.GetE()));
-   pStrSave->EndUnit(); // LiftingProblem
-   }
-
-   {
-   pStrSave->BeginUnit(_T("HaulingProblem"),6.0);
-   m_Strands[m_GirderType][ModelType::Hauling].Save(pStrSave);
-
-   const WBFL::Stability::HaulingStabilityProblem& haulingProblem = GetHaulingStabilityProblem();
-
-   Float64 camber = haulingProblem.GetCamber();
-   //pStrSave->put_Property(_T("DirectCamber"),CComVariant(bDirectCamber)); // removed in version 4
-   pStrSave->put_Property(_T("Camber"),CComVariant(camber));
-
-   // added version 3
-   Float64 lateralCamber = haulingProblem.GetLateralCamber();
-   pStrSave->put_Property(_T("LateralCamber"), CComVariant(lateralCamber));
-
-   Float64 Ll,Lr;
-   haulingProblem.GetSupportLocations(&Ll,&Lr);
-   pStrSave->put_Property(_T("LeftBunkPoint"),CComVariant(Ll));
-   pStrSave->put_Property(_T("RightBunkPoint"),CComVariant(Lr));
-
-   pStrSave->put_Property(_T("Hgb"),CComVariant(m_Hgb));
-
-   Float64 SweepTolerance = haulingProblem.GetSweepTolerance();
-   pStrSave->put_Property(_T("SweepTolerance"),CComVariant(SweepTolerance));
-
-   Float64 SweepGrowth = haulingProblem.GetSweepGrowth();
-   pStrSave->put_Property(_T("SweepGrowth"), CComVariant(SweepGrowth)); // added in version 5
-
-   Float64 SupportPlacementTolerance = haulingProblem.GetSupportPlacementTolerance();
-   pStrSave->put_Property(_T("SupportPlacementTolerance"),CComVariant(SupportPlacementTolerance));
-
-   Float64 imup,imdn;
-   haulingProblem.GetImpact(&imup,&imdn);
-   pStrSave->put_Property(_T("ImpactUp"),CComVariant(imup));
-   pStrSave->put_Property(_T("ImpactDown"),CComVariant(imdn));
-
-   WBFL::Stability::HaulingImpact impactUsage = haulingProblem.GetImpactUsage();
-   pStrSave->put_Property(_T("ImpactUsage"),CComVariant(+impactUsage));
-
-   // added in version 2, removed in version 4
-   //bool bEvaluateStressesAtEquilibriumAngle = haulingProblem.EvaluateStressesAtEquilibriumAngle(WBFL::Stability::CrownSlope);
-   //pStrSave->put_Property(_T("EvaluateStressesAtEquilibriumAngle"), CComVariant(bEvaluateStressesAtEquilibriumAngle));
-
-   WBFL::Stability::WindLoadType windLoadType;
-   Float64 windLoad;
-   haulingProblem.GetWindLoading(&windLoadType,&windLoad);
-   pStrSave->put_Property(_T("WindLoadType"),CComVariant(+windLoadType));
-   pStrSave->put_Property(_T("WindLoad"),CComVariant(windLoad));
-
-   // added in version 6 of this datablock
-   Float64 eb, wb;
-   haulingProblem.GetAppurtenanceLoading(&eb, &wb);
-   pStrSave->put_Property(_T("BracketEccentricity"), CComVariant(eb));
-   pStrSave->put_Property(_T("BracketWeight"), CComVariant(wb));
-
-   Float64 Ktheta = haulingProblem.GetRotationalStiffness();
-   pStrSave->put_Property(_T("Ktheta"),CComVariant(Ktheta));
-   Float64 Wcc = haulingProblem.GetSupportWidth();
-   pStrSave->put_Property(_T("Wcc"),CComVariant(Wcc));
-   Float64 Hrc = haulingProblem.GetHeightOfRollAxis();
-   pStrSave->put_Property(_T("Hrc"),CComVariant(Hrc));
-   Float64 CrownSlope = haulingProblem.GetSupportSlope();
-   pStrSave->put_Property(_T("CrownSlope"),CComVariant(CrownSlope));
-   Float64 Superelevation = haulingProblem.GetSuperelevation();
-   pStrSave->put_Property(_T("Superelevation"),CComVariant(Superelevation));
-   Float64 Velocity = haulingProblem.GetVelocity();
-   pStrSave->put_Property(_T("Velocity"),CComVariant(Velocity));
-   Float64 Radius = haulingProblem.GetTurningRadius();
-   pStrSave->put_Property(_T("Radius"),CComVariant(Radius));
-   WBFL::Stability::CFType cfType = haulingProblem.GetCentrifugalForceType();
-   pStrSave->put_Property(_T("CFType"),CComVariant(+cfType));
-
-   const WBFL::Materials::SimpleConcrete& concrete = haulingProblem.GetConcrete();
-   pStrSave->put_Property(_T("FrCoefficient"),CComVariant(m_HaulingFrCoefficient));
-   pStrSave->put_Property(_T("Fc"),CComVariant(concrete.GetFc()));
-   pStrSave->put_Property(_T("ComputeEc"),CComVariant(m_bComputeEc));
-   pStrSave->put_Property(_T("Ec"),CComVariant(concrete.GetE()));
-   pStrSave->EndUnit(); // HaulingProblem
-   }
-
-   {
-      // added in version 3 of the parent datablock
-      pStrSave->BeginUnit(_T("OneEndSeatedProblem"), 1.0);
-      m_Strands[m_GirderType][ModelType::OneEndSeated].Save(pStrSave);
-
-      const WBFL::Stability::OneEndSeatedStabilityProblem& oneEndSeatedProblem = GetOneEndSeatedStabilityProblem();
-
-      Float64 camber = oneEndSeatedProblem.GetCamber();
-      pStrSave->put_Property(_T("Camber"), CComVariant(camber));
-
-      Float64 lateralCamber = oneEndSeatedProblem.GetLateralCamber();
-      pStrSave->put_Property(_T("LateralCamber"), CComVariant(lateralCamber));
-
-      Float64 Ll, Lr;
-      oneEndSeatedProblem.GetSupportLocations(&Ll, &Lr);
-      pStrSave->put_Property(_T("LeftBunkPoint"), CComVariant(Ll));
-      pStrSave->put_Property(_T("RightBunkPoint"), CComVariant(Lr));
-
-      pStrSave->put_Property(_T("Hgb"), CComVariant(m_Hgb));
-
-      Float64 SweepTolerance = oneEndSeatedProblem.GetSweepTolerance();
-      pStrSave->put_Property(_T("SweepTolerance"), CComVariant(SweepTolerance));
-
-      Float64 SweepGrowth = oneEndSeatedProblem.GetSweepGrowth();
-      pStrSave->put_Property(_T("SweepGrowth"), CComVariant(SweepGrowth));
-
-      Float64 SupportPlacementTolerance = oneEndSeatedProblem.GetSupportPlacementTolerance();
-      pStrSave->put_Property(_T("SupportPlacementTolerance"), CComVariant(SupportPlacementTolerance));
-
-      Float64 YrollLift = oneEndSeatedProblem.GetYRollLiftEnd();
-      pStrSave->put_Property(_T("YrollLiftEnd"), CComVariant(YrollLift));
-      Float64 liftTolerance = oneEndSeatedProblem.GetLiftPlacementTolerance();
-      pStrSave->put_Property(_T("LiftPlacementTolerance"), CComVariant(liftTolerance));
-
-      Float64 imup, imdn;
-      oneEndSeatedProblem.GetImpact(&imup, &imdn);
-      pStrSave->put_Property(_T("ImpactUp"), CComVariant(imup));
-      pStrSave->put_Property(_T("ImpactDown"), CComVariant(imdn));
-
-      WBFL::Stability::WindLoadType windLoadType;
-      Float64 windLoad;
-      oneEndSeatedProblem.GetWindLoading(&windLoadType, &windLoad);
-      pStrSave->put_Property(_T("WindLoadType"), CComVariant(+windLoadType));
-      pStrSave->put_Property(_T("WindLoad"), CComVariant(windLoad));
-
-      Float64 eb, wb;
-      oneEndSeatedProblem.GetAppurtenanceLoading(&eb, &wb);
-      pStrSave->put_Property(_T("BracketEccentricity"), CComVariant(eb));
-      pStrSave->put_Property(_T("BracketWeight"), CComVariant(wb));
-
-      Float64 Ktheta = oneEndSeatedProblem.GetRotationalStiffness();
-      pStrSave->put_Property(_T("Ktheta"), CComVariant(Ktheta));
-      Float64 Kadjust = oneEndSeatedProblem.GetRotationalStiffnessAdjustmentFactor();
-      pStrSave->put_Property(_T("Kadjust"), CComVariant(Kadjust));
-      Float64 Wcc = oneEndSeatedProblem.GetSupportWidth();
-      pStrSave->put_Property(_T("Wcc"), CComVariant(Wcc));
-      Float64 Hrc = oneEndSeatedProblem.GetHeightOfRollAxis();
-      pStrSave->put_Property(_T("Hrc"), CComVariant(Hrc));
-      Float64 CrownSlope = oneEndSeatedProblem.GetSupportSlope();
-      pStrSave->put_Property(_T("CrownSlope"), CComVariant(CrownSlope));
-
-      const WBFL::Materials::SimpleConcrete& concrete = oneEndSeatedProblem.GetConcrete();
-      pStrSave->put_Property(_T("FrCoefficient"), CComVariant(m_OneEndSeatedFrCoefficient));
-      pStrSave->put_Property(_T("Fc"), CComVariant(concrete.GetFc()));
-      pStrSave->put_Property(_T("ComputeEc"), CComVariant(m_bComputeEcOneEndSeated));
-      pStrSave->put_Property(_T("Ec"), CComVariant(concrete.GetE()));
-      pStrSave->EndUnit(); // OneEndSeatedProblem
-   }
-
-   pStrSave->BeginUnit(_T("LiftingCriteria"),1.0);
-   m_LiftingCriteria.Save(pStrSave);
-   pStrSave->EndUnit(); // LiftingCriteria
-
-   pStrSave->BeginUnit(_T("HaulingCriteria"),1.0);
-   m_HaulingCriteria.Save(pStrSave);
-   pStrSave->EndUnit(); // HaulingCriteria
-
-   // added in version 3 of the PGStable data block
-   pStrSave->BeginUnit(_T("OneEndSeatedCriteria"), 1.0);
-   m_OneEndSeatedCriteria.Save(pStrSave);
-   pStrSave->EndUnit(); // OneEndSeatedCriteria
-
-
-   hr = pStrSave->EndUnit();
-   if ( FAILED(hr) )
-      return hr;
-
-   return S_OK;
-}
-
-HRESULT CPGStableModel::Load(IStructuredLoad* pStrLoad)
-{
-   CHRException hr;
-
-   try
-   {
-      hr = pStrLoad->BeginUnit(_T("PGStable"));
-
-      Float64 version;
-      pStrLoad->get_Version(&version);
-
-      CComVariant var;
-
-      var.vt = VT_I4;
-      hr = pStrLoad->get_Property(_T("Units"),&var);
-      CEAFApp* pApp = EAFGetApp();
-      pApp->SetUnitsMode(WBFL::EAF::UnitMode(var.lVal));
-
-      var.vt = VT_I4;
-      hr = pStrLoad->get_Property(_T("GirderType"),&var);
-      m_GirderType = (GirderType)var.lVal;
-
-      if (1 < version)
-      {
-         // Added in version 2
-         var.vt = VT_I4;
-         hr = pStrLoad->get_Property(_T("StressPointType"), &var);
-         m_StressPointType = var.intVal;
+         face.Ytop = ReadNumber(pLoad, _T("Yt"));
       }
       else
       {
-         m_StressPointType = COMPUTE_STRESS_POINTS;
+         face.Ixy = ReadNumber(pLoad, _T("Ixy"));
+         face.Xleft = ReadNumber(pLoad, _T("Xleft"));
+         face.Ytop = ReadNumber(pLoad, _T("Ytop"));
       }
-
-
-      var.vt = VT_R8;
-      hr = pStrLoad->get_Property(_T("DragCoefficient"),&var);
-      m_Girder[m_GirderType].SetDragCoefficient(var.dblVal);
-
-      if (1 < version)
-      {
-         // added in version 2
-         var.vt = VT_R8;
-         hr = pStrLoad->get_Property(_T("Precamber"), &var);
-         m_Girder[m_GirderType].SetPrecamber(var.dblVal);
-      }
-
-      hr = pStrLoad->BeginUnit(_T("Girder"));
-      Float64 girder_datablock_version;
-      pStrLoad->get_Version(&girder_datablock_version);
-
-      hr = pStrLoad->BeginUnit(_T("Sections"));
-      m_Girder[m_GirderType].ClearSections();
-      while (SUCCEEDED(pStrLoad->BeginUnit(_T("Section"))) )
-      {
-         var.vt = VT_R8;
-         hr = pStrLoad->get_Property(_T("L"),&var);
-         Float64 L = var.dblVal;
-
-         Float64 Ag[2],Ixx[2],Iyy[2],Ixy[2],Xleft[2],Ytop[2],Hg[2],Wtf[2],Wbf[2];
-         WBFL::Stability::Point pntTL[2], pntTR[2], pntBL[2], pntBR[2];
-
-         Ixy[0] = 0;
-         Ixy[1] = 0;
-         
-         hr = pStrLoad->BeginUnit(_T("StartFace"));
-
-         Float64 face_version;
-         pStrLoad->get_Version(&face_version);
-
-         hr = pStrLoad->get_Property(_T("Ag"),&var);
-         Ag[+WBFL::Stability::Section::Start] = var.dblVal;
-
-         hr = pStrLoad->get_Property(_T("Ix"),&var);
-         Ixx[+WBFL::Stability::Section::Start] = var.dblVal;
-
-         hr = pStrLoad->get_Property(_T("Iy"),&var);
-         Iyy[+WBFL::Stability::Section::Start] = var.dblVal;
-
-         if (1 < face_version)
-         {
-            // added in version 2
-            hr = pStrLoad->get_Property(_T("Ixy"), &var);
-            Ixy[+WBFL::Stability::Section::Start] = var.dblVal;
-         }
-
-         bool bApproximateXleft = false;
-         if (face_version < 2)
-         {
-            bApproximateXleft = true;
-            Xleft[+WBFL::Stability::Section::Start] = 0.0;
-
-            hr = pStrLoad->get_Property(_T("Yt"), &var);
-            Ytop[+WBFL::Stability::Section::Start] = var.dblVal;
-         }
-         else
-         {
-            hr = pStrLoad->get_Property(_T("Xleft"), &var);
-            Xleft[+WBFL::Stability::Section::Start] = var.dblVal;
-
-            hr = pStrLoad->get_Property(_T("Ytop"), &var);
-            Ytop[+WBFL::Stability::Section::Start] = var.dblVal;
-         }
-
-         hr = pStrLoad->get_Property(_T("Hg"),&var);
-         Hg[+WBFL::Stability::Section::Start] = var.dblVal;
-
-         hr = pStrLoad->get_Property(_T("Wtf"),&var);
-         Wtf[+WBFL::Stability::Section::Start] = var.dblVal;
-
-         if (bApproximateXleft)
-         {
-            Xleft[+WBFL::Stability::Section::Start] = Wtf[+WBFL::Stability::Section::Start] / 2;
-         }
-
-         hr = pStrLoad->get_Property(_T("Wbf"),&var);
-         Wbf[+WBFL::Stability::Section::Start] = var.dblVal;
-
-
-         if (1 < face_version && m_StressPointType == DEFINE_STRESS_POINTS)
-         {
-            // added in version 2
-
-            WBFL::Stability::Section section = WBFL::Stability::Section::Start;
-            CComVariant varX, varY;
-            varX.vt = VT_R8;
-            varY.vt = VT_R8;
-            pStrLoad->BeginUnit(_T("StressPoints"));
-            pStrLoad->BeginUnit(_T("TopLeft"));
-            pStrLoad->get_Property(_T("X"), &varX);
-            pStrLoad->get_Property(_T("Y"), &varY);
-            pntTL[+section].X() = varX.dblVal;
-            pntTL[+section].Y() = varY.dblVal;
-            pStrLoad->EndUnit(); // TopLeft
-
-            pStrLoad->BeginUnit(_T("TopRight"));
-            pStrLoad->get_Property(_T("X"), &varX);
-            pStrLoad->get_Property(_T("Y"), &varY);
-            pntTR[+section].X() = varX.dblVal;
-            pntTR[+section].Y() = varY.dblVal;
-            pStrLoad->EndUnit(); // TopRight
-
-            pStrLoad->BeginUnit(_T("BottomLeft"));
-            pStrLoad->get_Property(_T("X"), &varX);
-            pStrLoad->get_Property(_T("Y"), &varY);
-            pntBL[+section].X() = varX.dblVal;
-            pntBL[+section].Y() = varY.dblVal;
-            pStrLoad->EndUnit(); // BottomLeft
-
-            pStrLoad->BeginUnit(_T("BottomRight"));
-            pStrLoad->get_Property(_T("X"), &varX);
-            pStrLoad->get_Property(_T("Y"), &varY);
-            pntBR[+section].X() = varX.dblVal;
-            pntBR[+section].Y() = varY.dblVal;
-            pStrLoad->EndUnit(); // BottomRight
-
-            pStrLoad->EndUnit(); // StressPoints
-         }
-         
-         hr = pStrLoad->EndUnit(); // StartFace
-
-         //////////////////////////////////////////////////////////////////////////
-
-         hr = pStrLoad->BeginUnit(_T("EndFace"));
-         pStrLoad->get_Version(&face_version);
-
-         hr = pStrLoad->get_Property(_T("Ag"),&var);
-         Ag[+WBFL::Stability::Section::End] = var.dblVal;
-
-         hr = pStrLoad->get_Property(_T("Ix"),&var);
-         Ixx[+WBFL::Stability::Section::End] = var.dblVal;
-
-         hr = pStrLoad->get_Property(_T("Iy"),&var);
-         Iyy[+WBFL::Stability::Section::End] = var.dblVal;
-
-         if (1 < face_version)
-         {
-            // added in version 2
-            hr = pStrLoad->get_Property(_T("Ixy"), &var);
-            Ixy[+WBFL::Stability::Section::End] = var.dblVal;
-         }
-
-         bApproximateXleft = false;
-         if (face_version < 2)
-         {
-            bApproximateXleft = true;
-            Xleft[+WBFL::Stability::Section::End] = 0.0;
-
-            hr = pStrLoad->get_Property(_T("Yt"), &var);
-            Ytop[+WBFL::Stability::Section::End] = var.dblVal;
-         }
-         else
-         {
-            hr = pStrLoad->get_Property(_T("Xleft"), &var);
-            Xleft[+WBFL::Stability::Section::End] = var.dblVal;
-
-            hr = pStrLoad->get_Property(_T("Ytop"), &var);
-            Ytop[+WBFL::Stability::Section::End] = var.dblVal;
-         }
-
-         hr = pStrLoad->get_Property(_T("Hg"),&var);
-         Hg[+WBFL::Stability::Section::End] = var.dblVal;
-
-         hr = pStrLoad->get_Property(_T("Wtf"),&var);
-         Wtf[+WBFL::Stability::Section::End] = var.dblVal;
-
-         if (bApproximateXleft)
-         {
-            Xleft[+WBFL::Stability::Section::End] = Wtf[+WBFL::Stability::Section::End] / 2;
-         }
-
-         hr = pStrLoad->get_Property(_T("Wbf"),&var);
-         Wbf[+WBFL::Stability::Section::End] = var.dblVal;
-
-         if (1 < face_version && m_StressPointType == DEFINE_STRESS_POINTS)
-         {
-            // added in version 2
-
-            WBFL::Stability::Section section = WBFL::Stability::Section::End;
-            CComVariant varX, varY;
-            varX.vt = VT_R8;
-            varY.vt = VT_R8;
-            pStrLoad->BeginUnit(_T("StressPoints"));
-            pStrLoad->BeginUnit(_T("TopLeft"));
-            pStrLoad->get_Property(_T("X"), &varX);
-            pStrLoad->get_Property(_T("Y"), &varY);
-            pntTL[+section].X() = varX.dblVal;
-            pntTL[+section].Y() = varY.dblVal;
-            pStrLoad->EndUnit(); // TopLeft
-
-            pStrLoad->BeginUnit(_T("TopRight"));
-            pStrLoad->get_Property(_T("X"), &varX);
-            pStrLoad->get_Property(_T("Y"), &varY);
-            pntTR[+section].X() = varX.dblVal;
-            pntTR[+section].Y() = varY.dblVal;
-            pStrLoad->EndUnit(); // TopRight
-
-            pStrLoad->BeginUnit(_T("BottomLeft"));
-            pStrLoad->get_Property(_T("X"), &varX);
-            pStrLoad->get_Property(_T("Y"), &varY);
-            pntBL[+section].X() = varX.dblVal;
-            pntBL[+section].Y() = varY.dblVal;
-            pStrLoad->EndUnit(); // BottomLeft
-
-            pStrLoad->BeginUnit(_T("BottomRight"));
-            pStrLoad->get_Property(_T("X"), &varX);
-            pStrLoad->get_Property(_T("Y"), &varY);
-            pntBR[+section].X() = varX.dblVal;
-            pntBR[+section].Y() = varY.dblVal;
-            pStrLoad->EndUnit(); // BottomRight
-
-            pStrLoad->EndUnit(); // StressPoints
-         }
-
-         hr = pStrLoad->EndUnit(); // EndFace
-
-         IndexType sectIdx = m_Girder[m_GirderType].AddSection(L,Ag[+WBFL::Stability::Section::Start],
-                                                            Ixx[+WBFL::Stability::Section::Start],
-                                                            Iyy[+WBFL::Stability::Section::Start],
-                                                            Ixy[+WBFL::Stability::Section::Start],
-                                                            Xleft[+WBFL::Stability::Section::Start],
-                                                            Ytop[+WBFL::Stability::Section::Start],
-                                                            Hg[+WBFL::Stability::Section::Start],
-                                                            Wtf[+WBFL::Stability::Section::Start],
-                                                            Wbf[+WBFL::Stability::Section::Start],
-                                                            Ag[+WBFL::Stability::Section::End],
-                                                            Ixx[+WBFL::Stability::Section::End],
-                                                            Iyy[+WBFL::Stability::Section::End],
-                                                            Ixy[+WBFL::Stability::Section::End],
-                                                            Xleft[+WBFL::Stability::Section::End],
-                                                            Ytop[+WBFL::Stability::Section::End],
-                                                            Hg[+WBFL::Stability::Section::End],
-                                                            Wtf[+WBFL::Stability::Section::End],
-                                                            Wbf[+WBFL::Stability::Section::End]);
-
-         if (m_StressPointType == DEFINE_STRESS_POINTS)
-         {
-            m_Girder[m_GirderType].SetStressPoints(sectIdx, pntTL[+WBFL::Stability::Section::Start], pntTR[+WBFL::Stability::Section::Start], pntBL[+WBFL::Stability::Section::Start], pntBR[+WBFL::Stability::Section::Start], pntTL[+WBFL::Stability::Section::End], pntTR[+WBFL::Stability::Section::End], pntBL[+WBFL::Stability::Section::End], pntBR[+WBFL::Stability::Section::End]);
-         }
-
-
-         hr = pStrLoad->EndUnit(); // Section
-      }
-      hr = pStrLoad->EndUnit(); // Sections
-
-
-      hr = pStrLoad->get_Property(_T("DensityWithRebar"),&var);
-      SetDensityWithRebar(var.dblVal);
-
-      hr = pStrLoad->get_Property(_T("Density"),&var);
-      SetDensity(var.dblVal);
-
-      hr = pStrLoad->get_Property(_T("K1"),&var);
-      m_K1 = var.dblVal;
-
-      hr = pStrLoad->get_Property(_T("K2"),&var);
-      m_K2 = var.dblVal;
-
-      if (1 < girder_datablock_version) // added in version 2
-      {
-         CComVariant concrete_var;
-         concrete_var.vt = VT_I8;
-         hr = pStrLoad->get_Property(_T("ConcreteType"), &concrete_var);
-         SetConcreteType((WBFL::Materials::ConcreteType)concrete_var.lVal);
-      }
-
-      m_Girder[m_GirderType].ClearPointLoads();
-      HRESULT hrAdditionalLoads = pStrLoad->BeginUnit(_T("AdditionalLoads"));
-      if ( SUCCEEDED(hrAdditionalLoads) )
-      {
-         while( SUCCEEDED(pStrLoad->BeginUnit(_T("AdditionalLoad"))) )
-         {
-            Float64 X,P;
-            hr = pStrLoad->get_Property(_T("X"),&var);
-            X = var.dblVal;
-
-            hr = pStrLoad->get_Property(_T("P"),&var);
-            P = var.dblVal;
-
-            m_Girder[m_GirderType].AddPointLoad(X,P);
-            hr = pStrLoad->EndUnit(); // AdditionalLoad
-         }
-         hr = pStrLoad->EndUnit(); // AdditionalLoads
-      }
-
-      if (girder_datablock_version >= 3)
-      {
-         m_LongitudinalRebarData.Load(pStrLoad); // Added in version 3 of girder, 4 of model
-      }
-
-      hr = pStrLoad->EndUnit(); // Girder
-
-
-      {
-      hr = pStrLoad->BeginUnit(_T("LiftingProblem"));
-
-      Float64 version;
-      pStrLoad->get_Version(&version);
-      hr = m_Strands[m_GirderType][ModelType::Lifting].Load(pStrLoad);
-
-      if (version < 4)
-      {
-         // removed in version 4
-         bool bDirectCamber;
-         var.vt = VT_BOOL;
-         hr = pStrLoad->get_Property(_T("DirectCamber"), &var);
-         bDirectCamber = (var.boolVal == VARIANT_TRUE ? true : false);
-      }
-
-      var.vt = VT_R8;
-      hr = pStrLoad->get_Property(_T("Camber"),&var);
-      Float64 camber;
-      camber = var.dblVal;
-
-      m_LiftingStabilityProblem.SetCamber(camber);
-
-      if (2 < version)
-      {
-         // added in version 3
-         var.vt = VT_R8;
-         hr = pStrLoad->get_Property(_T("LateralCamber"), &var);
-         m_LiftingStabilityProblem.SetLateralCamber(var.dblVal);
-      }
-
-      var.vt = VT_R8;
-      hr = pStrLoad->get_Property(_T("LiftPoint"),&var);
-      m_LiftingStabilityProblem.SetSupportLocations(var.dblVal,var.dblVal);
-
-      hr = pStrLoad->get_Property(_T("Yra"),&var);
-      m_LiftingStabilityProblem.SetYRollAxis(var.dblVal);
-
-      hr = pStrLoad->get_Property(_T("SweepTolerance"),&var);
-      m_LiftingStabilityProblem.SetSweepTolerance(var.dblVal);
-
-      if (4 < version)
-      {
-         // added in version 5
-         hr = pStrLoad->get_Property(_T("SweepGrowth"), &var);
-         m_LiftingStabilityProblem.SetSweepGrowth(var.dblVal);
-      }
-
-      hr = pStrLoad->get_Property(_T("SupportPlacementTolerance"),&var);
-      m_LiftingStabilityProblem.SetSupportPlacementTolerance(var.dblVal);
-
-
-      Float64 imup,imdn;
-      hr = pStrLoad->get_Property(_T("ImpactUp"),&var);
-      imup = var.dblVal;
-      hr = pStrLoad->get_Property(_T("ImpactDown"),&var);
-      imdn = var.dblVal;
-      m_LiftingStabilityProblem.SetImpact(imup,imdn);
-
-      // this changed in version 2
-      var.vt = VT_BOOL;
+      face.Hg = ReadNumber(pLoad, _T("Hg"));
+      face.Wtf = ReadNumber(pLoad, _T("Wtf"));
+      face.Wbf = ReadNumber(pLoad, _T("Wbf"));
       if (version < 2)
+         face.Xleft = face.Wtf / 2; // these girders were symmetric
+
+      if (bStressPoints)
       {
-         // before version 2... need to change the scense of the boolean to match its current meaning
-         hr = pStrLoad->get_Property(_T("PlumbGirderStresses"), &var);
-         var.boolVal = (var.boolVal == VARIANT_TRUE ? VARIANT_FALSE : VARIANT_TRUE);
+         BeginUnit(pLoad, _T("StressPoints"), 1.0);
+         face.TL = LoadPoint(pLoad, _T("TopLeft"));
+         face.TR = LoadPoint(pLoad, _T("TopRight"));
+         face.BL = LoadPoint(pLoad, _T("BottomLeft"));
+         face.BR = LoadPoint(pLoad, _T("BottomRight"));
+         EndUnit(pLoad); // StressPoints
       }
-      else if (version < 4)
+      EndUnit(pLoad);
+      return face;
+   }
+
+   // The next four pairs read and write properties that are next to each other for lifting, hauling and one end seated
+
+   template <class Problem>
+   void SaveCamber(WBFL::System::IStructuredSave* pSave, const Problem& problem)
+   {
+      pSave->Property(_T("Camber"), problem.GetCamber());
+      if (problem.GetCamberMultiplier() != 1.0)
+         pSave->Property(_T("CamberMultiplier"), problem.GetCamberMultiplier());
+      pSave->Property(_T("LateralCamber"), problem.GetLateralCamber());
+   }
+
+   template <class Problem>
+   void LoadCamber(WBFL::System::IStructuredLoad* pLoad, bool bMultiplier, bool bLateralCamber, Problem& problem)
+   {
+      problem.SetCamber(ReadNumber(pLoad, _T("Camber")));
+      problem.SetCamberMultiplier(bMultiplier ? ReadNumber(pLoad, _T("CamberMultiplier")) : 1.0);
+      if (bLateralCamber)
+         problem.SetLateralCamber(ReadNumber(pLoad, _T("LateralCamber")));
+
+      // isn't in the file, because it always depends on the lateral camber
+      problem.IncludeLateralRollAxisOffset(!IsZero(problem.GetLateralCamber()));
+   }
+
+   template <class Problem>
+   void SaveTolerances(WBFL::System::IStructuredSave* pSave, const Problem& problem)
+   {
+      pSave->Property(_T("SweepTolerance"), problem.GetSweepTolerance());
+      pSave->Property(_T("SweepGrowth"), problem.GetSweepGrowth());
+      pSave->Property(_T("SupportPlacementTolerance"), problem.GetSupportPlacementTolerance());
+   }
+
+   template <class Problem>
+   void LoadTolerances(WBFL::System::IStructuredLoad* pLoad, bool bSweepGrowth, Problem& problem)
+   {
+      problem.SetSweepTolerance(ReadNumber(pLoad, _T("SweepTolerance")));
+      if (bSweepGrowth)
+         problem.SetSweepGrowth(ReadNumber(pLoad, _T("SweepGrowth")));
+      problem.SetSupportPlacementTolerance(ReadNumber(pLoad, _T("SupportPlacementTolerance")));
+   }
+
+   template <class Problem>
+   void SaveImpact(WBFL::System::IStructuredSave* pSave, const Problem& problem)
+   {
+      Float64 up, down;
+      problem.GetImpact(&up, &down);
+      pSave->Property(_T("ImpactUp"), up);
+      pSave->Property(_T("ImpactDown"), down);
+   }
+
+   template <class Problem>
+   void LoadImpact(WBFL::System::IStructuredLoad* pLoad, Problem& problem)
+   {
+      const auto up = ReadNumber(pLoad, _T("ImpactUp"));
+      const auto down = ReadNumber(pLoad, _T("ImpactDown"));
+      problem.SetImpact(up, down);
+   }
+
+   template <class Problem>
+   void SaveLoads(WBFL::System::IStructuredSave* pSave, const Problem& problem)
+   {
+      WindLoadType type;
+      Float64 load;
+      problem.GetWindLoading(&type, &load);
+      pSave->Property(_T("WindLoadType"), static_cast<Int32>(+type));
+      pSave->Property(_T("WindLoad"), load);
+
+      Float64 eb, Wb;
+      problem.GetAppurtenanceLoading(&eb, &Wb);
+      pSave->Property(_T("BracketEccentricity"), eb);
+      pSave->Property(_T("BracketWeight"), Wb);
+   }
+
+   template <class Problem>
+   void LoadLoads(WBFL::System::IStructuredLoad* pLoad, bool bBracket, Problem& problem)
+   {
+      const auto type = ReadEnum(pLoad, _T("WindLoadType"), { WindLoadType::Speed, WindLoadType::Pressure });
+      problem.SetWindLoading(type, ReadNumber(pLoad, _T("WindLoad")));
+      if (bBracket)
       {
-         // new in version 2, removed in version 4
-         hr = pStrLoad->get_Property(_T("EvaluateStressesAtEquilibriumAngle"), &var);
+         const auto eb = ReadNumber(pLoad, _T("BracketEccentricity"));
+         problem.SetAppurtenanceLoading(eb, ReadNumber(pLoad, _T("BracketWeight")));
       }
-      //m_LiftingStabilityProblem.EvaluateStressesAtEquilibriumAngle(var.boolVal == VARIANT_TRUE ? true : false); // removed in version 4
+   }
 
-      var.vt = VT_I4;
-      hr = pStrLoad->get_Property(_T("WindLoadType"),&var);
-      WBFL::Stability::WindLoadType windLoadType = (WBFL::Stability::WindLoadType)var.lVal;
+   template <class Problem>
+   void SaveBunkPoints(WBFL::System::IStructuredSave* pSave, const Problem& problem)
+   {
+      Float64 Ll, Lr;
+      problem.GetSupportLocations(&Ll, &Lr);
+      pSave->Property(_T("LeftBunkPoint"), Ll);
+      pSave->Property(_T("RightBunkPoint"), Lr);
+   }
 
-      var.vt = VT_R8;
-      hr = pStrLoad->get_Property(_T("WindLoad"),&var);
-      Float64 windLoad = var.dblVal;
-      m_LiftingStabilityProblem.SetWindLoading(windLoadType,windLoad);
+   template <class Problem>
+   void LoadBunkPoints(WBFL::System::IStructuredLoad* pLoad, Problem& problem)
+   {
+      const auto Ll = ReadNumber(pLoad, _T("LeftBunkPoint"));
+      problem.SetSupportLocations(Ll, ReadNumber(pLoad, _T("RightBunkPoint")));
+   }
+}
 
-      if (5 < version)
+void CPGStableModel::Save(WBFL::System::IStructuredSave* pSave,WBFL::EAF::UnitMode unitMode) const
+{
+   PRECONDITION_NOT_NULL(pSave);
+   const auto& girder = m_Girder[m_GirderType];
+
+   pSave->BeginUnit(_T("PGStable"), ModelVersion);
+   pSave->Property(_T("Units"), static_cast<Int32>(unitMode));
+   pSave->Property(_T("GirderType"), static_cast<Int32>(m_GirderType));
+   pSave->Property(_T("StressPointType"), static_cast<Int32>(m_StressPointType)); // added in version 2
+   pSave->Property(_T("DragCoefficient"), girder.GetDragCoefficient());
+   pSave->Property(_T("Precamber"), girder.GetPrecamber()); // added in version 2
+
+   pSave->BeginUnit(_T("Girder"), GirderVersion);
+   pSave->BeginUnit(_T("Sections"), 1.0);
+   for (IndexType sectIdx = 0; sectIdx < girder.GetSectionCount(); sectIdx++)
+   {
+      const bool bStressPoints = m_StressPointType == DEFINE_STRESS_POINTS;
+      pSave->BeginUnit(_T("Section"), 1.0);
+      pSave->Property(_T("L"), girder.GetSectionLength(sectIdx));
+      SaveFace(pSave, _T("StartFace"), GetFace(girder, sectIdx, Section::Start), bStressPoints);
+      SaveFace(pSave, _T("EndFace"), GetFace(girder, sectIdx, Section::End), bStressPoints);
+      pSave->EndUnit(); // Section
+   }
+   pSave->EndUnit(); // Sections
+
+   pSave->Property(_T("DensityWithRebar"), GetDensityWithRebar());
+   pSave->Property(_T("Density"), GetDensity());
+   pSave->Property(_T("K1"), m_K1);
+   pSave->Property(_T("K2"), m_K2);
+   pSave->Property(_T("ConcreteType"), static_cast<Int32>(+GetConcreteType())); // added in version 2 of Girder
+
+   const auto loads = girder.GetAdditionalLoads();
+   if (!loads.empty())
+   {
+      pSave->BeginUnit(_T("AdditionalLoads"), 1.0);
+      for (const auto& [X, P] : loads)
       {
-         // added in version 6 of this datablock
-         var.vt = VT_R8;
-         hr = pStrLoad->get_Property(_T("BracketEccentricity"), &var);
-         Float64 eb = var.dblVal;
-         hr = pStrLoad->get_Property(_T("BracketWeight"), &var);
-         Float64 wb = var.dblVal;
-         m_LiftingStabilityProblem.SetAppurtenanceLoading(eb, wb);
+         pSave->BeginUnit(_T("AdditionalLoad"), 1.0);
+         pSave->Property(_T("X"), X);
+         pSave->Property(_T("P"), P);
+         pSave->EndUnit(); // AdditionalLoad
       }
+      pSave->EndUnit(); // AdditionalLoads
+   }
 
-      hr = pStrLoad->get_Property(_T("LiftAngle"),&var);
-      m_LiftingStabilityProblem.SetLiftAngle(var.dblVal);
+   m_LongitudinalRebarData.Save(pSave); // Added in version 3 of Girder, 4 of PGStable
+   pSave->EndUnit(); // Girder
 
-      hr = pStrLoad->get_Property(_T("FrCoefficient"),&var);
-      m_LiftingFrCoefficient = var.dblVal;
+   {
+      const auto& problem = m_LiftingStabilityProblem;
+      pSave->BeginUnit(_T("LiftingProblem"), GetProblemVersion(problem, ProblemVersion));
+      m_Strands[m_GirderType][Lifting].Save(pSave);
+      SaveCamber(pSave, problem);
 
-      hr = pStrLoad->get_Property(_T("Fci"),&var);
-      Float64 fci = var.dblVal;
-      
-      var.vt = VT_BOOL;
-      hr = pStrLoad->get_Property(_T("ComputeEci"),&var);
-      m_bComputeEci = (var.boolVal == VARIANT_TRUE ? true : false);
+      Float64 Ll, Lr;
+      problem.GetSupportLocations(&Ll, &Lr);
+      pSave->Property(_T("LiftPoint"), Ll); // the lift points are symmetric
 
-      var.vt = VT_R8;
-      hr = pStrLoad->get_Property(_T("Eci"),&var);
-      Float64 Eci = var.dblVal;
+      pSave->Property(_T("Yra"), problem.GetYRollAxis());
+      SaveTolerances(pSave, problem);
+      SaveImpact(pSave, problem);
+      SaveLoads(pSave, problem);
+      pSave->Property(_T("LiftAngle"), problem.GetLiftAngle());
+      pSave->Property(_T("FrCoefficient"), m_LiftingFrCoefficient);
+      pSave->Property(_T("Fci"), problem.GetConcrete().GetFc());
+      pSave->Property(_T("ComputeEci"), m_bComputeEci);
+      pSave->Property(_T("Eci"), problem.GetConcrete().GetE());
+      pSave->EndUnit(); // LiftingProblem
+   }
 
-      m_LiftingStabilityProblem.GetConcrete().SetFc(fci);
-      m_LiftingStabilityProblem.GetConcrete().SetE(Eci);
-      hr = pStrLoad->EndUnit(); // LiftingProblem
-      }
+   {
+      const auto& problem = m_HaulingStabilityProblem;
+      pSave->BeginUnit(_T("HaulingProblem"), GetProblemVersion(problem, ProblemVersion));
+      m_Strands[m_GirderType][Hauling].Save(pSave);
+      SaveCamber(pSave, problem);
+      SaveBunkPoints(pSave, problem);
+      pSave->Property(_T("Hgb"), m_Hgb);
+      SaveTolerances(pSave, problem);
+      SaveImpact(pSave, problem);
+      pSave->Property(_T("ImpactUsage"), static_cast<Int32>(+problem.GetImpactUsage()));
+      SaveLoads(pSave, problem);
+      pSave->Property(_T("Ktheta"), problem.GetRotationalStiffness());
+      pSave->Property(_T("Wcc"), problem.GetSupportWidth());
+      pSave->Property(_T("Hrc"), problem.GetHeightOfRollAxis());
+      pSave->Property(_T("CrownSlope"), problem.GetSupportSlope());
+      pSave->Property(_T("Superelevation"), problem.GetSuperelevation());
+      pSave->Property(_T("Velocity"), problem.GetVelocity());
+      pSave->Property(_T("Radius"), problem.GetTurningRadius());
+      pSave->Property(_T("CFType"), static_cast<Int32>(+problem.GetCentrifugalForceType()));
+      pSave->Property(_T("FrCoefficient"), m_HaulingFrCoefficient);
+      pSave->Property(_T("Fc"), problem.GetConcrete().GetFc());
+      pSave->Property(_T("ComputeEc"), m_bComputeEc);
+      pSave->Property(_T("Ec"), problem.GetConcrete().GetE());
+      pSave->EndUnit(); // HaulingProblem
+   }
 
-      /////////////////////////////////////////////////////////////////
+   {
+      // added in version 3 of PGStable
+      const auto& problem = m_OneEndSeatedStabilityProblem;
+      pSave->BeginUnit(_T("OneEndSeatedProblem"), GetProblemVersion(problem, OneEndSeatedProblemVersion));
+      m_Strands[m_GirderType][OneEndSeated].Save(pSave);
+      SaveCamber(pSave, problem);
+      SaveBunkPoints(pSave, problem);
+      pSave->Property(_T("Hgb"), m_Hgb);
+      SaveTolerances(pSave, problem);
+      pSave->Property(_T("YrollLiftEnd"), problem.GetYRollLiftEnd());
+      pSave->Property(_T("LiftPlacementTolerance"), problem.GetLiftPlacementTolerance());
+      SaveImpact(pSave, problem);
+      SaveLoads(pSave, problem);
+      pSave->Property(_T("Ktheta"), problem.GetRotationalStiffness());
+      pSave->Property(_T("Kadjust"), problem.GetRotationalStiffnessAdjustmentFactor());
+      pSave->Property(_T("Wcc"), problem.GetSupportWidth());
+      pSave->Property(_T("Hrc"), problem.GetHeightOfRollAxis());
+      pSave->Property(_T("CrownSlope"), problem.GetSupportSlope());
+      pSave->Property(_T("FrCoefficient"), m_OneEndSeatedFrCoefficient);
+      pSave->Property(_T("Fc"), problem.GetConcrete().GetFc());
+      pSave->Property(_T("ComputeEc"), m_bComputeEcOneEndSeated);
+      pSave->Property(_T("Ec"), problem.GetConcrete().GetE());
+      pSave->EndUnit(); // OneEndSeatedProblem
+   }
 
+   pSave->BeginUnit(_T("LiftingCriteria"), 1.0);
+   m_LiftingCriteria.Save(pSave);
+   pSave->EndUnit(); // LiftingCriteria
+
+   pSave->BeginUnit(_T("HaulingCriteria"), 1.0);
+   m_HaulingCriteria.Save(pSave);
+   pSave->EndUnit(); // HaulingCriteria
+
+   // added in version 3 of PGStable
+   pSave->BeginUnit(_T("OneEndSeatedCriteria"), 1.0);
+   m_OneEndSeatedCriteria.Save(pSave);
+   pSave->EndUnit(); // OneEndSeatedCriteria
+
+   pSave->EndUnit(); // PGStable
+}
+
+WBFL::EAF::UnitMode CPGStableModel::Load(WBFL::System::IStructuredLoad* pLoad)
+{
+   PRECONDITION_NOT_NULL(pLoad);
+
+   // Everything is read into another model, so this one doesn't change if the file isn't right
+   CPGStableModel model;
+
+   const auto modelVersion = BeginUnit(pLoad, _T("PGStable"), ModelVersion);
+   const auto unitMode = ReadEnum(pLoad, _T("Units"), { WBFL::EAF::UnitMode::SI, WBFL::EAF::UnitMode::US });
+   model.m_GirderType = static_cast<GirderType>(ReadChoice(pLoad, _T("GirderType")));
+   if (1 < modelVersion)
+      model.m_StressPointType = ReadChoice(pLoad, _T("StressPointType"));
+
+   auto& girder = model.m_Girder[model.m_GirderType];
+   girder.SetDragCoefficient(ReadNumber(pLoad, _T("DragCoefficient")));
+   if (1 < modelVersion)
+      girder.SetPrecamber(ReadNumber(pLoad, _T("Precamber")));
+
+   const auto girderVersion = BeginUnit(pLoad, _T("Girder"), GirderVersion);
+   girder.ClearSections();
+   BeginUnit(pLoad, _T("Sections"), 1.0);
+   while (pLoad->BeginUnit(_T("Section")))
+   {
+      const bool bStressPoints = model.m_StressPointType == DEFINE_STRESS_POINTS;
+      const auto L = ReadNumber(pLoad, _T("L"));
+      const auto s = LoadFace(pLoad, _T("StartFace"), bStressPoints);
+      const auto e = LoadFace(pLoad, _T("EndFace"), bStressPoints);
+      const auto sectIdx = girder.AddSection(L, s.Ag, s.Ixx, s.Iyy, s.Ixy, s.Xleft, s.Ytop, s.Hg, s.Wtf, s.Wbf, e.Ag, e.Ixx, e.Iyy, e.Ixy, e.Xleft, e.Ytop, e.Hg, e.Wtf, e.Wbf);
+      if (bStressPoints)
+         girder.SetStressPoints(sectIdx, s.TL, s.TR, s.BL, s.BR, e.TL, e.TR, e.BL, e.BR);
+      EndUnit(pLoad); // Section
+   }
+
+   // the views need at least one section
+   if (girder.GetSectionCount() == 0)
+      THROW_LOAD(InvalidFileFormat, pLoad);
+   EndUnit(pLoad); // Sections
+
+   model.SetDensityWithRebar(ReadNumber(pLoad, _T("DensityWithRebar")));
+   model.SetDensity(ReadNumber(pLoad, _T("Density")));
+   model.m_K1 = ReadNumber(pLoad, _T("K1"));
+   model.m_K2 = ReadNumber(pLoad, _T("K2"));
+   if (1 < girderVersion)
+      model.SetConcreteType(ReadEnum(pLoad, _T("ConcreteType"), WBFL::Materials::ConcreteType::Normal, WBFL::Materials::ConcreteType::UHPC));
+
+   if (pLoad->BeginUnit(_T("AdditionalLoads")))
+   {
+      while (pLoad->BeginUnit(_T("AdditionalLoad")))
       {
-      hr = pStrLoad->BeginUnit(_T("HaulingProblem"));
+         const auto X = ReadNumber(pLoad, _T("X"));
+         girder.AddPointLoad(X, ReadNumber(pLoad, _T("P")));
+         EndUnit(pLoad); // AdditionalLoad
+      }
+      EndUnit(pLoad); // AdditionalLoads
+   }
 
-      Float64 version;
-      pStrLoad->get_Version(&version);
-      hr = m_Strands[m_GirderType][ModelType::Hauling].Load(pStrLoad);
+   if (3 <= girderVersion)
+      model.m_LongitudinalRebarData.Load(pLoad);
 
+   EndUnit(pLoad); // Girder
+
+   auto& strands = model.m_Strands[model.m_GirderType];
+   auto loadStrands = [&](ModelType modelType)
+   {
+      strands[modelType].Load(pLoad);
+      if (strands[modelType].strandMethod == CPGStableStrands::Simplified)
+         MapSimplifiedToExactStrandLocations(strands[modelType], girder);
+   };
+
+   {
+      auto& problem = model.m_LiftingStabilityProblem;
+      const auto version = BeginUnit(pLoad, _T("LiftingProblem"), ProblemVersion);
+      loadStrands(Lifting);
       if (version < 4)
-      {
-         // removed in version 4
-         bool bDirectCamber;
-         var.vt = VT_BOOL;
-         hr = pStrLoad->get_Property(_T("DirectCamber"), &var);
-         bDirectCamber = (var.boolVal == VARIANT_TRUE ? true : false);
-      }
+         (void)Read<bool>(pLoad, _T("DirectCamber")); // removed in version 4
 
-      var.vt = VT_R8;
-      hr = pStrLoad->get_Property(_T("Camber"),&var);
-      Float64 camber;
-      camber = var.dblVal;
+      LoadCamber(pLoad, 6 < version, 2 < version, problem);
+      const auto liftPoint = ReadNumber(pLoad, _T("LiftPoint"));
+      problem.SetSupportLocations(liftPoint, liftPoint);
+      problem.SetYRollAxis(ReadNumber(pLoad, _T("Yra")));
+      LoadTolerances(pLoad, 4 < version, problem);
+      LoadImpact(pLoad, problem);
+      if (version < 4)
+         (void)Read<bool>(pLoad, version < 2 ? _T("PlumbGirderStresses") : _T("EvaluateStressesAtEquilibriumAngle")); // removed in version 4
 
-      m_HaulingStabilityProblem.SetCamber(camber);
+      LoadLoads(pLoad, 5 < version, problem);
+      problem.SetLiftAngle(ReadNumber(pLoad, _T("LiftAngle")));
+      model.m_LiftingFrCoefficient = ReadNumber(pLoad, _T("FrCoefficient"));
+      problem.GetConcrete().SetFc(ReadNumber(pLoad, _T("Fci")));
+      model.m_bComputeEci = Read<bool>(pLoad, _T("ComputeEci"));
+      problem.GetConcrete().SetE(ReadNumber(pLoad, _T("Eci")));
+      EndUnit(pLoad); // LiftingProblem
+   }
 
-      if (2 < version)
-      {
-         // added in version 3
-         var.vt = VT_R8;
-         hr = pStrLoad->get_Property(_T("LateralCamber"), &var);
-         m_HaulingStabilityProblem.SetLateralCamber(var.dblVal);
-      }
+   {
+      auto& problem = model.m_HaulingStabilityProblem;
+      const auto version = BeginUnit(pLoad, _T("HaulingProblem"), ProblemVersion);
+      loadStrands(Hauling);
+      if (version < 4)
+         (void)Read<bool>(pLoad, _T("DirectCamber")); // removed in version 4
 
-      Float64 Ll,Lr;
-      ATLASSERT(IsEqual(Ll,Lr));
-      hr = pStrLoad->get_Property(_T("LeftBunkPoint"),&var);
-      Ll = var.dblVal;
-      hr = pStrLoad->get_Property(_T("RightBunkPoint"),&var);
-      Lr = var.dblVal;
-      m_HaulingStabilityProblem.SetSupportLocations(Ll,Lr);
-
-      hr = pStrLoad->get_Property(_T("Hgb"),&var);
-      m_Hgb = var.dblVal;
-
-      hr = pStrLoad->get_Property(_T("SweepTolerance"),&var);
-      m_HaulingStabilityProblem.SetSweepTolerance(var.dblVal);
-
-      if (4 < version)
-      {
-         // added in version 5
-         hr = pStrLoad->get_Property(_T("SweepGrowth"), &var);
-         m_HaulingStabilityProblem.SetSweepGrowth(var.dblVal);
-      }
-
-      hr = pStrLoad->get_Property(_T("SupportPlacementTolerance"),&var);
-      m_HaulingStabilityProblem.SetSupportPlacementTolerance(var.dblVal);
-
-      Float64 imup,imdn;
-      hr = pStrLoad->get_Property(_T("ImpactUp"),&var);
-      imup = var.dblVal;
-      hr = pStrLoad->get_Property(_T("ImpactDown"),&var);
-      imdn = var.dblVal;
-      m_HaulingStabilityProblem.SetImpact(imup,imdn);
-
-      var.vt = VT_I4;
-      hr = pStrLoad->get_Property(_T("ImpactUsage"),&var);
-      m_HaulingStabilityProblem.SetImpactUsage((WBFL::Stability::HaulingImpact)var.lVal);
-
+      LoadCamber(pLoad, 6 < version, 2 < version, problem);
+      LoadBunkPoints(pLoad, problem);
+      model.m_Hgb = ReadNumber(pLoad, _T("Hgb"));
+      LoadTolerances(pLoad, 4 < version, problem);
+      LoadImpact(pLoad, problem);
+      problem.SetImpactUsage(ReadEnum(pLoad, _T("ImpactUsage"), { HaulingImpact::NormalCrown, HaulingImpact::MaxSuper, HaulingImpact::Both }));
       if (1 < version && version < 4)
-      {
-         // added in version 2, removed in version 4
-         hr = pStrLoad->get_Property(_T("EvaluateStressesAtEquilibriumAngle"), &var);
-         //m_HaulingStabilityProblem.EvaluateStressesAtEquilibriumAngle(WBFL::Stability::CrownSlope,var.boolVal == VARIANT_TRUE ? true : false);
-      }
+         (void)Read<bool>(pLoad, _T("EvaluateStressesAtEquilibriumAngle")); // added in version 2, removed in version 4
 
-      var.vt = VT_I4;
-      hr = pStrLoad->get_Property(_T("WindLoadType"),&var);
-      WBFL::Stability::WindLoadType windLoadType = (WBFL::Stability::WindLoadType)var.lVal;
-
-      var.vt = VT_R8;
-      hr = pStrLoad->get_Property(_T("WindLoad"),&var);
-      Float64 windLoad = var.dblVal;
-      m_HaulingStabilityProblem.SetWindLoading(windLoadType,windLoad);
-
-      if (5 < version)
-      {
-         // added in version 6 of this datablock
-         var.vt = VT_R8;
-         hr = pStrLoad->get_Property(_T("BracketEccentricity"), &var);
-         Float64 eb = var.dblVal;
-         hr = pStrLoad->get_Property(_T("BracketWeight"), &var);
-         Float64 wb = var.dblVal;
-         m_HaulingStabilityProblem.SetAppurtenanceLoading(eb, wb);
-      }
-
-      hr = pStrLoad->get_Property(_T("Ktheta"),&var);
-      m_HaulingStabilityProblem.SetRotationalStiffness(var.dblVal);
-
-      hr = pStrLoad->get_Property(_T("Wcc"),&var);
-      m_HaulingStabilityProblem.SetSupportWidth(var.dblVal);
-
-      hr = pStrLoad->get_Property(_T("Hrc"),&var);
-      m_HaulingStabilityProblem.SetHeightOfRollAxis(var.dblVal);
-
-      hr = pStrLoad->get_Property(_T("CrownSlope"),&var);
-      m_HaulingStabilityProblem.SetSupportSlope(var.dblVal);
-
-      hr = pStrLoad->get_Property(_T("Superelevation"),&var);
-      m_HaulingStabilityProblem.SetSuperelevation(var.dblVal);
-
-      hr = pStrLoad->get_Property(_T("Velocity"),&var);
-      m_HaulingStabilityProblem.SetVelocity(var.dblVal);
-
-      hr = pStrLoad->get_Property(_T("Radius"),&var);
-      m_HaulingStabilityProblem.SetTurningRadius(var.dblVal);
-
-      var.vt = VT_I4;
-      hr = pStrLoad->get_Property(_T("CFType"),&var);
-      m_HaulingStabilityProblem.SetCentrifugalForceType((WBFL::Stability::CFType)var.lVal);
-
-      var.vt = VT_R8;
-      hr = pStrLoad->get_Property(_T("FrCoefficient"),&var);
-      m_HaulingFrCoefficient = var.dblVal;
-
-      hr = pStrLoad->get_Property(_T("Fc"),&var);
-      Float64 fc = var.dblVal;
-
-      var.vt = VT_BOOL;
-      hr = pStrLoad->get_Property(_T("ComputeEc"),&var);
-      m_bComputeEc = (var.boolVal == VARIANT_TRUE ? true : false);
-
-      var.vt = VT_R8;
-      hr = pStrLoad->get_Property(_T("Ec"),&var);
-      Float64 Ec = var.dblVal;
-
-      m_HaulingStabilityProblem.GetConcrete().SetFc(fc);
-      m_HaulingStabilityProblem.GetConcrete().SetE(Ec);
-
-      hr = pStrLoad->EndUnit(); // HaulingProblem
-      }
-      
-      /////////////////////////////////////////////////////////////////
-      // added in version 3
-      if(2 < version)
-      {
-         hr = pStrLoad->BeginUnit(_T("OneEndSeatedProblem"));
-
-         hr = m_Strands[m_GirderType][ModelType::OneEndSeated].Load(pStrLoad);
-
-         var.vt = VT_R8;
-         hr = pStrLoad->get_Property(_T("Camber"), &var);
-         Float64 camber;
-         camber = var.dblVal;
-
-         m_OneEndSeatedStabilityProblem.SetCamber(camber);
-
-         var.vt = VT_R8;
-         hr = pStrLoad->get_Property(_T("LateralCamber"), &var);
-         m_OneEndSeatedStabilityProblem.SetLateralCamber(var.dblVal);
-
-         Float64 Ll, Lr;
-         ATLASSERT(IsEqual(Ll, Lr));
-         hr = pStrLoad->get_Property(_T("LeftBunkPoint"), &var);
-         Ll = var.dblVal;
-         hr = pStrLoad->get_Property(_T("RightBunkPoint"), &var);
-         Lr = var.dblVal;
-         m_OneEndSeatedStabilityProblem.SetSupportLocations(Ll, Lr);
-
-         hr = pStrLoad->get_Property(_T("Hgb"), &var);
-         m_Hgb = var.dblVal;
-
-         hr = pStrLoad->get_Property(_T("SweepTolerance"), &var);
-         m_OneEndSeatedStabilityProblem.SetSweepTolerance(var.dblVal);
-
-         hr = pStrLoad->get_Property(_T("SweepGrowth"), &var);
-         m_OneEndSeatedStabilityProblem.SetSweepGrowth(var.dblVal);
-
-         hr = pStrLoad->get_Property(_T("SupportPlacementTolerance"), &var);
-         m_OneEndSeatedStabilityProblem.SetSupportPlacementTolerance(var.dblVal);
-
-         hr = pStrLoad->get_Property(_T("YrollLiftEnd"), &var);
-         m_OneEndSeatedStabilityProblem.SetYRollLiftEnd(var.dblVal);
-
-         hr = pStrLoad->get_Property(_T("LiftPlacementTolerance"), &var);
-         m_OneEndSeatedStabilityProblem.SetLiftPlacementTolerance(var.dblVal);
-
-         Float64 imup, imdn;
-         hr = pStrLoad->get_Property(_T("ImpactUp"), &var);
-         imup = var.dblVal;
-         hr = pStrLoad->get_Property(_T("ImpactDown"), &var);
-         imdn = var.dblVal;
-         m_OneEndSeatedStabilityProblem.SetImpact(imup, imdn);
-
-         var.vt = VT_I4;
-         hr = pStrLoad->get_Property(_T("WindLoadType"), &var);
-         WBFL::Stability::WindLoadType windLoadType = (WBFL::Stability::WindLoadType)var.lVal;
-
-         var.vt = VT_R8;
-         hr = pStrLoad->get_Property(_T("WindLoad"), &var);
-         Float64 windLoad = var.dblVal;
-         m_OneEndSeatedStabilityProblem.SetWindLoading(windLoadType, windLoad);
-
-         var.vt = VT_R8;
-         hr = pStrLoad->get_Property(_T("BracketEccentricity"), &var);
-         Float64 eb = var.dblVal;
-         hr = pStrLoad->get_Property(_T("BracketWeight"), &var);
-         Float64 wb = var.dblVal;
-         m_OneEndSeatedStabilityProblem.SetAppurtenanceLoading(eb, wb);
-
-         hr = pStrLoad->get_Property(_T("Ktheta"), &var);
-         m_OneEndSeatedStabilityProblem.SetRotationalStiffness(var.dblVal);
-
-         hr = pStrLoad->get_Property(_T("Kadjust"), &var);
-         m_OneEndSeatedStabilityProblem.SetRotationalStiffnessAdjustmentFactor(var.dblVal);
-
-         hr = pStrLoad->get_Property(_T("Wcc"), &var);
-         m_OneEndSeatedStabilityProblem.SetSupportWidth(var.dblVal);
-
-         hr = pStrLoad->get_Property(_T("Hrc"), &var);
-         m_OneEndSeatedStabilityProblem.SetHeightOfRollAxis(var.dblVal);
-
-         hr = pStrLoad->get_Property(_T("CrownSlope"), &var);
-         m_OneEndSeatedStabilityProblem.SetSupportSlope(var.dblVal);
-
-         var.vt = VT_R8;
-         hr = pStrLoad->get_Property(_T("FrCoefficient"), &var);
-         m_OneEndSeatedFrCoefficient = var.dblVal;
-
-         hr = pStrLoad->get_Property(_T("Fc"), &var);
-         Float64 fc = var.dblVal;
-
-         var.vt = VT_BOOL;
-         hr = pStrLoad->get_Property(_T("ComputeEc"), &var);
-         m_bComputeEcOneEndSeated = (var.boolVal == VARIANT_TRUE ? true : false);
-
-         var.vt = VT_R8;
-         hr = pStrLoad->get_Property(_T("Ec"), &var);
-         Float64 Ec = var.dblVal;
-
-         m_OneEndSeatedStabilityProblem.GetConcrete().SetFc(fc);
-         m_OneEndSeatedStabilityProblem.GetConcrete().SetE(Ec);
-
-         hr = pStrLoad->EndUnit(); // OneEndSeatedProblem
-      }
-
-
-
-      hr = pStrLoad->BeginUnit(_T("LiftingCriteria"));
-      hr = m_LiftingCriteria.Load(pStrLoad);
-      hr = pStrLoad->EndUnit(); // LiftingCriteria
-      
-      hr = pStrLoad->BeginUnit(_T("HaulingCriteria"));
-      hr = m_HaulingCriteria.Load(pStrLoad);
-      hr = pStrLoad->EndUnit(); // HaulingCriteria
-
-      if (2 < version)
-      {
-         // added in version 3
-         hr = pStrLoad->BeginUnit(_T("OneEndSeatedCriteria"));
-         hr = m_OneEndSeatedCriteria.Load(pStrLoad);
-         hr = pStrLoad->EndUnit(); // OneEndSeatedCriteria
-      }
-
-      hr = pStrLoad->EndUnit();
-   }
-   catch(...)
-   {
-      THROW_LOAD(InvalidFileFormat,pStrLoad);
+      LoadLoads(pLoad, 5 < version, problem);
+      problem.SetRotationalStiffness(ReadNumber(pLoad, _T("Ktheta")));
+      problem.SetSupportWidth(ReadNumber(pLoad, _T("Wcc")));
+      problem.SetHeightOfRollAxis(ReadNumber(pLoad, _T("Hrc")));
+      problem.SetSupportSlope(ReadNumber(pLoad, _T("CrownSlope")));
+      problem.SetSuperelevation(ReadNumber(pLoad, _T("Superelevation")));
+      problem.SetVelocity(ReadNumber(pLoad, _T("Velocity")));
+      problem.SetTurningRadius(ReadNumber(pLoad, _T("Radius")));
+      problem.SetCentrifugalForceType(ReadEnum(pLoad, _T("CFType"), { CFType::Adverse, CFType::Favorable }));
+      model.m_HaulingFrCoefficient = ReadNumber(pLoad, _T("FrCoefficient"));
+      problem.GetConcrete().SetFc(ReadNumber(pLoad, _T("Fc")));
+      model.m_bComputeEc = Read<bool>(pLoad, _T("ComputeEc"));
+      problem.GetConcrete().SetE(ReadNumber(pLoad, _T("Ec")));
+      EndUnit(pLoad); // HaulingProblem
    }
 
-   if ( m_GirderType == GirderType::Prismatic )
+   if (2 < modelVersion)
    {
-      m_Girder[GirderType::Nonprismatic] = m_Girder[GirderType::Prismatic];
-      m_Strands[GirderType::Nonprismatic][ModelType::Lifting] = m_Strands[GirderType::Prismatic][ModelType::Lifting];
-      m_Strands[GirderType::Nonprismatic][ModelType::Hauling] = m_Strands[GirderType::Prismatic][ModelType::Hauling];
+      auto& problem = model.m_OneEndSeatedStabilityProblem;
+      const auto version = BeginUnit(pLoad, _T("OneEndSeatedProblem"), OneEndSeatedProblemVersion);
+      loadStrands(OneEndSeated);
+      LoadCamber(pLoad, 1 < version, true, problem);
+      LoadBunkPoints(pLoad, problem);
+      model.m_Hgb = ReadNumber(pLoad, _T("Hgb")); // the same value as for hauling
+      LoadTolerances(pLoad, true, problem);
+      problem.SetYRollLiftEnd(ReadNumber(pLoad, _T("YrollLiftEnd")));
+      problem.SetLiftPlacementTolerance(ReadNumber(pLoad, _T("LiftPlacementTolerance")));
+      LoadImpact(pLoad, problem);
+      LoadLoads(pLoad, true, problem);
+      problem.SetRotationalStiffness(ReadNumber(pLoad, _T("Ktheta")));
+      problem.SetRotationalStiffnessAdjustmentFactor(ReadNumber(pLoad, _T("Kadjust")));
+      problem.SetSupportWidth(ReadNumber(pLoad, _T("Wcc")));
+      problem.SetHeightOfRollAxis(ReadNumber(pLoad, _T("Hrc")));
+      problem.SetSupportSlope(ReadNumber(pLoad, _T("CrownSlope")));
+      model.m_OneEndSeatedFrCoefficient = ReadNumber(pLoad, _T("FrCoefficient"));
+      problem.GetConcrete().SetFc(ReadNumber(pLoad, _T("Fc")));
+      model.m_bComputeEcOneEndSeated = Read<bool>(pLoad, _T("ComputeEc"));
+      problem.GetConcrete().SetE(ReadNumber(pLoad, _T("Ec")));
+      EndUnit(pLoad); // OneEndSeatedProblem
+   }
+
+   BeginUnit(pLoad, _T("LiftingCriteria"), 1.0);
+   model.m_LiftingCriteria.Load(pLoad);
+   EndUnit(pLoad); // LiftingCriteria
+
+   BeginUnit(pLoad, _T("HaulingCriteria"), 1.0);
+   model.m_HaulingCriteria.Load(pLoad);
+   EndUnit(pLoad); // HaulingCriteria
+
+   if (2 < modelVersion)
+   {
+      BeginUnit(pLoad, _T("OneEndSeatedCriteria"), 1.0);
+      model.m_OneEndSeatedCriteria.Load(pLoad);
+      EndUnit(pLoad); // OneEndSeatedCriteria
+   }
+
+   EndUnit(pLoad); // PGStable
+
+   // The file has only one type of girder. The other one starts with the same data.
+   if (model.m_GirderType == Prismatic)
+   {
+      model.m_Girder[Nonprismatic] = girder;
+      model.m_Strands[Nonprismatic][Lifting] = strands[Lifting];
+      model.m_Strands[Nonprismatic][Hauling] = strands[Hauling];
    }
    else
    {
-      m_Girder[GirderType::Prismatic] = m_Girder[GirderType::Nonprismatic];
-
-      Float64 L = m_Girder[GirderType::Nonprismatic].GetSectionLength(0);
-      Float64 Ag,Ixx,Iyy,Ixy,Xleft,Ytop,Hg,Wtf,Wbf;
-      m_Girder[GirderType::Nonprismatic].GetSectionProperties(0,WBFL::Stability::Section::Start,&Ag,&Ixx,&Iyy,&Ixy,&Xleft,&Ytop,&Hg,&Wtf,&Wbf);
-
-      m_Girder[GirderType::Prismatic].ClearSections();
-      m_Girder[GirderType::Prismatic].AddSection(L,Ag,Ixx,Iyy,Ixy,Xleft,Ytop,Hg,Wtf,Wbf);
+      const auto s = GetFace(girder, 0, Section::Start);
+      auto& prismatic = model.m_Girder[Prismatic];
+      prismatic = girder;
+      prismatic.ClearSections();
+      prismatic.AddSection(girder.GetSectionLength(0), s.Ag, s.Ixx, s.Iyy, s.Ixy, s.Xleft, s.Ytop, s.Hg, s.Wtf, s.Wbf);
    }
 
-   return S_OK;
+   *this = std::move(model);
+   return unitMode;
 }

@@ -164,6 +164,7 @@ xcopy /y /d "$(ARPDIR)\WBFL\Apache\XALANCPKG-112-324-X64-VC143\bin\XalanMessages
     <ClCompile Include="GenComp.cpp" />
     <ClCompile Include="GenComp_Version_2.0.cxx" />
     <ClCompile Include="Helpers.cpp" />
+    <ClCompile Include="XmlFile.cpp" />
     <ClCompile Include="stdafx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
@@ -179,6 +180,7 @@ xcopy /y /d "$(ARPDIR)\WBFL\Apache\XALANCPKG-112-324-X64-VC143\bin\XalanMessages
     <ClInclude Include="Helpers.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="stdafx.h" />
+    <ClInclude Include="XmlFile.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="BEToolboxXML.rc" />

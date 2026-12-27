@@ -32,9 +32,9 @@
 
 IMPLEMENT_DYNAMIC(CCurvelReportWizard, CPropertySheet)
 
-CCurvelReportWizard::CCurvelReportWizard(const std::shared_ptr<CCurvelReportSpecification>& pRptSpec, CWnd* pParentWnd, UINT iSelectPage)
+CCurvelReportWizard::CCurvelReportWizard(const CurvelModel& model, CWnd* pParentWnd, UINT iSelectPage)
 	:CPropertySheet(_T(""), pParentWnd, iSelectPage),
-   m_pRptSpec(pRptSpec)
+   m_Model(model)
 {
    Init();
 }
@@ -119,9 +119,11 @@ BOOL CCurvelReportWizard::OnInitDialog()
    return bResult;
 }
 
-void CCurvelReportWizard::UpdateReportSpecification(std::shared_ptr<CCurvelReportSpecification>& pRptSpec)
+CurvelModel CCurvelReportWizard::GetModel() const
 {
-   m_Step1.UpdateReportSpecification(pRptSpec);
-   m_Step2.UpdateReportSpecification(pRptSpec);
-   m_Step3.UpdateReportSpecification(pRptSpec);
+   CurvelModel model(m_Model);
+   m_Step1.UpdateModel(model);
+   m_Step2.UpdateModel(model);
+   m_Step3.UpdateModel(model);
+   return model;
 }

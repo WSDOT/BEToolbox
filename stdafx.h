@@ -67,7 +67,6 @@
 #include <WBFLCogo.h>
 #include <WBFLAtlExt.h>
 
-#include "BEToolboxTypes.h"
 #include "BEToolboxColors.h"
 #include "BEToolboxVersion.h"
 

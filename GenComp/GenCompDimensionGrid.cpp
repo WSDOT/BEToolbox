@@ -26,7 +26,7 @@
 #include "stdafx.h"
 #include "GenCompDimensionGrid.h"
 #include <EAF\EAFUtilities.h>
-#include <System\Tokenizer.h>
+#include <EAF\EAFApp.h>
 
 //GRID_IMPLEMENT_REGISTER(CGenCompDimensionGrid, CS_DBLCLKS, 0, 0, 0);
 
@@ -48,52 +48,60 @@ BEGIN_MESSAGE_MAP(CGenCompDimensionGrid, CGXGridWnd)
 	//}}AFX_MSG_MAP
 END_MESSAGE_MAP()
 
-void CGenCompDimensionGrid::DoDataExchange(CDataExchange* pDX)
+void CGenCompDimensionGrid::Fill(const std::vector<GenCompPoint>& points)
 {
-   CGenCompDoc* pDoc = (CGenCompDoc*)EAFGetDocument();
-   if ( pDX->m_bSaveAndValidate )
-   {
-      std::vector<std::pair<Float64,Float64>> points;
-      ROWCOL nRows = GetRowCount();
-      for ( ROWCOL row = 0; row < nRows; row++ )
-      {
-         Float64 x,y;
-         GetPoint(row+1,x,y);
-         points.emplace_back(x,y);
-      }
+   // The rows are replaced, so an edit that isn't finished and the undo list no longer have a meaning.
+   // An undo would bring back values in the old units.
+   TransferCurrentCell(FALSE);
+   GetParam()->EnableUndo(FALSE);
 
-      if ( m_bPrimaryPoints )
-      {
-         pDoc->ClearPrimaryPoints();
-         pDoc->AddPrimaryPoints(points);
-      }
-      else
-      {
-         pDoc->ClearSecondaryPoints();
-         pDoc->AddSecondaryPoints(points);
-      }
-   }
-   else
-   {
-      if ( 0 < GetRowCount() )
-         RemoveRows(1,GetRowCount());
+   if (0 < GetRowCount())
+      RemoveRows(1, GetRowCount());
 
-      const std::vector<std::pair<Float64,Float64>>& points(m_bPrimaryPoints ? pDoc->GetPrimaryPoints() : pDoc->GetSecondaryPoints());
-      std::vector<std::pair<Float64,Float64>>::const_iterator iter(points.begin());
-      std::vector<std::pair<Float64,Float64>>::const_iterator end(points.end());
-      for ( ; iter != end; iter++ )
+   UpdateColumnHeaders();
+
+   for (const auto& point : points)
+      InsertRow(point);
+
+   GetParam()->EmptyUndoList();
+   GetParam()->EnableUndo(TRUE);
+}
+
+bool CGenCompDimensionGrid::ReadPoints(std::vector<GenCompPoint>& points)
+{
+   // Finish the edit in the current cell. If its value isn't right, OnValidateCell has said why and the grid shows it.
+   if (!TransferCurrentCell())
+      return false;
+
+   const auto& unit = EAFGetApp()->GetDisplayUnits()->ComponentDim.UnitOfMeasure;
+
+   // Check every cell. Cells that were pasted don't go through OnValidateCell.
+   points.clear();
+   for (ROWCOL row = 1; row <= GetRowCount(); row++)
+   {
+      GenCompPoint point;
+      for (ROWCOL col = 1; col <= 2; col++)
       {
-         InsertRow(iter->first,iter->second);
+         if (!GenCompGrid::ParseText(GetCellValue(row, col), unit, col == 1 ? point.X : point.Y))
+         {
+            CString strMsg;
+            strMsg.Format(_T("%s, point %d: %s must be a number"), m_strName.GetString(), (int)row, col == 1 ? _T("X") : _T("Y"));
+            AfxMessageBox(strMsg, MB_OK | MB_ICONEXCLAMATION);
+            SetCurrentCell(row, col, GX_SCROLLINVIEW | GX_DISPLAYEDITWND);
+            return false;
+         }
       }
+      points.push_back(point);
    }
+   return true;
 }
 
 /////////////////////////////////////////////////////////////////////////////
 // CGenCompDimensionGrid message handlers
 
-void CGenCompDimensionGrid::CustomInit(bool bPrimaryPoints)
+void CGenCompDimensionGrid::CustomInit(LPCTSTR lpszName)
 {
-   m_bPrimaryPoints = bPrimaryPoints;
+   m_strName = lpszName;
 
    // Initialize the grid. For CWnd based grids this call is // 
    // essential. For view based grids this initialization is done 
@@ -133,13 +141,12 @@ void CGenCompDimensionGrid::CustomInit(bool bPrimaryPoints)
 //   EnableIntelliMouse();
 }
 
-void CGenCompDimensionGrid::AddPoint()
+void CGenCompDimensionGrid::AddPoint(const GenCompPoint& point)
 {
-   InsertRow(0.0,0.0);
-
-   UpdateData(TRUE);
-   CGenCompDoc* pDoc = (CGenCompDoc*)EAFGetDocument();
-   pDoc->UpdateAllViews(nullptr,0,nullptr);
+   const BOOL bUndo = GetParam()->IsEnableUndo();
+   GetParam()->EnableUndo(FALSE);
+   InsertRow(point);
+   GetParam()->EnableUndo(bUndo);
 }
 
 BOOL CGenCompDimensionGrid::ArePointsSelected()
@@ -155,58 +162,32 @@ BOOL CGenCompDimensionGrid::ArePointsSelected()
 
 void CGenCompDimensionGrid::RemoveSelectedPoints()
 {
-	CGXRangeList* pSelList = GetParam()->GetRangeList();
-	if (pSelList->IsAnyCellFromCol(0) && pSelList->GetCount() == 1)
-	{
-		CGXRange range = pSelList->GetHead();
-		range.ExpandRange(1, 0, GetRowCount(), 0);
-		RemoveRows(range.top, range.bottom);
-	}
+   if (!ArePointsSelected())
+      return;
 
-   UpdateData(TRUE);
-   CGenCompDoc* pDoc = (CGenCompDoc*)EAFGetDocument();
-   pDoc->UpdateAllViews(nullptr,0,nullptr);
+   CGXRange range = GetParam()->GetRangeList()->GetHead();
+   range.ExpandRange(1, 0, GetRowCount(), 0);
+
+   // an edit in a row that is removed is lost with the row, right or wrong
+   ROWCOL row, col;
+   if (GetCurrentCell(row, col) && range.top <= row && row <= range.bottom)
+      TransferCurrentCell(FALSE);
+
+   RemoveRows(range.top, range.bottom);
 }
 
-void CGenCompDimensionGrid::GetPoint(ROWCOL row,Float64& x,Float64 &y)
+void CGenCompDimensionGrid::InsertRow(const GenCompPoint& point)
 {
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
+   const auto& unit = EAFGetApp()->GetDisplayUnits()->ComponentDim.UnitOfMeasure;
 
-   CString strValue;
-   Float64 value;
-   strValue = GetCellValue(row,1);
-   WBFL::System::Tokenizer::ParseDouble(strValue, &value);
-   x = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
+   const ROWCOL nRow = GetRowCount() + 1;
+   InsertRows(nRow, 1);
 
-   strValue = GetCellValue(row,2);
-   WBFL::System::Tokenizer::ParseDouble(strValue, &value);
-   y = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-}
+   SetStyleRange(CGXRange(nRow, 1), CGXStyle().SetValue(GenCompGrid::GetText(point.X, unit).c_str()).SetValueType(GX_VT_NUMERIC));
+   SetStyleRange(CGXRange(nRow, 2), CGXStyle().SetValue(GenCompGrid::GetText(point.Y, unit).c_str()).SetValueType(GX_VT_NUMERIC));
 
-void CGenCompDimensionGrid::InsertRow(Float64 x,Float64 y)
-{
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
-
-   GetParam()->EnableUndo(FALSE);
-	ROWCOL nRow = GetRowCount()+1;
-
-	InsertRows(nRow, 1);
-
-   ROWCOL col = 1;
-	SetStyleRange(CGXRange(nRow,col++), CGXStyle()
-      .SetValue(WBFL::Units::ConvertFromSysUnits(x,pDispUnits->ComponentDim.UnitOfMeasure))
-         );
-
-	SetStyleRange(CGXRange(nRow,col++), CGXStyle()
-      .SetValue(WBFL::Units::ConvertFromSysUnits(y,pDispUnits->ComponentDim.UnitOfMeasure))
-         );
-
-   SetCurrentCell(nRow, GetLeftCol(), GX_SCROLLINVIEW|GX_DISPLAYEDITWND);
-	Invalidate();
-
-   GetParam()->EnableUndo(TRUE);
+   SetCurrentCell(nRow, GetLeftCol(), GX_SCROLLINVIEW | GX_DISPLAYEDITWND);
+   Invalidate();
 }
 
 CString CGenCompDimensionGrid::GetCellValue(ROWCOL nRow, ROWCOL nCol)
@@ -225,55 +206,17 @@ CString CGenCompDimensionGrid::GetCellValue(ROWCOL nRow, ROWCOL nCol)
 // validate input
 BOOL CGenCompDimensionGrid::OnValidateCell(ROWCOL nRow, ROWCOL nCol)
 {
-	//CString s;
-	//CGXControl* pControl = GetControl(nRow, nCol);
-	//pControl->GetCurrentText(s);
+   CString s;
+   GetControl(nRow, nCol)->GetCurrentText(s);
 
- //  if ( s.IsEmpty() )
- //  {
- //     SetWarningText(_T("Value must be a number"));
- //     return FALSE;
- //  }
-
- //  Float64 d;
- //  if ( !WBFL::System::Tokenizer::ParseDouble(s,&d) )
- //  {
- //     SetWarningText(_T("Value must be a number"));
- //     return FALSE;
- //  }
-
-	return CGXGridWnd::OnValidateCell(nRow, nCol);
-}
-   
-void CGenCompDimensionGrid::OnModifyCell(ROWCOL nRow,ROWCOL nCol)
-{
-   CGXGridWnd::OnModifyCell(nRow,nCol);
-
-	//CString s;
-	//CGXControl* pControl = GetControl(nRow, nCol);
-	//pControl->GetCurrentText(s);
-
- //  Float64 d;
- //  if ( WBFL::System::Tokenizer::ParseDouble(s,&d) )
- //  {
- //     CGenCompDoc* pDoc = (CGenCompDoc*)EAFGetDocument();
- //     pDoc->UpdateAllViews(nullptr,0,nullptr);
- //  }
-
- //  SetCurrentCell(nRow, nCol, GX_SCROLLINVIEW|GX_DISPLAYEDITWND);
-}
-
-void CGenCompDimensionGrid::OnUnitsModeChanged()
-{
-   ROWCOL nRows = GetRowCount();
-   if ( 0 < nRows )
+   Float64 value;
+   if (0 < nCol && !GenCompGrid::ParseText(s, EAFGetApp()->GetDisplayUnits()->ComponentDim.UnitOfMeasure, value))
    {
-      CGXRange range(1, 0, GetRowCount(), 0);
-      RemoveRows(range.top, range.bottom);
+      SetWarningText(_T("The value must be a number"));
+      return FALSE;
    }
 
-   UpdateColumnHeaders();
-   UpdateData(FALSE);
+	return CGXGridWnd::OnValidateCell(nRow, nCol);
 }
 
 void CGenCompDimensionGrid::UpdateColumnHeaders()

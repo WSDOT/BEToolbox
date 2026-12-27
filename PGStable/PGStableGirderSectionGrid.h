@@ -22,96 +22,32 @@
 
 #pragma once
 
-// PGStableGirderSectionGrid.h : header file
-//
+#include "PGStableGrid.h"
 
-struct StressPoints
+/// The sections of a nonprismatic girder. A section has two rows: its start and its end.
+class CPGStableGirderSectionGrid : public CPGStableValueGrid<WBFL::Stability::Girder>
 {
-   WBFL::Stability::Point pntTL[2];
-   WBFL::Stability::Point pntTR[2];
-   WBFL::Stability::Point pntBL[2];
-   WBFL::Stability::Point pntBR[2];
-};
-
-/////////////////////////////////////////////////////////////////////////////
-// CPGStableGirderSectionGrid window
-
-class CPGStableGirderSectionGrid : public CGXGridWnd
-{
-	//GRID_DECLARE_REGISTER()
-// Construction
 public:
-	CPGStableGirderSectionGrid();
+   CPGStableGirderSectionGrid();
 
-// Attributes
-public:
+   /// If true, the user enters the stress points. If false, the grid shows the ones that the stability library computes. The
+   /// user's points come back when the user changes the choice again, if the girder still has the same number of sections.
+   void DefineStressPoints(bool bDefine);
 
-// Operations
-public:
-   void DoDataExchange(CDataExchange* pDX);
-
-   std::vector<std::pair<Float64,Float64>> GetGirderProfile();
-
-
-// Overrides
-	// ClassWizard generated virtual function overrides
-	//{{AFX_VIRTUAL(CPGStableGirderSectionGrid)
-	//}}AFX_VIRTUAL
-
-// Implementation
-public:
-	virtual ~CPGStableGirderSectionGrid();
-
-	// Generated message map functions
 protected:
-	//{{AFX_MSG(CPGStableGirderSectionGrid)
-		// NOTE - the ClassWizard will add and remove member functions here.
-	//}}AFX_MSG
-	DECLARE_MESSAGE_MAP()
-
-   void InsertGirderSection(Float64 Length,Float64 Ag,Float64 Ixx,Float64 Iyy,Float64 Ixy,Float64 Xleft,Float64 Ytop,Float64 Hg,Float64 Wtf,Float64 Wbf,const WBFL::Stability::Point& pntTL,const WBFL::Stability::Point& pntTR,const WBFL::Stability::Point& pntBL,const WBFL::Stability::Point& pntBR);
-   void SetStressPoints(ROWCOL row, const WBFL::Stability::Point& pntTL, const WBFL::Stability::Point& pntTR, const WBFL::Stability::Point& pntBL, const WBFL::Stability::Point& pntBR);
-
-   // virtual overrides for grid
-   virtual BOOL OnValidateCell(ROWCOL nRow, ROWCOL nCol) override;
-   virtual void OnModifyCell(ROWCOL nRow,ROWCOL nCol) override;
+   virtual PGStableGridText::Rows GetDefaultItem() const override;
+   virtual void PrepareNewItem(PGStableGridText::Rows& item) const override;
+   virtual std::optional<PGStableGridText::RowError> FindError(const PGStableGridText::Rows& rows) const override;
+   virtual std::_tstring GetRowHeading(IndexType row) const override;
+   virtual bool IsCellUsed(IndexType row, IndexType column) const override;
+   virtual void OnRowsChanged() override;
+   virtual BOOL OnEndEditing(ROWCOL nRow, ROWCOL nCol) override;
    virtual BOOL OnLButtonClickedRowCol(ROWCOL nRow, ROWCOL nCol, UINT nFlags, CPoint pt) override;
+   virtual void FromRows(const PGStableGridText::Rows& rows, WBFL::Stability::Girder& girder) const override;
 
-   void UpdateColumnHeaders();
+private:
+   bool m_bDefineStressPoints = false;
+   PGStableGridText::Rows m_UserStressPoints; ///< rows with the stress points that the user entered
 
-   // get a cell value whether is is selected or not
-   CString GetCellValue(ROWCOL nRow, ROWCOL nCol);
-
-   void SelectRow(ROWCOL nRow);
-
-public:
-   // custom stuff for grid
-   void CustomInit();
-   void AddGirderSection();
-
-   void GetGirderSection(ROWCOL row,Float64* pL,Float64* pAg,Float64* pIxx,Float64* pIyy,Float64* pIxy,Float64* pXcg,Float64* pYcg,Float64* pHg,Float64* pWtop,Float64* pWbot, WBFL::Stability::Point* pntTL, WBFL::Stability::Point* pntTR, WBFL::Stability::Point* pntBL, WBFL::Stability::Point* pntBR);
-   void RemoveSelectedGirderSections();
-   BOOL AreGirderSectionsSelected();
-
-   void FillGrid(const WBFL::Stability::Girder& girder);
-   void GetGirderSections(WBFL::Stability::Girder& girder);
-
-   Float64 GetGirderLength();
-
-   std::vector<StressPoints> GetStressPoints();
-   void SetStressPoints(const std::vector<StressPoints>& vStressPoints);
-
-   void EnableStressPoints(BOOL bEnable);
-   void ComputeStressPoints();
-
-   void OnUnitsChanged();
-
-#if defined _DEBUG
-   void AssertValid() const;
-#endif
+   void ShowComputedStressPoints();
 };
-
-/////////////////////////////////////////////////////////////////////////////
-
-//{{AFX_INSERT_LOCATION}}
-// Microsoft Developer Studio will insert additional declarations immediately before the previous line.

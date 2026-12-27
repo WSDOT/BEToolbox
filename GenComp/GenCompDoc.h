@@ -25,9 +25,7 @@
 // CGenCompDoc document
 #include "..\BEToolboxDoc.h"
 #include <ReportManager\ReportManager.h>
-#include <GenComp.h>
-#include <GeomModel/Polygon.h>
-#include <GeomModel/Section.h>
+#include "GenCompModel.h"
 
 class CGenCompDoc : public CBEToolboxDoc
 {
@@ -39,24 +37,10 @@ public:
 
    virtual CString GetToolbarSectionName() override;
 
-   void Clear();
+   const GenCompModel& GetModel() const { return m_Model; }
 
-   void SetModularRatio(Float64 n);
-   Float64 GetModularRatio() const;
-
-   void ClearPrimaryPoints();
-   void AddPrimaryPoint(Float64 x,Float64 y);
-   void AddPrimaryPoints(const std::vector<std::pair<Float64,Float64>>& points);
-   std::vector<std::pair<Float64,Float64>> GetPrimaryPoints() const;
-
-   void ClearSecondaryPoints();
-   void AddSecondaryPoint(Float64 x,Float64 y);
-   void AddSecondaryPoints(const std::vector<std::pair<Float64,Float64>>& points);
-   std::vector<std::pair<Float64,Float64>> GetSecondaryPoints() const;
-
-   WBFL::Geometry::Polygon GetPrimaryShape() const;
-   WBFL::Geometry::Section GetCompositeSection() const;
-
+   /// Changes the model and updates the report. Does nothing if it is the same.
+   void SetModel(const GenCompModel& model);
 
 #ifdef _DEBUG
 	virtual void AssertValid() const override;
@@ -78,8 +62,7 @@ protected:
 
    virtual void OnOldFormat(LPCTSTR lpszPathName) override;
 
-   std::unique_ptr<GenComp> m_GenCompXML;
-   WBFL::Units::DynamicUnitTypeManager m_DocUnitManager;
+   GenCompModel m_Model;
 
    afx_msg void OnHelpFinder();
    DECLARE_MESSAGE_MAP()

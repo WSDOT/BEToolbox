@@ -118,6 +118,10 @@ LRESULT CCurvelReportWizardStep2::OnWizardNext()
 
 LRESULT CCurvelReportWizardStep2::OnWizardBack()
 {
+   // The page is filled again when the user comes back to it. Without this, what was typed is lost.
+   if ( !UpdateData() )
+      return -1;
+
    CCurvelReportWizard* pParent = (CCurvelReportWizard*)GetParent();
    return pParent->GetBackPage();
 
@@ -137,8 +141,7 @@ BOOL CCurvelReportWizardStep2::OnInitDialog()
    SetIcon(hIcon,FALSE);
 
    CCurvelReportWizard* pParent = (CCurvelReportWizard*)GetParent();
-   if ( pParent->m_pRptSpec )
-      InitFromRptSpec();
+   InitFromModel(pParent->m_Model);
 
    CPropertyPage::OnInitDialog();
 
@@ -148,31 +151,24 @@ BOOL CCurvelReportWizardStep2::OnInitDialog()
    // EXCEPTION: OCX Property Pages should return FALSE
 }
 
-void CCurvelReportWizardStep2::InitFromRptSpec()
+void CCurvelReportWizardStep2::InitFromModel(const CurvelModel& model)
 {
-   CCurvelReportWizard* pParent = (CCurvelReportWizard*)GetParent();
-   m_bCorrectForSuperelevation = pParent->m_pRptSpec->CorrectForSuperelevation();
-   m_ProfileGradeOffset        = pParent->m_pRptSpec->GetProfileGradeOffset();
-   m_SuperelevationPoint[0]    = pParent->m_pRptSpec->GetSuperelevationPoint(0);
-   m_SuperelevationPoint[1]    = pParent->m_pRptSpec->GetSuperelevationPoint(1);
-   m_SuperelevationPoint[2]    = pParent->m_pRptSpec->GetSuperelevationPoint(2);
+   m_bCorrectForSuperelevation = model.bCorrectForSuperelevation;
+   m_ProfileGradeOffset = model.ProfileGradeOffset;
+   m_SuperelevationPoint = model.Superelevation;
 }
 
-bool CCurvelReportWizardStep2::CorrectForSuperelevation()
+bool CCurvelReportWizardStep2::CorrectForSuperelevation() const
 {
    return m_bCorrectForSuperelevation;
 }
 
-void CCurvelReportWizardStep2::UpdateReportSpecification(std::shared_ptr<CCurvelReportSpecification>& pRptSpec)
+void CCurvelReportWizardStep2::UpdateModel(CurvelModel& model) const
 {
-   pRptSpec->CorrectForSuperelevation(m_bCorrectForSuperelevation);
-   if ( m_bCorrectForSuperelevation )
-   {
-      pRptSpec->SetProfileGradeOffset(m_ProfileGradeOffset);
-      pRptSpec->SetSuperelevationPoint(0,m_SuperelevationPoint[0]);
-      pRptSpec->SetSuperelevationPoint(1,m_SuperelevationPoint[1]);
-      pRptSpec->SetSuperelevationPoint(2,m_SuperelevationPoint[2]);
-   }
+   // a file doesn't have the values if they aren't used
+   model.bCorrectForSuperelevation = m_bCorrectForSuperelevation;
+   model.ProfileGradeOffset = m_bCorrectForSuperelevation ? m_ProfileGradeOffset : 0.0;
+   model.Superelevation = m_bCorrectForSuperelevation ? m_SuperelevationPoint : CurvelModel::GetDefaultSuperelevation();
 }
 
 void CCurvelReportWizardStep2::OnHelp()

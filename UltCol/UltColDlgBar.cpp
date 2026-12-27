@@ -51,6 +51,32 @@ END_MESSAGE_MAP()
 
 
 
+void CUltColDlgBar::SetModel(const CUltColModel& model)
+{
+   m_Diameter = model.Column.GetDiameter();
+   m_Cover = model.Column.GetCover();
+   m_As = model.Column.GetAs();
+   m_Fc = model.Column.GetFc();
+   m_Fy = model.Column.GetFy();
+   m_Es = model.Column.GetEs();
+   m_ecl = model.CompressionStrainLimit;
+   m_etl = model.TensionStrainLimit;
+}
+
+CUltColModel CUltColDlgBar::GetModel() const
+{
+   CUltColModel model;
+   model.Column.SetDiameter(m_Diameter);
+   model.Column.SetCover(m_Cover);
+   model.Column.SetAs(m_As);
+   model.Column.SetFc(m_Fc);
+   model.Column.SetFy(m_Fy);
+   model.Column.SetEs(m_Es);
+   model.CompressionStrainLimit = m_ecl;
+   model.TensionStrainLimit = m_etl;
+   return model;
+}
+
 void CUltColDlgBar::DoDataExchange(CDataExchange* pDX)
 {
    CDialogBar::DoDataExchange(pDX);
@@ -62,11 +88,27 @@ void CUltColDlgBar::DoDataExchange(CDataExchange* pDX)
    DDX_Radio(pDX,IDC_US,i);
 
    DDX_UnitValueAndTag(pDX,IDC_DIAMETER,IDC_DIAMETER_UNIT,m_Diameter,pDispUnits->ComponentDim);
+   DDV_GreaterThanZero(pDX, IDC_DIAMETER, m_Diameter);
    DDX_UnitValueAndTag(pDX,IDC_FC,      IDC_FC_UNIT,      m_Fc,      pDispUnits->Stress);
+   DDV_GreaterThanZero(pDX, IDC_FC, m_Fc);
    DDX_UnitValueAndTag(pDX,IDC_COVER,   IDC_COVER_UNIT,   m_Cover,   pDispUnits->ComponentDim);
+   DDV_UnitValueZeroOrMore(pDX, IDC_COVER, m_Cover, pDispUnits->ComponentDim);
    DDX_UnitValueAndTag(pDX,IDC_AS,      IDC_AS_UNIT,      m_As,      pDispUnits->Area);
+   DDV_UnitValueZeroOrMore(pDX, IDC_AS, m_As, pDispUnits->Area);
    DDX_UnitValueAndTag(pDX,IDC_ES,      IDC_ES_UNIT,      m_Es,      pDispUnits->Stress);
+   DDV_GreaterThanZero(pDX, IDC_ES, m_Es);
    DDX_UnitValueAndTag(pDX,IDC_FY,      IDC_FY_UNIT,      m_Fy,      pDispUnits->Stress);
+   DDV_GreaterThanZero(pDX, IDC_FY, m_Fy);
    DDX_Text(pDX, IDC_ECL, m_ecl);
    DDX_Text(pDX, IDC_ETL, m_etl);
+
+   if (pDX->m_bSaveAndValidate)
+   {
+      // each value is good, now check them together
+      if (auto error = GetModel().FindError())
+      {
+         AfxMessageBox(error->c_str(), MB_OK | MB_ICONEXCLAMATION);
+         pDX->Fail();
+      }
+   }
 }

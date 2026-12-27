@@ -31,11 +31,8 @@ class CGenCompChildFrame :
 public:
 	DECLARE_DYNCREATE(CGenCompChildFrame)
 
-   void SetUnitsMode(WBFL::EAF::UnitMode um);
-   void UpdateUnitsDisplayMode();
-
-   void UpdateData(BOOL bUpdate);
-
+   /// Shows a model in the input panel
+   void ShowModel(const GenCompModel& model);
 
 protected:
    CGenCompChildFrame(void);
@@ -44,7 +41,6 @@ protected:
    afx_msg void OnUpdate();
    afx_msg void OnUSUnits();
    afx_msg void OnSIUnits();
-   afx_msg void OnModularRatioChanged();
    afx_msg void OnAddPrimary();
    afx_msg void OnRemovePrimary();
    afx_msg void OnUpdateRemovePrimary(CCmdUI* pCmdUI);
@@ -56,7 +52,13 @@ protected:
    DECLARE_MESSAGE_MAP()
    afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);
 
-protected:
+private:
+   /// Changes the display units, and keeps what the user typed
+   void ChangeUnits(WBFL::EAF::UnitMode unitMode);
+
+   void AddPoint(std::vector<GenCompPoint> GenCompModel::* pPoints, CGenCompDimensionGrid& grid);
+   void RemovePoints(CGenCompDimensionGrid& grid);
+
    CGenCompDialogBar m_DlgBar;
 
 public:

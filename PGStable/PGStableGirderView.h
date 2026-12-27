@@ -26,6 +26,7 @@
 #include "PGStableFormView.h"
 #include "PGStablePrismaticGirder.h"
 #include "PGStableNonprismaticGirder.h"
+#include "PGStableModel.h"
 
 class CPGStableGirderView : public CPGStableFormView
 {
@@ -56,6 +57,10 @@ public:
 protected:
    CPGStablePrismaticGirder m_Prismatic;
    CPGStableNonprismaticGirder m_Nonprismatic;
+   GirderType m_ShownGirder = GirderType::Prismatic; ///< the window that has the input
+
+   CDialog& GetGirderWindow() { return m_ShownGirder == GirderType::Prismatic ? (CDialog&)m_Prismatic : (CDialog&)m_Nonprismatic; }
+   GirderType GetCheckedGirder() const { return GetCheckedRadioButton(IDC_PRISMATIC,IDC_NONPRISMATIC) == IDC_PRISMATIC ? GirderType::Prismatic : GirderType::Nonprismatic; }
 
 	DECLARE_MESSAGE_MAP()
 public:

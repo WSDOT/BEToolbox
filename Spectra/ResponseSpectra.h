@@ -22,17 +22,14 @@
 
 #pragma once
 
-#define SPECTRA_OK               0
-#define SPECTRA_INVALID_LOCATION 1
-#define SPECTRA_SITE_SPECIFIC    2
+#include "..\SpectraBuilder\SpectraValues.h"
+#include <utility>
+#include <vector>
 
+/// A design response spectrum, from the hazard map's accelerations [g] and the site factors
 class CResponseSpectra
 {
 public:
-   CResponseSpectra();
-   CResponseSpectra(const CResponseSpectra& other);
-   CResponseSpectra& operator=(const CResponseSpectra& other);
-
    void Init(Float64 PGA,Float64 Ss,Float64 S1,Float64 Fpga,Float64 Fa,Float64 Fv);
 
    Float64 GetPGA() const;
@@ -48,9 +45,9 @@ public:
    Float64 GetSd1() const;
    LPCTSTR GetSDC(SpecificationType specType) const;
    Float64 GetSa(Float64 time) const;
-   std::vector<std::pair<Float64,Float64>> GetSpectraValues(Float64 Tmax,Float64 tStep);
+   std::vector<std::pair<Float64,Float64>> GetSpectraValues(Float64 Tmax,Float64 tStep) const;
 
 protected:
-   Float64 m_PGA, m_Ss, m_S1;
-   Float64 m_Fpga, m_Fa, m_Fv;
+   Float64 m_PGA = 0, m_Ss = 0, m_S1 = 0;
+   Float64 m_Fpga = 0, m_Fa = 0, m_Fv = 0;
 };

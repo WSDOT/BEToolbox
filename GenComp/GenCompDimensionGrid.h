@@ -24,7 +24,7 @@
 
 // GenCompDimensionGrid.h : header file
 //
-#include "GenCompDoc.h"
+#include "GenCompModel.h"
 
 /////////////////////////////////////////////////////////////////////////////
 // CGenCompDimensionGrid window
@@ -41,9 +41,12 @@ public:
 
 // Operations
 public:
-   void DoDataExchange(CDataExchange* pDX);
+   /// Fills the grid, in the current display units
+   void Fill(const std::vector<GenCompPoint>& points);
 
-   void OnUnitsModeChanged();
+   /// Reads every row, including a cell that is being edited. If a cell isn't right, tells the user which one,
+   /// makes it the current cell, and returns false.
+   bool ReadPoints(std::vector<GenCompPoint>& points);
 
 // Overrides
 	// ClassWizard generated virtual function overrides
@@ -58,34 +61,29 @@ public:
 protected:
 	//{{AFX_MSG(CGenCompDimensionGrid)
 		// NOTE - the ClassWizard will add and remove member functions here.
-	afx_msg void OnEditInsertrow();
-	afx_msg void OnEditRemoverows();
-	afx_msg void OnUpdateEditRemoverows(CCmdUI* pCmdUI);
 	//}}AFX_MSG
 	DECLARE_MESSAGE_MAP()
 
-   void InsertRow(Float64 x,Float64 y);
+   void InsertRow(const GenCompPoint& point);
 
    // virtual overrides for grid
    virtual BOOL OnValidateCell(ROWCOL nRow, ROWCOL nCol) override;
-   virtual void OnModifyCell(ROWCOL nRow,ROWCOL nCol) override;
 
    void UpdateColumnHeaders();
 
-   bool m_bPrimaryPoints;
+   CString m_strName; ///< name of the shape, for messages
 
 public:
    // custom stuff for grid
-   void CustomInit(bool bPrimaryPoints);
+   void CustomInit(LPCTSTR lpszName);
    
-   void AddPoint();
+   /// Adds a row at the end
+   void AddPoint(const GenCompPoint& point);
    BOOL ArePointsSelected();
    void RemoveSelectedPoints();
 
    // get a cell value whether is is selected or not
    CString GetCellValue(ROWCOL nRow, ROWCOL nCol);
-
-   void GetPoint(ROWCOL row,Float64& x,Float64 &y);
 
 
 #if defined _DEBUG

@@ -22,11 +22,10 @@
 
 #pragma once
 
-#include "CurvelIndividualStationGrid.h"
-#include "CurvelStationRangeGrid.h"
-#include "CurvelSkewLineGrid.h"
+#include "CurvelGrid.h"
 
-class CCurvelReportSpecification;
+
+#include "CurvelModel.h"
 
 // CCurvelReportWizardStep3 dialog
 
@@ -38,7 +37,8 @@ public:
 	CCurvelReportWizardStep3();
 	virtual ~CCurvelReportWizardStep3();
 
-   void UpdateReportSpecification(std::shared_ptr<CCurvelReportSpecification>& pRptSpec);
+   /// Puts this page's values in the model
+   void UpdateModel(CurvelModel& model) const;
 
 // Dialog Data
 	enum { IDD = IDD_CURVEL_WIZ_3 };
@@ -47,23 +47,24 @@ protected:
 	virtual void DoDataExchange(CDataExchange* pDX) override;    // DDX/DDV support
    virtual BOOL PreTranslateMessage(MSG* pMsg) override;
 
-   void InitFromRptSpec();
+   void InitFromModel(const CurvelModel& model);
 
    afx_msg void OnHelp();
 
-   CCurvelIndividualStationGrid m_IndividualStationGrid;
+   CCurvelLocationGrid<IndividualStation> m_IndividualStationGrid;
    std::vector<IndividualStation> m_IndividualStations;
 
-   CCurvelStationRangeGrid m_StationRangeGrid;
+   CCurvelLocationGrid<StationRange> m_StationRangeGrid;
    std::vector<StationRange> m_StationRanges;
 
-   CCurvelSkewLineGrid m_SkewLineGrid;
+   CCurvelLocationGrid<SkewLine> m_SkewLineGrid;
    std::vector<SkewLine> m_SkewLines;
 
 	DECLARE_MESSAGE_MAP()
 public:
    virtual LRESULT OnWizardNext() override;
    virtual LRESULT OnWizardBack() override;
+   virtual BOOL OnWizardFinish() override;
    virtual BOOL OnInitDialog() override;
    virtual BOOL OnSetActive() override;
    virtual BOOL OnKillActive() override;

@@ -22,75 +22,26 @@
 
 #pragma once
 
-#include <set>
-#include "afxcmn.h"
-#include "PGStableStrands.h"
-#include "PGStableFormView.h"
+#include "PGStableReportView.h"
 
-// CPGStableLiftingView form view
-
-class CPGStableLiftingView : public CPGStableFormView
+/// Lifting the girder at two points
+class CPGStableLiftingView : public CPGStableReportView
 {
 	DECLARE_DYNCREATE(CPGStableLiftingView)
 
-protected:
-	CPGStableLiftingView();           // protected constructor used by dynamic creation
-	virtual ~CPGStableLiftingView();
-
-	CEdit	   m_ctrlEc;
-   CEdit    m_ctrlFc;
-   CString m_strUserEc;
-   void UpdateEc();
-
-   void GetMaxFpe(Float64* pFpeStraight,Float64* pFpeHarped,Float64* pFpeTemp);
-
-   CPGStableLiftingCriteria m_LiftingCriteria;
-
-
 public:
 	enum { IDD = IDD_PGSTABLELIFTINGVIEW };
-#ifdef _DEBUG
-	virtual void AssertValid() const override;
-#ifndef _WIN32_WCE
-	virtual void Dump(CDumpContext& dc) const override;
-#endif
-#endif
-
-
 
 protected:
+	CPGStableLiftingView();           // protected constructor used by dynamic creation
+
 	virtual void DoDataExchange(CDataExchange* pDX) override;    // DDX/DDV support
+   virtual void LoadCriteria() override;
+   virtual void UpdateControls() override;
 
 	DECLARE_MESSAGE_MAP()
-   virtual void OnActivateView() override;
-   virtual void OnDeactivateView() override;
-   virtual void RefreshReport() override;
-
-   virtual BOOL IsDataValid() override;
-
-   std::shared_ptr<WBFL::ReportMgr::ReportSpecification> m_pRptSpec;
-   std::shared_ptr<WBFL::ReportMgr::ReportBrowser> m_pBrowser; // this is the actual browser window that displays the report
-
-   void UpdateFpeControls();
-   void UpdateCriteriaControls();
-
-public:
-   afx_msg void OnUserEc();
-   afx_msg void OnChangeFc();
-   afx_msg void OnChange();
-   afx_msg void OnEditFpe();
-   afx_msg void OnPrint();
-   afx_msg void OnPrintDirect();
    afx_msg void OnClickedLiftingTensionMax();
-   afx_msg LRESULT OnCommandHelp(WPARAM, LPARAM lParam);
-   afx_msg void OnCmenuSelected(UINT id);
-   virtual void OnInitialUpdate();
-protected:
-   virtual void OnUpdate(CView* /*pSender*/, LPARAM /*lHint*/, CObject* /*pHint*/) override;
-public:
-   afx_msg void OnSize(UINT nType, int cx, int cy);
-   afx_msg void OnWindTypeChanged();
-   afx_msg void OnCbnSelchangeStresses();
+
+private:
+   CPGStableLiftingCriteria m_LiftingCriteria;
 };
-
-

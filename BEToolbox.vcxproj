@@ -213,6 +213,9 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="AboutDlg.cpp" />
+    <ClCompile Include="TemporaryFiles.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="BEToolboxFile.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
@@ -249,16 +252,22 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClCompile Include=".\Curvel\CurvelDocTemplate.cpp" />
     <ClCompile Include=".\Curvel\CurvelExporter.cpp" />
     <ClCompile Include=".\Curvel\CurvelImporter.cpp" />
-    <ClCompile Include=".\Curvel\CurvelIndividualStationGrid.cpp" />
-    <ClCompile Include=".\Curvel\CurvelReportSpecification.cpp" />
     <ClCompile Include=".\Curvel\CurvelReportSpecificationBuilder.cpp" />
     <ClCompile Include=".\Curvel\CurvelReportWizard.cpp" />
     <ClCompile Include=".\Curvel\CurvelReportWizardStep1.cpp" />
     <ClCompile Include=".\Curvel\CurvelReportWizardStep2.cpp" />
     <ClCompile Include=".\Curvel\CurvelReportWizardStep3.cpp" />
+    <ClCompile Include=".\Curvel\CurvelFile.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include=".\Curvel\CurvelGrid.cpp" />
+    <ClCompile Include=".\Curvel\CurvelModel.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include=".\Curvel\CurvelText.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include=".\Curvel\CurvelRptView.cpp" />
-    <ClCompile Include=".\Curvel\CurvelSkewLineGrid.cpp" />
-    <ClCompile Include=".\Curvel\CurvelStationRangeGrid.cpp" />
     <ClCompile Include=".\Curvel\CurvelTitlePageBuilder.cpp" />
     <ClCompile Include="dllmain.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -277,12 +286,21 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClCompile Include=".\GenComp\GenCompExporter.cpp" />
     <ClCompile Include=".\GenComp\GenCompRptView.cpp" />
     <ClCompile Include=".\GenComp\GenCompTitlePageBuilder.cpp" />
+    <ClCompile Include=".\GenComp\GenCompFile.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include=".\GenComp\GenCompModel.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include=".\GirComp\GirCompChapterBuilder.cpp" />
     <ClCompile Include=".\GirComp\GirCompChildFrame.cpp" />
     <ClCompile Include=".\GirComp\GirCompDimensionGrid.cpp" />
     <ClCompile Include=".\GirComp\GirCompDlgBar.cpp" />
     <ClCompile Include=".\GirComp\GirCompDoc.cpp" />
     <ClCompile Include=".\GirComp\GirCompDocTemplate.cpp" />
+    <ClCompile Include=".\GirComp\GirCompModel.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include=".\GirComp\GirCompRptView.cpp" />
     <ClCompile Include=".\GirComp\GirCompTitlePageBuilder.cpp" />
     <ClCompile Include=".\PGStable\PGStableChildFrame.cpp" />
@@ -295,24 +313,48 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClCompile Include=".\PGStable\PGStableGirderControl.cpp" />
     <ClCompile Include=".\PGStable\PGStableGirderSectionGrid.cpp" />
     <ClCompile Include=".\PGStable\PGStableGirderView.cpp" />
-    <ClCompile Include=".\PGStable\PGStableHaulingCriteria.cpp" />
+    <ClCompile Include=".\PGStable\PGStableHaulingCriteria.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include=".\PGStable\PGStableHaulingDetailsChapterBuilder.cpp" />
     <ClCompile Include=".\PGStable\PGStableHaulingSummaryChapterBuilder.cpp" />
     <ClCompile Include=".\PGStable\PGStableHaulingView.cpp" />
-    <ClCompile Include=".\PGStable\PGStableLiftingCriteria.cpp" />
+    <ClCompile Include=".\PGStable\PGStableLiftingCriteria.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include=".\PGStable\PGStableLiftingDetailsChapterBuilder.cpp" />
     <ClCompile Include=".\PGStable\PGStableLiftingSummaryChapterBuilder.cpp" />
     <ClCompile Include=".\PGStable\PGStableLiftingView.cpp" />
-    <ClCompile Include=".\PGStable\PGStableModel.cpp" />
+    <ClCompile Include=".\PGStable\PGStableFile.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include=".\PGStable\PGStableGridText.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include=".\PGStable\PGStableGrid.cpp" />
+    <ClCompile Include=".\PGStable\PGStableReportView.cpp" />
+    <ClCompile Include=".\PGStable\PGStableTruckView.cpp" />
+    <ClCompile Include=".\PGStable\PGStableModel.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include=".\PGStable\PGStableNonprismaticGirder.cpp" />
     <ClCompile Include=".\PGStable\PGStablePointLoadGrid.cpp" />
     <ClCompile Include=".\PGStable\PGStablePrismaticGirder.cpp" />
-    <ClCompile Include=".\PGStable\PGStableStrands.cpp" />
+    <ClCompile Include=".\PGStable\PGStableStrands.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include=".\PGStable\PGStableStressPointGrid.cpp" />
     <ClCompile Include=".\PGStable\PGStableTabView.cpp" />
     <ClCompile Include=".\PGStable\PGStableTitlePageBuilder.cpp" />
-    <ClCompile Include=".\Spectra\ResponseSpectra.cpp" />
-    <ClCompile Include=".\SpectraBuilder\SpectraValues.cpp" />
+    <ClCompile Include=".\Spectra\ResponseSpectra.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include=".\SpectraBuilder\SpectraValues.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include=".\Spectra\SpectraModel.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include=".\Spectra\SpectraChapterBuilder.cpp" />
     <ClCompile Include=".\Spectra\SpectraChildFrame.cpp" />
     <ClCompile Include=".\Spectra\SpectraDlgBar.cpp" />
@@ -320,9 +362,13 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClCompile Include=".\Spectra\SpectraDocTemplate.cpp" />
     <ClCompile Include=".\Spectra\SpectraRptView.cpp" />
     <ClCompile Include=".\Spectra\SpectraTitlePageBuilder.cpp" />
-    <ClCompile Include="PGStable\PgStableLongitudinalRebarData.cpp" />
+    <ClCompile Include="PGStable\PgStableLongitudinalRebarData.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="PGStable\PGStableLongRebarGrid.cpp" />
-    <ClCompile Include="PGStable\PGStableOneEndSeatedCriteria.cpp" />
+    <ClCompile Include="PGStable\PGStableOneEndSeatedCriteria.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="PGStable\PGStableOneEndSeatedDetailsChapterBuilder.cpp" />
     <ClCompile Include="PGStable\PGStableOneEndSeatedSummaryChapterBuilder.cpp" />
     <ClCompile Include="PGStable\PGStableOneEndSeatedView.cpp" />
@@ -336,6 +382,9 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClCompile Include=".\UltCol\UltColDoc.cpp" />
     <ClCompile Include=".\UltCol\UltColDocTemplate.cpp" />
     <ClCompile Include=".\UltCol\UltColTitlePageBuilder.cpp" />
+    <ClCompile Include=".\UltCol\UltColModel.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include=".\UltCol\UltColView.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -350,6 +399,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="AboutDlg.h" />
+    <ClInclude Include="TemporaryFiles.h" />
     <ClInclude Include="BEToolboxFile.h" />
     <ClInclude Include="AutoLib.h" />
     <ClInclude Include="Bearing\BearingChapterBuilder.h" />
@@ -368,7 +418,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include="BEToolboxPluginApp.h" />
     <ClInclude Include="BEToolboxStatusBar.h" />
     <ClInclude Include="BEToolboxTool.h" />
-    <ClInclude Include="BEToolboxTypes.h" />
+    <ClInclude Include="NoUndo.h" />
     <ClInclude Include="BEToolboxUtilities.h" />
     <ClInclude Include="BEToolboxVersion.h" />
     <ClInclude Include="BETResources.h" />
@@ -387,16 +437,16 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\Curvel\CurvelDocTemplate.h" />
     <ClInclude Include=".\Curvel\CurvelExporter.h" />
     <ClInclude Include=".\Curvel\CurvelImporter.h" />
-    <ClInclude Include=".\Curvel\CurvelIndividualStationGrid.h" />
-    <ClInclude Include=".\Curvel\CurvelReportSpecification.h" />
     <ClInclude Include=".\Curvel\CurvelReportSpecificationBuilder.h" />
     <ClInclude Include=".\Curvel\CurvelReportWizard.h" />
     <ClInclude Include=".\Curvel\CurvelReportWizardStep1.h" />
     <ClInclude Include=".\Curvel\CurvelReportWizardStep2.h" />
     <ClInclude Include=".\Curvel\CurvelReportWizardStep3.h" />
+    <ClInclude Include=".\Curvel\CurvelFile.h" />
+    <ClInclude Include=".\Curvel\CurvelGrid.h" />
+    <ClInclude Include=".\Curvel\CurvelModel.h" />
+    <ClInclude Include=".\Curvel\CurvelText.h" />
     <ClInclude Include=".\Curvel\CurvelRptView.h" />
-    <ClInclude Include=".\Curvel\CurvelSkewLineGrid.h" />
-    <ClInclude Include=".\Curvel\CurvelStationRangeGrid.h" />
     <ClInclude Include=".\Curvel\CurvelTitlePageBuilder.h" />
     <ClInclude Include="BEToolboxCLSID.h" />
     <ClInclude Include="dllmain.h" />
@@ -410,12 +460,15 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\GenComp\GenCompExporter.h" />
     <ClInclude Include=".\GenComp\GenCompRptView.h" />
     <ClInclude Include=".\GenComp\GenCompTitlePageBuilder.h" />
+    <ClInclude Include=".\GenComp\GenCompFile.h" />
+    <ClInclude Include=".\GenComp\GenCompModel.h" />
     <ClInclude Include=".\GirComp\GirCompChapterBuilder.h" />
     <ClInclude Include=".\GirComp\GirCompChildFrame.h" />
     <ClInclude Include=".\GirComp\GirCompDimensionGrid.h" />
     <ClInclude Include=".\GirComp\GirCompDlgBar.h" />
     <ClInclude Include=".\GirComp\GirCompDoc.h" />
     <ClInclude Include=".\GirComp\GirCompDocTemplate.h" />
+    <ClInclude Include=".\GirComp\GirCompModel.h" />
     <ClInclude Include=".\GirComp\GirCompRptView.h" />
     <ClInclude Include=".\GirComp\GirCompTitlePageBuilder.h" />
     <ClInclude Include=".\PGStable\PGStableChildFrame.h" />
@@ -436,6 +489,14 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\PGStable\PGStableLiftingDetailsChapterBuilder.h" />
     <ClInclude Include=".\PGStable\PGStableLiftingSummaryChapterBuilder.h" />
     <ClInclude Include=".\PGStable\PGStableLiftingView.h" />
+    <ClInclude Include=".\PGStable\PGStableFile.h" />
+    <ClInclude Include=".\PGStable\PGStablePersistence.h" />
+    <ClInclude Include=".\PGStable\PGStableGridText.h" />
+    <ClInclude Include=".\PGStable\PGStableGrid.h" />
+    <ClInclude Include=".\PGStable\PGStableReportView.h" />
+    <ClInclude Include=".\PGStable\PGStableTruckView.h" />
+    <ClInclude Include=".\PGStable\PGStableNumbers.h" />
+    <ClInclude Include=".\PGStable\PGStableChapter.h" />
     <ClInclude Include=".\PGStable\PGStableModel.h" />
     <ClInclude Include=".\PGStable\PGStableNonprismaticGirder.h" />
     <ClInclude Include=".\PGStable\PGStablePluginCATID.h" />
@@ -459,6 +520,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\Spectra\SpectraDlgBar.h" />
     <ClInclude Include=".\Spectra\SpectraDoc.h" />
     <ClInclude Include=".\Spectra\SpectraDocTemplate.h" />
+    <ClInclude Include=".\Spectra\SpectraModel.h" />
     <ClInclude Include=".\Spectra\SpectraRptView.h" />
     <ClInclude Include=".\Spectra\SpectraTitlePageBuilder.h" />
     <ClInclude Include="stdafx.h" />
@@ -470,6 +532,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\UltCol\UltColDoc.h" />
     <ClInclude Include=".\UltCol\UltColDocTemplate.h" />
     <ClInclude Include=".\UltCol\UltColTitlePageBuilder.h" />
+    <ClInclude Include=".\UltCol\UltColModel.h" />
     <ClInclude Include=".\UltCol\UltColView.h" />
   </ItemGroup>
   <ItemGroup>

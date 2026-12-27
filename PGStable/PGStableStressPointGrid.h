@@ -22,71 +22,18 @@
 
 #pragma once
 
-// PGStableStressPointGrid.h : header file
-//
+#include "PGStableGrid.h"
 
-/////////////////////////////////////////////////////////////////////////////
-// CPGStableStressPointGrid window
-
-class CPGStableStressPointGrid : public CGXGridWnd
+/// The four stress points of a prismatic girder. The user can't add or remove rows.
+class CPGStableStressPointGrid : public CPGStableValueGrid<PGStableGridText::StressPoints>
 {
-	//GRID_DECLARE_REGISTER()
-// Construction
 public:
    CPGStableStressPointGrid();
 
-// Attributes
-public:
+   void Enable(bool bEnable);
 
-// Operations
-public:
-   void DoDataExchange(CDataExchange* pDX);
-
-
-// Overrides
-	// ClassWizard generated virtual function overrides
-	//{{AFX_VIRTUAL(CPGStableStressPointGrid)
-	//}}AFX_VIRTUAL
-
-// Implementation
-public:
-	virtual ~CPGStableStressPointGrid();
-
-	// Generated message map functions
 protected:
-	//{{AFX_MSG(CPGStableStressPointGrid)
-		// NOTE - the ClassWizard will add and remove member functions here.
-	//}}AFX_MSG
-	DECLARE_MESSAGE_MAP()
-
-   void SetStressPoint(ROWCOL row, Float64 x, Float64 y);
-   void GetStressPoint(ROWCOL row, Float64* pX, Float64* pY);
-   Float64 GetCellValue(ROWCOL nRow, ROWCOL nCol);
-
-   void UpdateColumnHeaders();
-
-public:
-   // custom stuff for grid
-   void CustomInit();
-
-   void Enable(BOOL bEnable);
-
-   void SetTopLeft(Float64 x, Float64 y);
-   void GetTopLeft(Float64* pX, Float64* pY);
-
-   void SetTopRight(Float64 x, Float64 y);
-   void GetTopRight(Float64* pX, Float64* pY);
-
-   void SetBottomLeft(Float64 x, Float64 y);
-   void GetBottomLeft(Float64* pX, Float64* pY);
-
-   void SetBottomRight(Float64 x, Float64 y);
-   void GetBottomRight(Float64* pX, Float64* pY);
-
-   void OnUnitsChanged();
+   virtual PGStableGridText::Rows GetDefaultItem() const override;
+   virtual std::_tstring GetRowHeading(IndexType row) const override;
+   virtual void FromRows(const PGStableGridText::Rows& rows, PGStableGridText::StressPoints& values) const override;
 };
-
-/////////////////////////////////////////////////////////////////////////////
-
-//{{AFX_INSERT_LOCATION}}
-// Microsoft Developer Studio will insert additional declarations immediately before the previous line.

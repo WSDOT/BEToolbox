@@ -22,14 +22,23 @@
 
 #pragma once
 
-inline void DDX_PointLoadGrid(CDataExchange* pDX,CPGStablePointLoadGrid* pGrid,std::vector<std::pair<Float64,Float64>>& vLoads)
+#include "PGStableNumbers.h"
+
+/// Shows or reads a grid (see CPGStableValueGrid). If a cell isn't right, reading stops as in CPGStableNumbers.
+template <class Grid, class T>
+void DDX_PGStableGrid(CDataExchange* pDX, int nIDC, Grid& grid, T& values, const CPGStableNumbers& numbers)
 {
-   if ( pDX->m_bSaveAndValidate )
+   if (!pDX->m_bSaveAndValidate)
    {
-      pGrid->GetLoads(vLoads);
+      grid.SetValues(values);
    }
-   else
+   else if (!grid.GetValues(values, numbers.IsQuiet()))
    {
-      pGrid->FillGrid(vLoads);
+      if (numbers.IsQuiet())
+         AfxThrowUserException();
+
+      // the grid has told the user
+      pDX->PrepareCtrl(nIDC);
+      pDX->Fail();
    }
 }

@@ -192,111 +192,81 @@ private:
 
 
 
-void DDX_Girder(CDataExchange* pDX,WBFL::Stability::Girder& girder)
+namespace
 {
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
-
-   ATLASSERT(girder.GetSectionCount() == 1); // prismatic girders have only one section
-   IndexType sectIdx = 0;
-   Float64 Ag,Ixx,Iyy,Ixy,Xleft,Ytop,Hg,Wtf,Wbf;
-   girder.GetSectionProperties(sectIdx,WBFL::Stability::Section::Start,&Ag,&Ixx,&Iyy,&Ixy,&Xleft,&Ytop,&Hg,&Wtf,&Wbf);
-
-   Float64 L = girder.GetSectionLength(sectIdx);
-
-   Float64 precamber = girder.GetPrecamber();
-
-   Ytop *= -1; //this is in girder section coordinates, convert to Y positive down coordinates
-
-   DDX_UnitValueAndTag(pDX,IDC_HG,IDC_HG_UNIT, Hg, pDispUnits->ComponentDim);
-   DDV_UnitValueGreaterThanZero(pDX,IDC_HG,Hg,pDispUnits->ComponentDim);
-
-   DDX_UnitValueAndTag(pDX,IDC_WTF,IDC_WTF_UNIT, Wtf, pDispUnits->ComponentDim);
-   DDV_UnitValueGreaterThanZero(pDX,IDC_WTF, Wtf, pDispUnits->ComponentDim);
-
-   DDX_UnitValueAndTag(pDX,IDC_WBF,IDC_WBF_UNIT, Wbf, pDispUnits->ComponentDim);
-   DDV_UnitValueGreaterThanZero(pDX,IDC_WBF, Wbf, pDispUnits->ComponentDim);
-   
-   DDX_UnitValueAndTag(pDX,IDC_AREA,IDC_AREA_UNIT,Ag,pDispUnits->Area);
-   DDV_UnitValueGreaterThanZero(pDX,IDC_AREA,Ag,pDispUnits->Area);
-
-   DDX_UnitValueAndTag(pDX,IDC_IX,IDC_IX_UNIT,Ixx,pDispUnits->MomentOfInertia);
-   DDV_UnitValueGreaterThanZero(pDX,IDC_IX,Ixx,pDispUnits->MomentOfInertia);
-
-   DDX_UnitValueAndTag(pDX,IDC_IY,IDC_IY_UNIT,Iyy,pDispUnits->MomentOfInertia);
-   DDV_UnitValueGreaterThanZero(pDX,IDC_IY,Iyy,pDispUnits->MomentOfInertia);
-
-   DDX_UnitValueAndTag(pDX, IDC_IXY, IDC_IXY_UNIT, Ixy, pDispUnits->MomentOfInertia);
-   //DDV_UnitValueGreaterThanZero(pDX, IDC_IXY, Ixy, pDispUnits->MomentOfInertia); // can by +, -, 0
-
-   DDX_UnitValueAndTag(pDX, IDC_YTOP, IDC_YTOP_UNIT, Ytop, pDispUnits->ComponentDim);
-   DDV_UnitValueGreaterThanZero(pDX, IDC_YTOP, Ytop, pDispUnits->ComponentDim);
-
-   DDX_UnitValueAndTag(pDX, IDC_XLEFT, IDC_XLEFT_UNIT, Xleft, pDispUnits->ComponentDim);
-   DDV_UnitValueGreaterThanZero(pDX, IDC_XLEFT, Xleft, pDispUnits->ComponentDim);
-
-   DDX_UnitValueAndTag(pDX, IDC_PRECAMBER, IDC_PRECAMBER_UNIT, precamber, pDispUnits->ComponentDim);
-
-   DDX_UnitValueAndTag(pDX,IDC_L,IDC_L_UNIT,L,pDispUnits->SpanLength);
-   DDV_UnitValueGreaterThanZero(pDX,IDC_L,L,pDispUnits->SpanLength);
-
-   if ( pDX->m_bSaveAndValidate )
+   void DDX_Girder(CDataExchange* pDX, CPGStableNumbers& numbers, WBFL::Stability::Girder& girder)
    {
-      Ytop *= -1;
-      girder.ClearSections();
-      girder.AddSection(L,Ag,Ixx,Iyy,Ixy,Xleft,Ytop,Hg,Wtf,Wbf);
-      girder.SetPrecamber(precamber);
+      using Limit = CPGStableNumbers::Limit;
+      const auto& units = *EAFGetApp()->GetDisplayUnits();
+
+      CHECK(girder.GetSectionCount() == 1); // prismatic girders have only one section
+      IndexType sectIdx = 0;
+      Float64 Ag, Ixx, Iyy, Ixy, Xleft, Ytop, Hg, Wtf, Wbf;
+      girder.GetSectionProperties(sectIdx, WBFL::Stability::Section::Start, &Ag, &Ixx, &Iyy, &Ixy, &Xleft, &Ytop, &Hg, &Wtf, &Wbf);
+      Float64 L = girder.GetSectionLength(sectIdx);
+      Float64 precamber = girder.GetPrecamber();
+
+      Ytop *= -1; //this is in girder section coordinates, convert to Y positive down coordinates
+
+      numbers.UnitValue(pDX, IDC_HG, IDC_HG_UNIT, Hg, units.ComponentDim, Limit::Positive);
+      numbers.UnitValue(pDX, IDC_WTF, IDC_WTF_UNIT, Wtf, units.ComponentDim, Limit::Positive);
+      numbers.UnitValue(pDX, IDC_WBF, IDC_WBF_UNIT, Wbf, units.ComponentDim, Limit::Positive);
+      numbers.UnitValue(pDX, IDC_AREA, IDC_AREA_UNIT, Ag, units.Area, Limit::Positive);
+      numbers.UnitValue(pDX, IDC_IX, IDC_IX_UNIT, Ixx, units.MomentOfInertia, Limit::Positive);
+      numbers.UnitValue(pDX, IDC_IY, IDC_IY_UNIT, Iyy, units.MomentOfInertia, Limit::Positive);
+      numbers.UnitValue(pDX, IDC_IXY, IDC_IXY_UNIT, Ixy, units.MomentOfInertia); // can be +, -, 0
+      numbers.UnitValue(pDX, IDC_YTOP, IDC_YTOP_UNIT, Ytop, units.ComponentDim, Limit::Positive);
+      numbers.UnitValue(pDX, IDC_XLEFT, IDC_XLEFT_UNIT, Xleft, units.ComponentDim, Limit::Positive);
+      numbers.UnitValue(pDX, IDC_PRECAMBER, IDC_PRECAMBER_UNIT, precamber, units.ComponentDim);
+      numbers.UnitValue(pDX, IDC_L, IDC_L_UNIT, L, units.SpanLength, Limit::Positive);
+
+      if (pDX->m_bSaveAndValidate)
+      {
+         Ytop *= -1;
+         girder.ClearSections();
+         girder.AddSection(L, Ag, Ixx, Iyy, Ixy, Xleft, Ytop, Hg, Wtf, Wbf);
+         girder.SetPrecamber(precamber);
+      }
    }
-}
 
-void DDX_PrismaticGirderStrands(CDataExchange* pDX,CPGStableStrands& strands)
-{
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
-
-   DDX_CBEnum(pDX,IDC_PS_METHOD,strands.strandMethod);
-
-   DDX_UnitValueAndTag(pDX, IDC_EX, IDC_EX_UNIT, strands.ex, pDispUnits->ComponentDim);
-
-   DDX_UnitValueAndTag(pDX,IDC_XFER_LENGTH,IDC_XFER_LENGTH_UNIT,strands.XferLength,pDispUnits->ComponentDim);
-   DDV_UnitValueZeroOrMore(pDX,IDC_XFER_LENGTH,strands.XferLength,pDispUnits->ComponentDim);
-
-   strands.YsMeasure = BOTTOM_STRANDS;
-   strands.YtMeasure = TOP_STRANDS;
-
-   strands.Xh1 = 0;
-   strands.Xh1Measure = FRACTION;
-   strands.Yh1Measure = TOP_STRANDS;
-
-   strands.Xh2Measure = FRACTION;
-   strands.Yh2Measure = BOTTOM_STRANDS;
-
-   DDX_UnitValueAndTag(pDX,IDC_YS,IDC_YS_UNIT,strands.Ys,pDispUnits->ComponentDim);
-   DDV_UnitValueZeroOrMore(pDX,IDC_YS,strands.Ys,pDispUnits->ComponentDim);
-
-   DDX_UnitValueAndTag(pDX,IDC_YTEMP,IDC_YTEMP_UNIT,strands.Yt,pDispUnits->ComponentDim);
-   DDV_UnitValueZeroOrMore(pDX,IDC_YTEMP,strands.Yt,pDispUnits->ComponentDim);
-
-   DDX_UnitValueAndTag(pDX,IDC_YH1,IDC_YH1_UNIT,strands.Yh1,pDispUnits->ComponentDim);
-   DDV_UnitValueZeroOrMore(pDX,IDC_YH1,strands.Yh1,pDispUnits->ComponentDim);
-
-   DDX_UnitValueAndTag(pDX,IDC_YH2,IDC_YH2_UNIT,strands.Yh2,pDispUnits->ComponentDim);
-   DDV_UnitValueZeroOrMore(pDX,IDC_YH2,strands.Yh2,pDispUnits->ComponentDim);
-
-   DDX_Text(pDX,IDC_HP,strands.Xh2);
-   DDV_MinMaxDouble(pDX,strands.Xh2,0.0,0.5);
-
-   if ( pDX->m_bSaveAndValidate )
+   void DDX_PrismaticGirderStrands(CDataExchange* pDX, CPGStableNumbers& numbers, CPGStableStrands& strands)
    {
-      strands.Xh3 = 1.0 - strands.Xh2;
-      strands.Xh3Measure = FRACTION;
-      strands.Yh3 = strands.Yh2;
-      strands.Yh3Measure = strands.Yh2Measure;
+      using Limit = CPGStableNumbers::Limit;
+      const auto& units = *EAFGetApp()->GetDisplayUnits();
 
-      strands.Xh4 = 1.0;
-      strands.Xh4Measure = FRACTION;
-      strands.Yh4 = strands.Yh1;
-      strands.Yh4Measure = strands.Yh1Measure;
+      DDX_CBEnum(pDX, IDC_PS_METHOD, strands.strandMethod);
+      numbers.UnitValue(pDX, IDC_EX, IDC_EX_UNIT, strands.ex, units.ComponentDim);
+      numbers.UnitValue(pDX, IDC_XFER_LENGTH, IDC_XFER_LENGTH_UNIT, strands.XferLength, units.ComponentDim, Limit::ZeroOrMore);
+
+      strands.YsMeasure = BOTTOM_STRANDS;
+      strands.YtMeasure = TOP_STRANDS;
+
+      strands.Xh1 = 0;
+      strands.Xh1Measure = FRACTION;
+      strands.Yh1Measure = TOP_STRANDS;
+
+      strands.Xh2Measure = FRACTION;
+      strands.Yh2Measure = BOTTOM_STRANDS;
+
+      numbers.UnitValue(pDX, IDC_YS, IDC_YS_UNIT, strands.Ys, units.ComponentDim, Limit::ZeroOrMore);
+      numbers.UnitValue(pDX, IDC_YTEMP, IDC_YTEMP_UNIT, strands.Yt, units.ComponentDim, Limit::ZeroOrMore);
+      numbers.UnitValue(pDX, IDC_YH1, IDC_YH1_UNIT, strands.Yh1, units.ComponentDim, Limit::ZeroOrMore);
+      numbers.UnitValue(pDX, IDC_YH2, IDC_YH2_UNIT, strands.Yh2, units.ComponentDim, Limit::ZeroOrMore);
+      numbers.Number(pDX, IDC_HP, strands.Xh2);
+      numbers.CheckRange(pDX, IDC_HP, strands.Xh2, 0.0, 0.5, _T("Enter a number from 0 to 0.5."));
+
+      if (pDX->m_bSaveAndValidate)
+      {
+         strands.Xh3 = 1.0 - strands.Xh2;
+         strands.Xh3Measure = FRACTION;
+         strands.Yh3 = strands.Yh2;
+         strands.Yh3Measure = strands.Yh2Measure;
+
+         strands.Xh4 = 1.0;
+         strands.Xh4Measure = FRACTION;
+         strands.Yh4 = strands.Yh1;
+         strands.Yh4Measure = strands.Yh1Measure;
+      }
    }
 }
 
@@ -338,89 +308,61 @@ void CPGStablePrismaticGirder::DoDataExchange(CDataExchange* pDX)
 
 
    Float64 Cd = girder.GetDragCoefficient();
-   DDX_Text(pDX,IDC_DRAG_COEFFICIENT,Cd);
-   DDV_GreaterThanZero(pDX,IDC_DRAG_COEFFICIENT,Cd);
+   m_Numbers.Number(pDX, IDC_DRAG_COEFFICIENT, Cd, CPGStableNumbers::Limit::Positive);
 
    DDX_Control(pDX, IDC_MILD_STEEL_SELECTOR, m_cbRebar);
 
    CPGStableLongitudinalRebarData rebarData(pDoc->GetPGStableLongitudinalRebarData());
-   DDX_UnitValueAndTag(pDX, IDC_COVER_LIMIT, IDC_COVER_LIMIT_UNIT, rebarData.MaxCoverToUseHigherTensionStressLimit, pDispUnits->ComponentDim);
-   DDV_UnitValueZeroOrMore(pDX, IDC_COVER_LIMIT, rebarData.MaxCoverToUseHigherTensionStressLimit, pDispUnits->ComponentDim);
+   m_Numbers.UnitValue(pDX, IDC_COVER_LIMIT, IDC_COVER_LIMIT_UNIT, rebarData.MaxCoverToUseHigherTensionStressLimit, pDispUnits->ComponentDim, CPGStableNumbers::Limit::ZeroOrMore);
    DDX_RebarMaterial(pDX, IDC_MILD_STEEL_SELECTOR, rebarData.BarType, rebarData.BarGrade);
+   m_pPGStableLongRebarGrid->SetMaterial(rebarData.BarType, rebarData.BarGrade);
+   if (!pDX->m_bSaveAndValidate || (m_pPGStableLongRebarGrid->GetStyle() & WS_VISIBLE)) // the user can't correct a grid that is hidden
+      DDX_PGStableGrid(pDX, IDC_LONG_GRID, *m_pPGStableLongRebarGrid, rebarData.RebarRows, m_Numbers);
 
-   if (pDX->m_bSaveAndValidate)
-   {
-      CPGStableLongitudinalRebarData rebarDataGrid;
-      if (!m_pPGStableLongRebarGrid->GetRebarData(pDX, &rebarDataGrid))
-      {
-         pDX->PrepareCtrl(IDC_LONG_GRID);
-         pDX->Fail();
-      }
-
-      rebarDataGrid.BarType = rebarData.BarType;
-      rebarDataGrid.MaxCoverToUseHigherTensionStressLimit = rebarData.MaxCoverToUseHigherTensionStressLimit;
-      pDoc->SetPGStableLongitudinalRebarData(rebarDataGrid);
-   }
-   else
-   {
-      m_pPGStableLongRebarGrid->FillGrid(rebarData);
-      OnEnableDeleteRebarRow(false);
-   }
-
-   DDX_Girder(pDX,girder);
-   DDX_PrismaticGirderStrands(pDX, lifting_strands);
-   DDX_PrismaticGirderStrands(pDX, hauling_strands);
-   DDX_PrismaticGirderStrands(pDX, one_end_seated_strands);
+   DDX_Girder(pDX, m_Numbers, girder);
+   DDX_PrismaticGirderStrands(pDX, m_Numbers, lifting_strands);
+   DDX_PrismaticGirderStrands(pDX, m_Numbers, hauling_strands);
+   DDX_PrismaticGirderStrands(pDX, m_Numbers, one_end_seated_strands);
 
    int stressPointType = pDoc->GetStressPointType();
    DDX_Radio(pDX, IDC_COMPUTE_STRESS_POINTS, stressPointType);
 
-   if (pDX->m_bSaveAndValidate)
+   if (!pDX->m_bSaveAndValidate || stressPointType == DEFINE_STRESS_POINTS)
    {
-      m_pStressPointGrid->GetTopLeft(&m_pntTL.X(), &m_pntTL.Y());
-      m_pStressPointGrid->GetTopRight(&m_pntTR.X(), &m_pntTR.Y());
-      m_pStressPointGrid->GetBottomLeft(&m_pntBL.X(), &m_pntBL.Y());
-      m_pStressPointGrid->GetBottomRight(&m_pntBR.X(), &m_pntBR.Y());
-   }
-   else
-   {
-      m_pStressPointGrid->SetTopLeft(m_pntTL.X(),m_pntTL.Y());
-      m_pStressPointGrid->SetTopRight(m_pntTR.X(), m_pntTR.Y());
-      m_pStressPointGrid->SetBottomLeft(m_pntBL.X(), m_pntBL.Y());
-      m_pStressPointGrid->SetBottomRight(m_pntBR.X(), m_pntBR.Y());
+      auto stressPoints = PGStableGridText::GetStressPoints(girder);
+      DDX_PGStableGrid(pDX, IDC_STRESS_POINT_GRID, *m_pStressPointGrid, stressPoints, m_Numbers);
+      if (pDX->m_bSaveAndValidate)
+         girder.SetStressPoints(0, stressPoints[0], stressPoints[1], stressPoints[2], stressPoints[3]);
+      else
+         m_pStressPointGrid->Enable(stressPointType == DEFINE_STRESS_POINTS);
    }
 
    Float64 densityWithRebar = pDoc->GetDensityWithRebar();
    Float64 density = pDoc->GetDensity();
-
-   DDX_UnitValueAndTag(pDX,IDC_DENSITY,IDC_DENSITY_UNIT,density,pDispUnits->Density);
-   DDV_UnitValueGreaterThanZero(pDX,IDC_DENSITY,density,pDispUnits->Density);
-   DDX_UnitValueAndTag(pDX,IDC_DENSITY_WITH_REBAR,IDC_DENSITY_WITH_REBAR_UNIT,densityWithRebar,pDispUnits->Density);
-   DDV_UnitValueGreaterThanZero(pDX,IDC_DENSITY_WITH_REBAR,densityWithRebar,pDispUnits->Density);
+   m_Numbers.UnitValue(pDX, IDC_DENSITY, IDC_DENSITY_UNIT, density, pDispUnits->Density, CPGStableNumbers::Limit::Positive);
+   m_Numbers.UnitValue(pDX, IDC_DENSITY_WITH_REBAR, IDC_DENSITY_WITH_REBAR_UNIT, densityWithRebar, pDispUnits->Density, CPGStableNumbers::Limit::Positive);
 
    auto concrete_type = pDoc->GetConcreteType();
    DDX_RadioEnum(pDX, IDC_NWC, concrete_type);
 
    Float64 K1 = pDoc->GetK1();
    Float64 K2 = pDoc->GetK2();
-   DDX_Text(pDX, IDC_K1, K1);
-   DDX_Text(pDX, IDC_K2, K2);
+   m_Numbers.Number(pDX, IDC_K1, K1);
+   m_Numbers.Number(pDX, IDC_K2, K2);
 
    std::vector<std::pair<Float64,Float64>> vLoads = girder.GetAdditionalLoads();
-   DDX_PointLoadGrid(pDX,m_pPointLoadGrid.get(),vLoads);
-
+   DDX_PGStableGrid(pDX, IDC_POINT_LOAD_GRID, *m_pPointLoadGrid, vLoads, m_Numbers);
 
    if ( pDX->m_bSaveAndValidate )
    {
+      // everything was read, so now the document can change
+      pDoc->SetPGStableLongitudinalRebarData(rebarData);
+
       girder.SetAdditionalLoads(vLoads);
 
       girder.SetDragCoefficient(Cd);
 
       pDoc->SetStressPointType(stressPointType);
-      if (stressPointType == DEFINE_STRESS_POINTS)
-      {
-         girder.SetStressPoints(0, m_pntTL, m_pntTR, m_pntBL, m_pntBR);
-      }
 
       pDoc->SetGirder(strGirder);
 
@@ -444,7 +386,6 @@ void CPGStablePrismaticGirder::DoDataExchange(CDataExchange* pDX)
          bbox->get_Height(&Hg);
 
          Float64 length = girder.GetGirderLength();
-         CPGStableLongitudinalRebarData rebarData = pDoc->GetPGStableLongitudinalRebarData();
 
          std::shared_ptr<WBFL::Stability::IAlternateTensStressDataProvider> pATSP(std::make_shared<PGStableAlternateTensStressDataProvider>(pShape, length, Hg, rebarData));
          girder.SetAlternateTensStressDataProvider(pATSP);
@@ -493,7 +434,7 @@ BEGIN_MESSAGE_MAP(CPGStablePrismaticGirder, CDialog)
    ON_EN_CHANGE(IDC_WTF, &CPGStablePrismaticGirder::OnChangedStressPointDimension)
    ON_EN_CHANGE(IDC_WBF, &CPGStablePrismaticGirder::OnChangedStressPointDimension)
    ON_EN_CHANGE(IDC_YTOP, &CPGStablePrismaticGirder::OnChangedStressPointDimension)
-   ON_WM_SHOWWINDOW()
+   ON_EN_CHANGE(IDC_XLEFT, &CPGStablePrismaticGirder::OnChangedStressPointDimension)
    ON_BN_CLICKED(IDC_REMOVE_REBAR_ROW, OnRemoveRebarRows)
 END_MESSAGE_MAP()
 
@@ -544,25 +485,6 @@ BOOL CPGStablePrismaticGirder::OnInitDialog()
       }
    }
 
-   const WBFL::Stability::Girder& girder = pDoc->GetGirder(GirderType::Prismatic);
-   IndexType sectIdx = 0;
-   Float64 Ag, Ixx, Iyy, Ixy, Xleft, Ytop, Hg, Wtf, Wbf;
-   girder.GetSectionProperties(sectIdx, WBFL::Stability::Section::Start, &Ag, &Ixx, &Iyy, &Ixy, &Xleft, &Ytop, &Hg, &Wtf, &Wbf);
-   Ytop *= -1; //this is in girder section coordinates, convert to Y positive down coordinates
-
-   if (pDoc->GetStressPointType() == COMPUTE_STRESS_POINTS)
-   {
-      InitStressPoints(Wtf, Wbf, Ytop, Hg);
-   }
-   else
-   {
-      girder.GetStressPoints(sectIdx, WBFL::Stability::Section::Start, &m_pntTL, &m_pntTR, &m_pntBL, &m_pntBR);
-   }
-   m_pntTLCache = m_pntTL;
-   m_pntTRCache = m_pntTR;
-   m_pntBLCache = m_pntBL;
-   m_pntBRCache = m_pntBR;
-
    CDialog::OnInitDialog();
 
    OnPSMethodChanged();
@@ -577,12 +499,12 @@ BOOL CPGStablePrismaticGirder::OnInitDialog()
 void CPGStablePrismaticGirder::OnAddPointLoad()
 {
    // TODO: Add your control notification handler code here
-   m_pPointLoadGrid->AddLoad();
+   m_pPointLoadGrid->AddItem();
 }
 
 void CPGStablePrismaticGirder::OnRemovePointLoad()
 {
-   m_pPointLoadGrid->RemoveSelectedLoads();
+   m_pPointLoadGrid->RemoveSelectedItems();
 }
 
 void CPGStablePrismaticGirder::OnUpdateRemove(CCmdUI* pCmdUI)
@@ -590,11 +512,16 @@ void CPGStablePrismaticGirder::OnUpdateRemove(CCmdUI* pCmdUI)
    pCmdUI->Enable(AreLoadsSelected() ? TRUE : FALSE);
 }
 
+BOOL CPGStablePrismaticGirder::IsDataValid()
+{
+   return UpdateData(TRUE);
+}
+
 BOOL CPGStablePrismaticGirder::AreLoadsSelected()
 {
    if ( m_pPointLoadGrid )
    {
-      return m_pPointLoadGrid->AreLoadsSelected();
+      return m_pPointLoadGrid->AreItemsSelected();
    }
    else
    {
@@ -660,17 +587,39 @@ void CPGStablePrismaticGirder::OnPSMethodChanged()
    GetDlgItem(IDC_EX_UNIT)->ShowWindow(show);
 }
 
+bool CPGStablePrismaticGirder::TryReadGirder(WBFL::Stability::Girder& girder, CPGStableStrands* pStrands)
+{
+   // The user can still be typing, so nobody is told if a value isn't right
+   CPGStableNumbers::CQuiet quiet(m_Numbers);
+
+   CView* pParent = (CView*)GetParent();
+   CPGStableDoc* pDoc = (CPGStableDoc*)pParent->GetDocument();
+   girder = pDoc->GetGirder(GirderType::Prismatic);
+   if (pStrands)
+      *pStrands = pDoc->GetStrands(GirderType::Prismatic, ModelType::Lifting);
+
+   try
+   {
+      CDataExchange dx(this, TRUE);
+      DDX_Girder(&dx, m_Numbers, girder);
+      if (pStrands)
+         DDX_PrismaticGirderStrands(&dx, m_Numbers, *pStrands);
+      return true;
+   }
+   catch (CUserException* pException)
+   {
+      pException->Delete();
+      return false;
+   }
+}
+
 std::vector<std::pair<Float64,Float64>> CPGStablePrismaticGirder::GetGirderProfile()
 {
    std::vector<std::pair<Float64,Float64>> vProfile;
 
-   CDataExchange dx(this,TRUE);
-
-   CView* pParent = (CView*)GetParent();
-   CPGStableDoc* pDoc = (CPGStableDoc*)pParent->GetDocument();
-
-   WBFL::Stability::Girder girder = pDoc->GetGirder(GirderType::Prismatic);
-   DDX_Girder(&dx,girder);
+   WBFL::Stability::Girder girder;
+   if (!TryReadGirder(girder, nullptr))
+      return vProfile;
 
    IndexType sectIdx = 0;
    Float64 Ag,Ixx,Iyy,Ixy,Xleft,Ytop,Hg,Wtf,Wbf;
@@ -686,19 +635,13 @@ std::vector<std::pair<Float64,Float64>> CPGStablePrismaticGirder::GetGirderProfi
 
 void CPGStablePrismaticGirder::GetStrandProfiles(std::vector<std::pair<Float64,Float64>>* pvStraight,std::vector<std::pair<Float64,Float64>>* pvHarped,std::vector<std::pair<Float64,Float64>>* pvTemp)
 {
-   std::vector<std::pair<Float64,Float64>> vProfile;
-
-   CDataExchange dx(this,TRUE);
+   WBFL::Stability::Girder girder;
+   CPGStableStrands strands;
+   if (!TryReadGirder(girder, &strands))
+      return;
 
    CView* pParent = (CView*)GetParent();
    CPGStableDoc* pDoc = (CPGStableDoc*)pParent->GetDocument();
-
-   WBFL::Stability::Girder girder = pDoc->GetGirder(GirderType::Prismatic);
-   DDX_Girder(&dx,girder);
-
-   CPGStableStrands strands = pDoc->GetStrands(GirderType::Nonprismatic,ModelType::Lifting);
-   DDX_PrismaticGirderStrands(&dx,strands);
-
    pDoc->GetStrandProfiles(strands,girder,pvStraight,pvHarped,pvTemp);
 }
 
@@ -727,6 +670,8 @@ void CPGStablePrismaticGirder::OnGirderChanged()
       CPGStableDoc* pDoc = (CPGStableDoc*)EAFGetDocument();
       const GirderLibrary* pLib = pDoc->GetGirderLibrary();
       const GirderLibraryEntry* pEntry = (const GirderLibraryEntry*)(pLib->FindEntry(strGirder));
+      if (pEntry == nullptr)
+         return; // the values in the window stay
 
       Float64 Cd = pEntry->GetDragCoefficient();
 
@@ -762,59 +707,31 @@ void CPGStablePrismaticGirder::OnGirderChanged()
       CEAFApp* pApp = EAFGetApp();
       const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
       CDataExchange dx(this,false);
-      DDX_UnitValueAndTag(&dx,IDC_HG,IDC_HG_UNIT, Hg, pDispUnits->ComponentDim);
-      DDX_UnitValueAndTag(&dx,IDC_WTF,IDC_WTF_UNIT, Wtf, pDispUnits->ComponentDim);
-      DDX_UnitValueAndTag(&dx,IDC_WBF,IDC_WBF_UNIT, Wbf, pDispUnits->ComponentDim);
-      DDX_UnitValueAndTag(&dx,IDC_AREA,IDC_AREA_UNIT,Ag,pDispUnits->Area);
-      DDX_UnitValueAndTag(&dx,IDC_IX,IDC_IX_UNIT,Ixx,pDispUnits->MomentOfInertia);
-      DDX_UnitValueAndTag(&dx, IDC_IY, IDC_IY_UNIT, Iyy, pDispUnits->MomentOfInertia);
-      DDX_UnitValueAndTag(&dx, IDC_IXY, IDC_IXY_UNIT, Ixy, pDispUnits->MomentOfInertia);
-      DDX_UnitValueAndTag(&dx, IDC_YTOP, IDC_YTOP_UNIT, Ytop, pDispUnits->ComponentDim);
-      DDX_UnitValueAndTag(&dx, IDC_XLEFT, IDC_XLEFT_UNIT, Xleft, pDispUnits->ComponentDim);
-      DDX_Text(&dx,IDC_DRAG_COEFFICIENT,Cd);
+      m_Numbers.UnitValue(&dx,IDC_HG,IDC_HG_UNIT, Hg, pDispUnits->ComponentDim);
+      m_Numbers.UnitValue(&dx,IDC_WTF,IDC_WTF_UNIT, Wtf, pDispUnits->ComponentDim);
+      m_Numbers.UnitValue(&dx,IDC_WBF,IDC_WBF_UNIT, Wbf, pDispUnits->ComponentDim);
+      m_Numbers.UnitValue(&dx,IDC_AREA,IDC_AREA_UNIT,Ag,pDispUnits->Area);
+      m_Numbers.UnitValue(&dx,IDC_IX,IDC_IX_UNIT,Ixx,pDispUnits->MomentOfInertia);
+      m_Numbers.UnitValue(&dx, IDC_IY, IDC_IY_UNIT, Iyy, pDispUnits->MomentOfInertia);
+      m_Numbers.UnitValue(&dx, IDC_IXY, IDC_IXY_UNIT, Ixy, pDispUnits->MomentOfInertia);
+      m_Numbers.UnitValue(&dx, IDC_YTOP, IDC_YTOP_UNIT, Ytop, pDispUnits->ComponentDim);
+      m_Numbers.UnitValue(&dx, IDC_XLEFT, IDC_XLEFT_UNIT, Xleft, pDispUnits->ComponentDim);
+      m_Numbers.Number(&dx,IDC_DRAG_COEFFICIENT,Cd);
 
-      InitStressPoints(Wtf, Wbf, Ytop, Hg);
    }
 
    UpdateStressPoints();
    UpdateRebarControls();
 }
 
-void CPGStablePrismaticGirder::InitStressPoints(Float64 Wtf, Float64 Wbf, Float64 Ytop, Float64 Hg)
-{
-   m_pntTL.X() = -Wtf / 2;
-   m_pntTL.Y() = Ytop;
-
-   m_pntTR.X() = Wtf / 2;
-   m_pntTR.Y() = Ytop;
-
-   m_pntBL.X() = -Wbf / 2;
-   m_pntBL.Y() = Ytop - Hg;
-
-   m_pntBR.X() = Wbf / 2;
-   m_pntBR.Y() = Ytop - Hg;
-}
-
 void CPGStablePrismaticGirder::UpdateStressPoints()
 {
    if (GetCheckedRadioButton(IDC_COMPUTE_STRESS_POINTS, IDC_DEFINE_STRESS_POINTS) == IDC_COMPUTE_STRESS_POINTS)
    {
-      Float64 Wtf, Wbf, Ytop, Hg;
-      CEAFApp* pApp = EAFGetApp();
-      const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
-      CDataExchange dx(this, true);
-      DDX_UnitValueAndTag(&dx, IDC_HG, IDC_HG_UNIT, Hg, pDispUnits->ComponentDim);
-      DDX_UnitValueAndTag(&dx, IDC_WTF, IDC_WTF_UNIT, Wtf, pDispUnits->ComponentDim);
-      DDX_UnitValueAndTag(&dx, IDC_WBF, IDC_WBF_UNIT, Wbf, pDispUnits->ComponentDim);
-      DDX_UnitValueAndTag(&dx, IDC_YTOP, IDC_YTOP_UNIT, Ytop, pDispUnits->ComponentDim);
-      InitStressPoints(Wtf, Wbf, Ytop, Hg);
-
-      m_pStressPointGrid->Enable(TRUE); // must enable the grid or the values one change
-      m_pStressPointGrid->SetTopLeft(m_pntTL.X(),m_pntTL.Y());
-      m_pStressPointGrid->SetTopRight(m_pntTR.X(), m_pntTR.Y());
-      m_pStressPointGrid->SetBottomLeft(m_pntBL.X(), m_pntBL.Y());
-      m_pStressPointGrid->SetBottomRight(m_pntBR.X(), m_pntBR.Y());
-      m_pStressPointGrid->Enable(FALSE); // restore the enabled state
+      // show the points that the stability library computes, because the analysis uses them
+      WBFL::Stability::Girder girder;
+      if (TryReadGirder(girder, nullptr))
+         m_pStressPointGrid->SetValues(PGStableGridText::GetStressPoints(girder));
    }
 }
 
@@ -857,7 +774,7 @@ void CPGStablePrismaticGirder::UpdateRebarControls()
          CEAFApp* pApp = EAFGetApp();
          const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
          CDataExchange DX(this, FALSE);
-         DDX_UnitValueAndTag(&DX, IDC_COVER_LIMIT, IDC_COVER_LIMIT_UNIT, cover, pDispUnits->ComponentDim);
+         m_Numbers.UnitValue(&DX, IDC_COVER_LIMIT, IDC_COVER_LIMIT_UNIT, cover, pDispUnits->ComponentDim);
       }
 
       GetDlgItem(IDC_COVER_LIMIT)->EnableWindow(bEnable);
@@ -867,29 +784,24 @@ void CPGStablePrismaticGirder::UpdateRebarControls()
 
 void CPGStablePrismaticGirder::OnBnClickedComputeStressPoints()
 {
-   // Cache the current user defined values
-   m_pStressPointGrid->GetTopLeft(&m_pntTLCache.X(), &m_pntTLCache.Y());
-   m_pStressPointGrid->GetTopRight(&m_pntTRCache.X(), &m_pntTRCache.Y());
-   m_pStressPointGrid->GetBottomLeft(&m_pntBLCache.X(), &m_pntBLCache.Y());
-   m_pStressPointGrid->GetBottomRight(&m_pntBRCache.X(), &m_pntBRCache.Y());
-
-   // Restore the values computed from the cross section
-   UpdateStressPoints();
+   // Keep the user's values for when the user changes the choice again
+   PGStableGridText::StressPoints stressPoints;
+   if (m_pStressPointGrid->GetValues(stressPoints, true))
+      m_UserStressPoints = stressPoints;
 
    // disable the grid since it contains computed values
-   m_pStressPointGrid->Enable(FALSE);
+   m_pStressPointGrid->Enable(false);
+   UpdateStressPoints();
 }
 
 void CPGStablePrismaticGirder::OnBnClickedDefineStressPoints()
 {
    // enable the grid so values can be changed
-   m_pStressPointGrid->Enable(TRUE);
+   m_pStressPointGrid->Enable(true);
 
-   // Restore the user defined stress points
-   m_pStressPointGrid->SetTopLeft(m_pntTLCache.X(), m_pntTLCache.Y());
-   m_pStressPointGrid->SetTopRight(m_pntTRCache.X(), m_pntTRCache.Y());
-   m_pStressPointGrid->SetBottomLeft(m_pntBLCache.X(), m_pntBLCache.Y());
-   m_pStressPointGrid->SetBottomRight(m_pntBRCache.X(), m_pntBRCache.Y());
+   // Restore the user defined stress points. The first time, the user starts with the computed ones.
+   if (m_UserStressPoints)
+      m_pStressPointGrid->SetValues(*m_UserStressPoints);
 }
 
 void CPGStablePrismaticGirder::OnChangedStressPointDimension()
@@ -897,31 +809,18 @@ void CPGStablePrismaticGirder::OnChangedStressPointDimension()
    UpdateStressPoints();
 }
 
-void CPGStablePrismaticGirder::OnShowWindow(BOOL bShow, UINT nStatus)
-{
-   __super::OnShowWindow(bShow, nStatus);
-
-   // TODO: Add your message handler code here
-   if (bShow)
-   {
-      CView* pParent = (CView*)GetParent();
-      CPGStableDoc* pDoc = (CPGStableDoc*)pParent->GetDocument();
-      m_pStressPointGrid->Enable(pDoc->GetStressPointType() == DEFINE_STRESS_POINTS); // enable grid if user defined stress points
-   }
-}
-
 void CPGStablePrismaticGirder::OnBnClickedInsertRebarRow()
 {
-   WBFL::Materials::Rebar::Type type;
-   WBFL::Materials::Rebar::Grade grade;
-   CDataExchange dx(this, TRUE);
-   DDX_RebarMaterial(&dx, IDC_MILD_STEEL_SELECTOR, type, grade);
-
-   m_pPGStableLongRebarGrid->Insertrow(type, grade);
+   m_pPGStableLongRebarGrid->InsertRebarRow();
 }
 
 void CPGStablePrismaticGirder::OnRebarMaterialChanged()
 {
+   // the bars that the user can choose depend on the material
+   WBFL::Materials::Rebar::Type type;
+   WBFL::Materials::Rebar::Grade grade;
+   m_cbRebar.GetMaterial(&type, &grade);
+   m_pPGStableLongRebarGrid->SetMaterial(type, grade);
 }
 
 void CPGStablePrismaticGirder::OnCancel()
@@ -940,32 +839,9 @@ void CPGStablePrismaticGirder::OnOK()
 void CPGStablePrismaticGirder::OnUnitsChanged()
 {
    UpdateData(FALSE);
-   m_pStressPointGrid->OnUnitsChanged();
-}
-
-BOOL CPGStablePrismaticGirder::IsDataValid()
-{
-   if (m_pPGStableLongRebarGrid)
-   {
-      return m_pPGStableLongRebarGrid->ValidateAllCells(FALSE);
-   }
-
-   return TRUE;
 }
 
 void CPGStablePrismaticGirder::OnRemoveRebarRows()
 {
-   m_pPGStableLongRebarGrid->Removerows();
-
-   // selection is gone after row is deleted
-   CWnd* pdel = GetDlgItem(IDC_REMOVE_REBAR_ROW);
-   ASSERT(pdel);
-   pdel->EnableWindow(FALSE);
-}
-
-void CPGStablePrismaticGirder::OnEnableDeleteRebarRow(bool canDelete)
-{
-   CWnd* pdel = GetDlgItem(IDC_REMOVE_REBAR_ROW);
-   ASSERT(pdel);
-   pdel->EnableWindow(canDelete);
+   m_pPGStableLongRebarGrid->RemoveSelectedItems();
 }

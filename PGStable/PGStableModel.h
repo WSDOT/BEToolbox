@@ -22,14 +22,28 @@
 
 #pragma once
 
-// CPGStableEngine document
+/// \file PGStableModel.h
+/// The PGStable tool's data, calculation and part of the file. It doesn't use MFC, so the unit tests can use it without
+/// the program.
+
 #include "..\BEToolboxLib.h"
+#include <WBFLTypes.h>
 
 #include "PGStableStrands.h"
 #include "PGStableLiftingCriteria.h"
 #include "PGStableHaulingCriteria.h"
 #include "PGStableOneEndSeatedCriteria.h"
 #include "PGStableLongitudinalRebarData.h"
+#include <EAF\EAFTypes.h>
+#include <Materials\MaterialTypes.h>
+#include <Stability\Stability.h>
+#include <System\IStructuredLoad.h>
+#include <System\IStructuredSave.h>
+#include <array>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 // Girder Type
 enum GirderType
@@ -53,9 +67,13 @@ enum ModelType
 class BETCLASS CPGStableModel
 {
 public:
-	CPGStableModel();
-	virtual ~CPGStableModel();
+   CPGStableModel();
 
+   /// Looks for values that the girder can't be analyzed with. Returns text for the user, or nothing if there aren't any.
+   std::optional<std::_tstring> FindError(ModelType modelType) const;
+
+   // The analysis puts the analysis points, strand forces and concrete properties into the stability problem,
+   // and the reports get them from there. It throws WBFL::System::XProgrammingError if FindError finds something.
    WBFL::Stability::LiftingCheckArtifact GetLiftingCheckArtifact() const;
    WBFL::Stability::HaulingCheckArtifact GetHaulingCheckArtifact() const;
    WBFL::Stability::OneEndSeatedCheckArtifact GetOneEndSeatedCheckArtifact() const;
@@ -64,7 +82,7 @@ public:
    WBFL::Stability::HaulingResults GetHaulingResults() const;
    WBFL::Stability::OneEndSeatedResults GetOneEndSeatedResults() const;
 
-   // NOTE: For all the "Get" methods.... returns true if the value changed and false if it didn't
+   // NOTE: All the "Set" methods return true if the value changed and false if it didn't
 
    bool SetConcreteType(WBFL::Materials::ConcreteType type);
    WBFL::Materials::ConcreteType GetConcreteType() const;
@@ -122,62 +140,68 @@ public:
    Float64 GetHeightOfGirderBottomAboveRoadway() const;
    bool SetHeightOfGirderBottomAboveRoadway(Float64 Hgb);
 
-   void SetPGStableLongitudinalRebarData(const CPGStableLongitudinalRebarData& rData);
-   CPGStableLongitudinalRebarData GetPGStableLongitudinalRebarData() const;
+   bool SetPGStableLongitudinalRebarData(const CPGStableLongitudinalRebarData& rData);
+   const CPGStableLongitudinalRebarData& GetPGStableLongitudinalRebarData() const;
 
-   void ResolveStrandLocations(const CPGStableStrands& strands,const WBFL::Stability::Girder& girder,Float64* pXs,Float64* pYs,Float64* pXh,Float64* pXh1,Float64* pYh1,Float64* pXh2,Float64* pYh2,Float64* pXh3,Float64* pYh3,Float64* pXh4,Float64* pYh4,Float64* pXt,Float64* pYt);
-   void GetStrandProfiles(const CPGStableStrands& strands,const WBFL::Stability::Girder& girder,std::vector<std::pair<Float64,Float64>>* pvStraight,std::vector<std::pair<Float64,Float64>>* pvHarped,std::vector<std::pair<Float64,Float64>>* pvTemp) const;
+   using Profile = std::vector<std::pair<Float64,Float64>>; ///< distance from the start of the girder, elevation from the top of the girder
 
-   HRESULT Save(IStructuredSave* pStrSave);
-   HRESULT Load(IStructuredLoad* pStrLoad);
+   /// Gets the profiles of the strands along a girder. They are empty if there aren't any sections in detailed strands.
+   void GetStrandProfiles(const CPGStableStrands& strands,const WBFL::Stability::Girder& girder,Profile* pvStraight,Profile* pvHarped,Profile* pvTemp) const;
 
-protected:
-   GirderType m_GirderType;
-   int m_StressPointType;
-   int m_ConcreteType;
+   void Save(WBFL::System::IStructuredSave* pSave,WBFL::EAF::UnitMode unitMode) const;
+
+   /// Returns the display units that are saved with the data. Throws WBFL::System::XStructuredLoad if the data isn't
+   /// right. The model is then unchanged.
+   WBFL::EAF::UnitMode Load(WBFL::System::IStructuredLoad* pLoad);
+
+private:
+   GirderType m_GirderType = GirderType::Prismatic;
+   int m_StressPointType = COMPUTE_STRESS_POINTS;
 
    std::array<std::array<CPGStableStrands,3>,2> m_Strands; // array index [girderType][modelType]
-   mutable std::array<WBFL::Stability::Girder, 2> m_Girder; // array index [girderType]
+   std::array<WBFL::Stability::Girder, 2> m_Girder; // array index [girderType]
 
+   // the analysis changes these
    mutable WBFL::Stability::LiftingStabilityProblem m_LiftingStabilityProblem;
    mutable WBFL::Stability::HaulingStabilityProblem m_HaulingStabilityProblem;
    mutable WBFL::Stability::OneEndSeatedStabilityProblem m_OneEndSeatedStabilityProblem;
 
-   mutable CPGStableLiftingCriteria m_LiftingCriteria;
-   mutable CPGStableHaulingCriteria m_HaulingCriteria;
-   mutable CPGStableOneEndSeatedCriteria m_OneEndSeatedCriteria;
+   CPGStableLiftingCriteria m_LiftingCriteria;
+   CPGStableHaulingCriteria m_HaulingCriteria;
+   CPGStableOneEndSeatedCriteria m_OneEndSeatedCriteria;
 
-   Float64 m_K1; // averaging factor for computing Ec
-   Float64 m_K2; // bounding factor for computing Ec
+   Float64 m_K1 = 1.0; // averaging factor for computing Ec
+   Float64 m_K2 = 1.0; // bounding factor for computing Ec
    Float64 m_LiftingFrCoefficient;
    Float64 m_HaulingFrCoefficient;
    Float64 m_OneEndSeatedFrCoefficient;
-   bool m_bComputeEci;
-   bool m_bComputeEc;
-   bool m_bComputeEcOneEndSeated;
+   bool m_bComputeEci = true;
+   bool m_bComputeEc = true;
+   bool m_bComputeEcOneEndSeated = true;
 
    Float64 m_Hgb; // height of the girder bottom above the roadway
 
    CPGStableLongitudinalRebarData m_LongitudinalRebarData;
 
-   CComPtr<IUnitServer> m_DocUnitServer;
-   CComPtr<IUnitConvert> m_DocConvert;
+   /// The location of strands that are defined with the simplified dimensions, in girder section coordinates
+   struct StrandLocations
+   {
+      Float64 Xps; ///< for all types of strands
+      Float64 YpsStraight;
+      Float64 YpsTemp;
+      std::array<std::pair<Float64,Float64>,4> HarpPoints; ///< distance from the start of the girder, elevation
+   };
+   static StrandLocations GetSimplifiedStrandLocations(const CPGStableStrands& strands,const WBFL::Stability::Girder& girder);
 
+   /// Fills in the detailed definition from the simplified one, as the starting point if the user changes to detailed strands
+   static void MapSimplifiedToExactStrandLocations(CPGStableStrands& strands,const WBFL::Stability::Girder& girder);
 
-   void ResolveLiftingStrandLocations() const;
-   void ResolveHaulingStrandLocations() const;
-   void ResolveOneEndSeatedStrandLocations() const;
-   Float64 GetHarpedStrandLocation(Float64 X,Float64 X1,Float64 Y1,Float64 X2,Float64 Y2,Float64 X3,Float64 Y3,Float64 X4,Float64 Y4) const;
-
-   void ResolveSimplifedLiftingStrandLocations() const;
-   void ResolveExactLiftingStrandLocations() const;
-   void ResolveSimplifedHaulingStrandLocations() const;
-   void ResolveExactHaulingStrandLocations() const;
-   void ResolveSimplifedOneEndSeatedStrandLocations() const;
-   void ResolveExactOneEndSeatedStrandLocations() const;
-   void MapSimplifiedToExactStrandLocations(CPGStableStrands* pStrands);
-   void GetSimplifiedStrandLocations(const CPGStableStrands* pStrands,const WBFL::Stability::Girder* pGirder,Float64* pXpsStraight,Float64* pYpsStraight,Float64* pXpsHarped,Float64* pXh1,Float64* pYh1,Float64* pXh2,Float64* pYh2,Float64* pXh3,Float64* pYh3,Float64* pXh4,Float64* pYh4,Float64* pXpsTemp,Float64* pYpsTemp) const;
-   void GetStrandLocations(const CPGStableFpe& fpe,const WBFL::Stability::Girder* pGirder,Float64* pXs,Float64* pYs,Float64* pXh,Float64* pYh,Float64* pXt,Float64* pYt) const;
+   // The parts of the analysis that are the same for lifting, hauling and one end seated
+   template <class Problem> Float64 UpdateConcrete(Problem& problem,bool bComputeEc,Float64 frCoefficient) const;
+   template <class Problem> void AddAnalysisPoints(Problem& problem) const;
+   template <class Problem> void AddTransferPoints(Problem& problem,ModelType modelType) const;
+   template <class Problem> void ApplyStrands(Problem& problem,ModelType modelType) const;
+   template <class Problem> void ApplyRollAxis(Problem& problem) const;
 
    // Return true if UI input shows longitudinal rebar input
    bool DoUseTensileLongRebar() const;

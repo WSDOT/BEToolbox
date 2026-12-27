@@ -106,8 +106,7 @@ BOOL CCurvelReportWizardStep1::OnInitDialog()
    SetIcon(hIcon,FALSE);
 
    CCurvelReportWizard* pParent = (CCurvelReportWizard*)GetParent();
-   if ( pParent->m_pRptSpec )
-      InitFromRptSpec();
+   InitFromModel(pParent->m_Model);
 
    CPropertyPage::OnInitDialog();
 
@@ -115,16 +114,22 @@ BOOL CCurvelReportWizardStep1::OnInitDialog()
    // EXCEPTION: OCX Property Pages should return FALSE
 }
 
-void CCurvelReportWizardStep1::InitFromRptSpec()
+void CCurvelReportWizardStep1::InitFromModel(const CurvelModel& model)
 {
-   CCurvelReportWizard* pParent = (CCurvelReportWizard*)GetParent();
-
-   pParent->m_pRptSpec->GetVerticalCurveParameters(&m_G1,&m_G2,&m_PVIStation,&m_PVIElevation,&m_Length);
+   m_G1 = model.EntryGrade;
+   m_G2 = model.ExitGrade;
+   m_PVIStation = model.PVIStation;
+   m_PVIElevation = model.PVIElevation;
+   m_Length = model.Length;
 }
 
-void CCurvelReportWizardStep1::UpdateReportSpecification(std::shared_ptr<CCurvelReportSpecification>& pRptSpec)
+void CCurvelReportWizardStep1::UpdateModel(CurvelModel& model) const
 {
-   pRptSpec->SetVerticalCurveParameters(m_G1,m_G2,m_PVIStation,m_PVIElevation,m_Length);
+   model.EntryGrade = m_G1;
+   model.ExitGrade = m_G2;
+   model.PVIStation = m_PVIStation;
+   model.PVIElevation = m_PVIElevation;
+   model.Length = m_Length;
 }
 
 void CCurvelReportWizardStep1::OnHelp()

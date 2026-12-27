@@ -4,7 +4,8 @@
 
   <!-- 
 This transform maps BEToolbox:Curvel version 1 files to BEToobox:Curvel version 2 files.
-This transform can be safely applied to BEToolbox:Curvel version 2 files
+This transform can be safely applied to BEToolbox:Curvel version 2 files.
+The name of the root of a version 1 file is BEToolbox, or PGSuper in the first ones
 -->
 
   <!-- This template matches the document level element -->
@@ -13,7 +14,7 @@ This transform can be safely applied to BEToolbox:Curvel version 2 files
       <!-- 
 When the Curvel data is a version 1, perform the transform otherwise do an identity transform
 -->
-      <xsl:when test="BEToolbox/Curvel/@version = 1">
+      <xsl:when test="*/Curvel/@version = 1">
         <Curvel version="2">
           <!-- Update Curvel version number -->
           <xsl:apply-templates/>
@@ -67,43 +68,43 @@ data, otherwise omit it -->
   <!-- Map Superelevation Profile Point Data (Station, Left Slope, Right Slope)
      Use explicit XPath to the nodes so that the transform doesn't get the other Station nodes -->
   <xsl:template name="PPStation1">
-    <xsl:copy-of select="/BEToolbox/Curvel/SuperelevationData/SuperelevationProfilePoint/Station[position()=1]"/>
+    <xsl:copy-of select="/*/Curvel/SuperelevationData/SuperelevationProfilePoint/Station[position()=1]"/>
     <xsl:call-template name="PPLeftSlope1" />
   </xsl:template>
   <xsl:template name="PPStation2">
-    <xsl:copy-of select="/BEToolbox/Curvel/SuperelevationData/SuperelevationProfilePoint/Station[position()=2]"/>
+    <xsl:copy-of select="/*/Curvel/SuperelevationData/SuperelevationProfilePoint/Station[position()=2]"/>
     <xsl:call-template name="PPLeftSlope2" />
   </xsl:template>
   <xsl:template name="PPStation3">
-    <xsl:copy-of select="/BEToolbox/Curvel/SuperelevationData/SuperelevationProfilePoint/Station[position()=3]"/>
+    <xsl:copy-of select="/*/Curvel/SuperelevationData/SuperelevationProfilePoint/Station[position()=3]"/>
     <xsl:call-template name="PPLeftSlope3" />
   </xsl:template>
 
   <xsl:template name="PPLeftSlope1">
-    <xsl:copy-of select="/BEToolbox/Curvel/SuperelevationData/SuperelevationProfilePoint/LeftSlope[position()=1]"/>
+    <xsl:copy-of select="/*/Curvel/SuperelevationData/SuperelevationProfilePoint/LeftSlope[position()=1]"/>
     <xsl:call-template name="PPRightSlope1" />
   </xsl:template>
   <xsl:template name="PPLeftSlope2">
-    <xsl:copy-of select="/BEToolbox/Curvel/SuperelevationData/SuperelevationProfilePoint/LeftSlope[position()=2]"/>
+    <xsl:copy-of select="/*/Curvel/SuperelevationData/SuperelevationProfilePoint/LeftSlope[position()=2]"/>
     <xsl:call-template name="PPRightSlope2" />
   </xsl:template>
   <xsl:template name="PPLeftSlope3">
-    <xsl:copy-of select="/BEToolbox/Curvel/SuperelevationData/SuperelevationProfilePoint/LeftSlope[position()=3]"/>
+    <xsl:copy-of select="/*/Curvel/SuperelevationData/SuperelevationProfilePoint/LeftSlope[position()=3]"/>
     <xsl:call-template name="PPRightSlope3" />
   </xsl:template>
 
   <xsl:template name="PPRightSlope1">
-    <xsl:copy-of select="/BEToolbox/Curvel/SuperelevationData/SuperelevationProfilePoint/RightSlope[position()=1]"/>
+    <xsl:copy-of select="/*/Curvel/SuperelevationData/SuperelevationProfilePoint/RightSlope[position()=1]"/>
   </xsl:template>
   <xsl:template name="PPRightSlope2">
-    <xsl:copy-of select="/BEToolbox/Curvel/SuperelevationData/SuperelevationProfilePoint/RightSlope[position()=2]"/>
+    <xsl:copy-of select="/*/Curvel/SuperelevationData/SuperelevationProfilePoint/RightSlope[position()=2]"/>
   </xsl:template>
   <xsl:template name="PPRightSlope3">
-    <xsl:copy-of select="/BEToolbox/Curvel/SuperelevationData/SuperelevationProfilePoint/RightSlope[position()=3]"/>
+    <xsl:copy-of select="/*/Curvel/SuperelevationData/SuperelevationProfilePoint/RightSlope[position()=3]"/>
   </xsl:template>
 
   <!-- Map the Individual Station data -->
-  <xsl:template match="/BEToolbox/Curvel/IndividualStations">
+  <xsl:template match="/*/Curvel/IndividualStations">
     <xsl:if test="NumPoints != 0">
       <IndividualStations version="2">
         <!-- update version number, eliminated the NumPoints element-->
@@ -165,8 +166,8 @@ data, otherwise omit it -->
   <xsl:template match="CorrectForSuperelevation" />
   <xsl:template match="ProfileGradeOffset" />
   <xsl:template match="NumPoints" />
-  <xsl:template match="/BEToolbox/Curvel/SuperelevationData/SuperelevationProfilePoint/Station" />
-  <xsl:template match="/BEToolbox/Curvel/SuperelevationData/SuperelevationProfilePoint/LeftSlope" />
-  <xsl:template match="/BEToolbox/Curvel/SuperelevationData/SuperelevationProfilePoint/RightSlope" />
+  <xsl:template match="/*/Curvel/SuperelevationData/SuperelevationProfilePoint/Station" />
+  <xsl:template match="/*/Curvel/SuperelevationData/SuperelevationProfilePoint/LeftSlope" />
+  <xsl:template match="/*/Curvel/SuperelevationData/SuperelevationProfilePoint/RightSlope" />
 
 </xsl:stylesheet>

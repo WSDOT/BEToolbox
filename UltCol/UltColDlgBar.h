@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include "UltColModel.h"
+
 // CUltColDlgBar
 class CUltColDlgBar : public CDialogBar
 {
@@ -31,14 +33,21 @@ public:
 	CUltColDlgBar();
 	virtual ~CUltColDlgBar();
 
-   Float64 m_Diameter;
-   Float64 m_Cover;
-   Float64 m_As;
-   Float64 m_Es;
-   Float64 m_Fy;
-   Float64 m_Fc;
-   Float64 m_ecl;
-   Float64 m_etl;
+   /// The values to show. Call UpdateData(FALSE) next.
+   void SetModel(const CUltColModel& model);
+
+   /// The values in the panel. Call UpdateData(TRUE) first; it must have returned TRUE.
+   CUltColModel GetModel() const;
+
+private:
+   Float64 m_Diameter = 0;
+   Float64 m_Cover = 0;
+   Float64 m_As = 0;
+   Float64 m_Es = 0;
+   Float64 m_Fy = 0;
+   Float64 m_Fc = 0;
+   Float64 m_ecl = 0;
+   Float64 m_etl = 0;
 
 protected:
 	DECLARE_MESSAGE_MAP()

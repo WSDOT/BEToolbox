@@ -26,11 +26,12 @@
 #include <Curvel_Version_2.0.hxx>
 #include <Units\DynamicUnitTypeManager.h>
 
-// Creates a Curvel data model. If lpszFileName is nullptr, a default
-// model is created, otherwise the model is created from the
-// curvel dataset supplied in the specified file.
+// Creates a default Curvel data model.
 std::unique_ptr<Curvel> BETOOLBOXXMLFUNC CreateCurvelModel();
+
+// Creates a Curvel data model from a file. Lengths are converted to docUnitManager's base units.
+// Throws WBFL::System::XStructuredLoad if the file isn't right.
 std::unique_ptr<Curvel> BETOOLBOXXMLFUNC CreateCurvelModel(LPCTSTR lpszFilePath, const WBFL::Units::DynamicUnitTypeManager& docUnitManager);
 
-// Saves a curvel model to the specified file.
-BOOL BETOOLBOXXMLFUNC SaveCurvelModel(LPCTSTR lpszFilePath,Curvel* pCurvelXML);
+// Saves a Curvel model. Throws WBFL::System::XStructuredSave if the file can't be written.
+void BETOOLBOXXMLFUNC SaveCurvelModel(LPCTSTR lpszFilePath, const Curvel& curvel);

@@ -23,13 +23,13 @@
 #pragma once
 #include <ReportManager\ChapterBuilder.h>
 #include "GenCompDoc.h"
+#include "..\TemporaryFiles.h"
 
 class CGenCompChapterBuilder :
    public WBFL::ReportMgr::ChapterBuilder
 {
 public:
    CGenCompChapterBuilder(CGenCompDoc* pDoc);
-   ~CGenCompChapterBuilder(void);
 
    virtual LPCTSTR GetName() const override;
    virtual Uint16 GetMaxLevel() const override;
@@ -37,12 +37,12 @@ public:
    virtual bool Select() const override { return true; }
 
 private:
-   void WriteSectionProperties(WBFL::Reporter::Paragraph& para, WBFL::Geometry::ShapeProperties& shapeProps) const;
+   void WriteSectionProperties(WBFL::Reporter::Paragraph& para, const WBFL::Geometry::ShapeProperties& shapeProps) const;
+
+   /// Draws the shapes. Returns nullptr if the image can't be saved.
    WBFL::Reporter::Image* CreateImage() const;
 
-   // This is a list of temporary files that were created on the fly
-   // Delete them in the destructor
-   mutable std::vector<std::_tstring> m_TemporaryFiles;
+   mutable CTemporaryFiles m_TemporaryFiles; ///< the images in the reports. Build is a const function.
 
    CGenCompDoc* m_pDoc;
 };

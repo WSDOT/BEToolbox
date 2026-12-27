@@ -108,41 +108,19 @@ void CPGStableGirderView::OnActivateView()
    if ( m_bViewInitialized )
    {
       UpdateData(FALSE);
-      if ( GetCheckedRadioButton(IDC_PRISMATIC,IDC_NONPRISMATIC) == IDC_PRISMATIC )
-      {
-         m_Prismatic.UpdateData(FALSE);
-      }
-      else
-      {
-         m_Nonprismatic.UpdateData(FALSE);
-      }
+      GetGirderWindow().UpdateData(FALSE);
    }
 }
 
 void CPGStableGirderView::OnDeactivateView()
 {
-   if ( m_bViewInitialized )
-   {
-      UpdateData(TRUE);
-      if ( GetCheckedRadioButton(IDC_PRISMATIC,IDC_NONPRISMATIC) == IDC_PRISMATIC )
-      {
-         m_Prismatic.UpdateData(TRUE);
-      }
-      else
-      {
-         m_Nonprismatic.UpdateData(TRUE);
-      }
-   }
+   IsDataValid();
 }
 
 BOOL CPGStableGirderView::IsDataValid()
 {
-   if (GetCheckedRadioButton(IDC_PRISMATIC, IDC_NONPRISMATIC) == IDC_PRISMATIC)
-   {
-      return m_Prismatic.IsDataValid();
-   }
-
-   return TRUE;
+   // reads the values, and tells the user if one isn't right
+   return !m_bViewInitialized || (UpdateData(TRUE) && GetGirderWindow().UpdateData(TRUE));
 }
 
 void CPGStableGirderView::RefreshReport()
@@ -152,25 +130,22 @@ void CPGStableGirderView::RefreshReport()
 
 void CPGStableGirderView::OnSwapUI()
 {
-   if ( m_bViewInitialized )
+   const auto girderType = GetCheckedGirder();
+   if ( !m_bViewInitialized || girderType == m_ShownGirder )
+      return;
+
+   if ( !GetGirderWindow().UpdateData(TRUE) )
    {
-      if ( GetCheckedRadioButton(IDC_PRISMATIC,IDC_NONPRISMATIC) == IDC_PRISMATIC )
-      {
-         m_Nonprismatic.UpdateData(TRUE);
-         m_Nonprismatic.ShowWindow(SW_HIDE);
-
-         m_Prismatic.UpdateData(FALSE);
-         m_Prismatic.ShowWindow(SW_SHOW);
-      }
-      else
-      {
-         m_Prismatic.UpdateData(TRUE);
-         m_Prismatic.ShowWindow(SW_HIDE);
-
-         m_Nonprismatic.UpdateData(FALSE);
-         m_Nonprismatic.ShowWindow(SW_SHOW);
-      }
+      // A value isn't right, and the user was told. Stay in the window so the user can correct it.
+      CheckRadioButton(IDC_PRISMATIC,IDC_NONPRISMATIC,m_ShownGirder == GirderType::Prismatic ? IDC_PRISMATIC : IDC_NONPRISMATIC);
+      return;
    }
+
+   GetGirderWindow().ShowWindow(SW_HIDE);
+   UpdateData(TRUE); // the document gets the type of the girder
+   m_ShownGirder = girderType;
+   GetGirderWindow().UpdateData(FALSE);
+   GetGirderWindow().ShowWindow(SW_SHOW);
 }
 
 LRESULT CPGStableGirderView::OnCommandHelp(WPARAM, LPARAM lParam)
@@ -210,6 +185,7 @@ void CPGStableGirderView::OnInitialUpdate()
    AFX_MANAGE_STATE(AfxGetStaticModuleState());
 
    GirderType prismatic = pDoc->GetGirderType();
+   m_ShownGirder = prismatic;
 
    VERIFY(m_Prismatic.Create(CPGStablePrismaticGirder::IDD, this));
    VERIFY(m_Prismatic.SetWindowPos( GetDlgItem(IDC_STATIC_BOUNDS), boxRect.left, boxRect.top, 0, 0, SWP_SHOWWINDOW|SWP_NOSIZE));
@@ -222,41 +198,23 @@ void CPGStableGirderView::OnInitialUpdate()
 
 void CPGStableGirderView::OnUpdate(CView* /*pSender*/, LPARAM lHint, CObject* /*pHint*/)
 {
-   if ( (EAFGetActiveView() == this && m_bViewInitialized) || lHint == HINT_UPDATE_DATA )
+   if ( EAFGetActiveView() == this && m_bViewInitialized )
    {
-      if ( lHint == EAF_HINT_UNITS_CHANGING || lHint == HINT_UPDATE_DATA)
+      if ( lHint == EAF_HINT_UNITS_CHANGING )
       {
-         if ( GetCheckedRadioButton(IDC_PRISMATIC,IDC_NONPRISMATIC) == IDC_PRISMATIC )
-         {
-            m_Prismatic.UpdateData(TRUE);
-         }
-         else
-         {
-            m_Nonprismatic.UpdateData(TRUE);
-         }
+         GetGirderWindow().UpdateData(TRUE);
       }
       else if ( lHint == EAF_HINT_UNITS_CHANGED )
       {
-         if ( GetCheckedRadioButton(IDC_PRISMATIC,IDC_NONPRISMATIC) == IDC_PRISMATIC )
-         {
-            m_Prismatic.OnUnitsChanged();
-         }
-         else
-         {
-            m_Nonprismatic.OnUnitsChanged();
-         }
+         // both windows have lists and headings with units
+         m_Prismatic.OnUnitsChanged();
+         m_Nonprismatic.OnUnitsChanged();
       }
    }
 }
 
 void CPGStableGirderView::OnChange()
 {
-   // TODO:  If this is a RICHEDIT control, the control will not
-   // send this notification unless you override the CFormView::OnInitDialog()
-   // function and call CRichEditCtrl().SetEventMask()
-   // with the ENM_CHANGE flag ORed into the mask.
-
-   // TODO:  Add your control notification handler code here
    UpdateData(TRUE);
 }
 

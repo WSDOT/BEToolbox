@@ -26,8 +26,7 @@
 #include "stdafx.h"
 #include "..\resource.h"
 #include "PGStableEffectivePrestressDlg.h"
-#include <EAF\EAFUtilities.h>
-#include "PGStableDoc.h"
+#include "PGStableDDX.h"
 
 // CPGStableEffectivePrestressDlg dialog
 
@@ -45,21 +44,8 @@ CPGStableEffectivePrestressDlg::~CPGStableEffectivePrestressDlg()
 
 void CPGStableEffectivePrestressDlg::DoDataExchange(CDataExchange* pDX)
 {
-   CPGStableDoc* pDoc = (CPGStableDoc*)EAFGetDocument();
-
 	CDialog::DoDataExchange(pDX);
-
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
-
-   if ( pDX->m_bSaveAndValidate )
-   {
-      m_Grid.GetFpe(m_Strands.m_vFpe);
-   }
-   else
-   {
-      m_Grid.FillGrid(m_Strands.m_vFpe);
-   }
+   DDX_PGStableGrid(pDX, IDC_FPE_GRID, m_Grid, m_Strands.m_vFpe, m_Numbers);
 }
 
 
@@ -77,18 +63,16 @@ BOOL CPGStableEffectivePrestressDlg::OnInitDialog()
 
    CDialog::OnInitDialog();
 
-   // TODO:  Add extra initialization here
-
    return TRUE;  // return TRUE unless you set the focus to a control
    // EXCEPTION: OCX Property Pages should return FALSE
 }
 
 void CPGStableEffectivePrestressDlg::OnAdd()
 {
-   m_Grid.AddFpe();
+   m_Grid.AddItem();
 }
 
 void CPGStableEffectivePrestressDlg::OnRemove()
 {
-   m_Grid.RemoveSelected();
+   m_Grid.RemoveSelectedItems();
 }

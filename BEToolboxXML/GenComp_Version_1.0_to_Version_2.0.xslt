@@ -28,7 +28,7 @@ When the GenComp data is a version 1, perform the transform otherwise do an iden
 <xsl:template match="Units">
    <Units>
    <xsl:choose>
-      <xsl:when test="Units=1">SI</xsl:when>
+      <xsl:when test=".=1">SI</xsl:when>
       <xsl:otherwise>US</xsl:otherwise>
    </xsl:choose>
    </Units>

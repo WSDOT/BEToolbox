@@ -36,17 +36,14 @@ public:
 
    virtual BOOL Create(CWnd* pParentWnd,UINT nIDTemplate,UINT nStyle,UINT nID) override;
 
-   void AddPrimaryPoint();
-   void RemoveSelectedPrimaryPoints();
-   BOOL ArePrimaryPointsSelected();
+   /// Shows a model in the current display units
+   void ShowModel(const GenCompModel& model);
 
-   void AddSecondaryPoint();
-   void RemoveSelectedSecondaryPoints();
-   BOOL AreSecondaryPointsSelected();
+   /// Reads the panel. Returns false if a value isn't right; the user has been told.
+   bool ReadModel(GenCompModel& model);
 
-   void OnUnitsModeChanged();
-
-   Float64 m_ModularRatio;
+   CGenCompDimensionGrid& GetBasicSectionGrid() { return m_BasicSectionGrid; }
+   CGenCompDimensionGrid& GetCompositePieceGrid() { return m_CompositePieceGrid; }
 
 protected:
 	DECLARE_MESSAGE_MAP()
@@ -58,6 +55,7 @@ protected:
    virtual void DoDataExchange(CDataExchange* pDX) override;
    void InitGrids();
 
-   CGenCompDimensionGrid* m_pPrimaryGrid;
-   CGenCompDimensionGrid* m_pSecondaryGrid;
+   CGenCompDimensionGrid m_BasicSectionGrid;
+   CGenCompDimensionGrid m_CompositePieceGrid;
+   GenCompModel m_Model; ///< the values going to or from the panel
 };

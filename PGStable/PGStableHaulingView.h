@@ -22,79 +22,29 @@
 
 #pragma once
 
-#include <set>
-#include "afxcmn.h"
-#include "PGStableStrands.h"
-#include "PGStableFormView.h"
+#include "PGStableTruckView.h"
 
-
-
-// CPGStableHaulingView form view
-
-class CPGStableHaulingView : public CPGStableFormView
+/// Hauling the girder
+class CPGStableHaulingView : public CPGStableTruckView
 {
 	DECLARE_DYNCREATE(CPGStableHaulingView)
 
-protected:
-	CPGStableHaulingView();           // protected constructor used by dynamic creation
-	virtual ~CPGStableHaulingView();
-
-	CEdit	   m_ctrlEc;
-   CEdit    m_ctrlFc;
-   CString m_strUserEc;
-   void UpdateEc();
-
-
-   void GetMaxFpe(Float64* pFpeStraight,Float64* pFpeHarped,Float64* pFpeTemp);
-
-   CPGStableHaulingCriteria m_HaulingCriteria;
-
 public:
 	enum { IDD = IDD_PGSTABLEHAULINGVIEW };
-#ifdef _DEBUG
-	virtual void AssertValid() const override;
-#ifndef _WIN32_WCE
-	virtual void Dump(CDumpContext& dc) const override;
-#endif
-#endif
-
-
 
 protected:
+	CPGStableHaulingView();           // protected constructor used by dynamic creation
+
 	virtual void DoDataExchange(CDataExchange* pDX) override;    // DDX/DDV support
+   virtual void FillLists() override;
+   virtual void LoadCriteria() override;
+   virtual void UpdateControls() override;
+   virtual std::initializer_list<int> GetCriteriaControls() const override;
+   virtual void UpdateTruckControls(const HaulTruckLibraryEntry* pTruck) override;
 
 	DECLARE_MESSAGE_MAP()
-   virtual void OnActivateView() override;
-   virtual void OnDeactivateView() override;
-   virtual void RefreshReport() override;
+   afx_msg void OnClickedTensionMaxSuper();
 
-   virtual BOOL IsDataValid() override;
-
-   std::shared_ptr<WBFL::ReportMgr::ReportSpecification> m_pRptSpec;
-   std::shared_ptr<WBFL::ReportMgr::ReportBrowser> m_pBrowser; // this is the actual browser window that displays the report
-
-   void UpdateFpeControls();
-   void UpdateCriteriaControls();
-
-public:
-   afx_msg void OnUserEc();
-   afx_msg void OnChangeFc();
-   afx_msg void OnChange();
-   afx_msg void OnEditFpe();
-   afx_msg void OnPrint();
-   afx_msg void OnPrintDirect();
-   afx_msg void OnClickedHaulingTensionMaxCrown();
-   afx_msg void OnClickedHaulingTensionMaxSuper();
-   afx_msg LRESULT OnCommandHelp(WPARAM, LPARAM lParam);
-   afx_msg void OnCmenuSelected(UINT id);
-   virtual void OnInitialUpdate() override;
-
-protected:
-   virtual void OnUpdate(CView* /*pSender*/, LPARAM /*lHint*/, CObject* /*pHint*/) override;
-public:
-   afx_msg void OnSize(UINT nType, int cx, int cy);
-   afx_msg void OnWindTypeChanged();
-   afx_msg void OnHaulTruckChanged();
+private:
+   CPGStableHaulingCriteria m_HaulingCriteria;
 };
-
-

@@ -7,6 +7,9 @@
     <ClCompile Include="BEToolboxFile.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="TemporaryFiles.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="BEToolbox.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -76,12 +79,6 @@
     <ClCompile Include=".\Curvel\CurvelImporter.cpp">
       <Filter>Curvel\Source Files</Filter>
     </ClCompile>
-    <ClCompile Include=".\Curvel\CurvelIndividualStationGrid.cpp">
-      <Filter>Curvel\Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include=".\Curvel\CurvelReportSpecification.cpp">
-      <Filter>Curvel\Source Files</Filter>
-    </ClCompile>
     <ClCompile Include=".\Curvel\CurvelReportSpecificationBuilder.cpp">
       <Filter>Curvel\Source Files</Filter>
     </ClCompile>
@@ -97,13 +94,19 @@
     <ClCompile Include=".\Curvel\CurvelReportWizardStep3.cpp">
       <Filter>Curvel\Source Files</Filter>
     </ClCompile>
+    <ClCompile Include=".\Curvel\CurvelFile.cpp">
+      <Filter>Curvel\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include=".\Curvel\CurvelGrid.cpp">
+      <Filter>Curvel\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include=".\Curvel\CurvelModel.cpp">
+      <Filter>Curvel\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include=".\Curvel\CurvelText.cpp">
+      <Filter>Curvel\Source Files</Filter>
+    </ClCompile>
     <ClCompile Include=".\Curvel\CurvelRptView.cpp">
-      <Filter>Curvel\Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include=".\Curvel\CurvelSkewLineGrid.cpp">
-      <Filter>Curvel\Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include=".\Curvel\CurvelStationRangeGrid.cpp">
       <Filter>Curvel\Source Files</Filter>
     </ClCompile>
     <ClCompile Include=".\Curvel\CurvelTitlePageBuilder.cpp">
@@ -136,6 +139,12 @@
     <ClCompile Include=".\GenComp\GenCompTitlePageBuilder.cpp">
       <Filter>GenComp\Source Files</Filter>
     </ClCompile>
+    <ClCompile Include=".\GenComp\GenCompFile.cpp">
+      <Filter>GenComp\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include=".\GenComp\GenCompModel.cpp">
+      <Filter>GenComp\Source Files</Filter>
+    </ClCompile>
     <ClCompile Include=".\GirComp\GirCompChapterBuilder.cpp">
       <Filter>GirComp\Source Files</Filter>
     </ClCompile>
@@ -152,6 +161,9 @@
       <Filter>GirComp\Source Files</Filter>
     </ClCompile>
     <ClCompile Include=".\GirComp\GirCompDocTemplate.cpp">
+      <Filter>GirComp\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include=".\GirComp\GirCompModel.cpp">
       <Filter>GirComp\Source Files</Filter>
     </ClCompile>
     <ClCompile Include=".\GirComp\GirCompRptView.cpp">
@@ -214,6 +226,21 @@
     <ClCompile Include=".\PGStable\PGStableLiftingView.cpp">
       <Filter>PGStable\Source Files</Filter>
     </ClCompile>
+    <ClCompile Include=".\PGStable\PGStableFile.cpp">
+      <Filter>PGStable\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include=".\PGStable\PGStableGridText.cpp">
+      <Filter>PGStable\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include=".\PGStable\PGStableGrid.cpp">
+      <Filter>PGStable\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include=".\PGStable\PGStableReportView.cpp">
+      <Filter>PGStable\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include=".\PGStable\PGStableTruckView.cpp">
+      <Filter>PGStable\Source Files</Filter>
+    </ClCompile>
     <ClCompile Include=".\PGStable\PGStableModel.cpp">
       <Filter>PGStable\Source Files</Filter>
     </ClCompile>
@@ -256,6 +283,9 @@
     <ClCompile Include=".\Spectra\SpectraDocTemplate.cpp">
       <Filter>Spectra\Source Files</Filter>
     </ClCompile>
+    <ClCompile Include=".\Spectra\SpectraModel.cpp">
+      <Filter>Spectra\Source Files</Filter>
+    </ClCompile>
     <ClCompile Include=".\Spectra\SpectraRptView.cpp">
       <Filter>Spectra\Source Files</Filter>
     </ClCompile>
@@ -281,6 +311,9 @@
       <Filter>UltCol\Source Files</Filter>
     </ClCompile>
     <ClCompile Include=".\UltCol\UltColTitlePageBuilder.cpp">
+      <Filter>UltCol\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include=".\UltCol\UltColModel.cpp">
       <Filter>UltCol\Source Files</Filter>
     </ClCompile>
     <ClCompile Include=".\UltCol\UltColView.cpp">
@@ -336,6 +369,9 @@
     <ClInclude Include="BEToolboxFile.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="TemporaryFiles.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="BEToolboxApp.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -354,7 +390,7 @@
     <ClInclude Include="BEToolboxStatusBar.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="BEToolboxTypes.h">
+    <ClInclude Include="NoUndo.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="BEToolboxUtilities.h">
@@ -411,6 +447,9 @@
     <ClInclude Include=".\UltCol\UltColTitlePageBuilder.h">
       <Filter>UltCol\Header Files</Filter>
     </ClInclude>
+    <ClInclude Include=".\UltCol\UltColModel.h">
+      <Filter>UltCol\Header Files</Filter>
+    </ClInclude>
     <ClInclude Include=".\UltCol\UltColView.h">
       <Filter>UltCol\Header Files</Filter>
     </ClInclude>
@@ -433,6 +472,9 @@
       <Filter>Spectra\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\Spectra\SpectraDocTemplate.h">
+      <Filter>Spectra\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include=".\Spectra\SpectraModel.h">
       <Filter>Spectra\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\Spectra\SpectraRptView.h">
@@ -498,6 +540,30 @@
     <ClInclude Include=".\PGStable\PGStableLiftingView.h">
       <Filter>PGStable\Header Files</Filter>
     </ClInclude>
+    <ClInclude Include=".\PGStable\PGStableFile.h">
+      <Filter>PGStable\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include=".\PGStable\PGStablePersistence.h">
+      <Filter>PGStable\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include=".\PGStable\PGStableGridText.h">
+      <Filter>PGStable\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include=".\PGStable\PGStableGrid.h">
+      <Filter>PGStable\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include=".\PGStable\PGStableReportView.h">
+      <Filter>PGStable\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include=".\PGStable\PGStableTruckView.h">
+      <Filter>PGStable\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include=".\PGStable\PGStableNumbers.h">
+      <Filter>PGStable\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include=".\PGStable\PGStableChapter.h">
+      <Filter>PGStable\Header Files</Filter>
+    </ClInclude>
     <ClInclude Include=".\PGStable\PGStableModel.h">
       <Filter>PGStable\Header Files</Filter>
     </ClInclude>
@@ -541,6 +607,9 @@
       <Filter>GirComp\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\GirComp\GirCompDocTemplate.h">
+      <Filter>GirComp\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include=".\GirComp\GirCompModel.h">
       <Filter>GirComp\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\GirComp\GirCompRptView.h">
@@ -591,12 +660,6 @@
     <ClInclude Include=".\Curvel\CurvelImporter.h">
       <Filter>Curvel\Header Files</Filter>
     </ClInclude>
-    <ClInclude Include=".\Curvel\CurvelIndividualStationGrid.h">
-      <Filter>Curvel\Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include=".\Curvel\CurvelReportSpecification.h">
-      <Filter>Curvel\Header Files</Filter>
-    </ClInclude>
     <ClInclude Include=".\Curvel\CurvelReportSpecificationBuilder.h">
       <Filter>Curvel\Header Files</Filter>
     </ClInclude>
@@ -612,13 +675,19 @@
     <ClInclude Include=".\Curvel\CurvelReportWizardStep3.h">
       <Filter>Curvel\Header Files</Filter>
     </ClInclude>
+    <ClInclude Include=".\Curvel\CurvelFile.h">
+      <Filter>Curvel\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include=".\Curvel\CurvelGrid.h">
+      <Filter>Curvel\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include=".\Curvel\CurvelModel.h">
+      <Filter>Curvel\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include=".\Curvel\CurvelText.h">
+      <Filter>Curvel\Header Files</Filter>
+    </ClInclude>
     <ClInclude Include=".\Curvel\CurvelRptView.h">
-      <Filter>Curvel\Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include=".\Curvel\CurvelSkewLineGrid.h">
-      <Filter>Curvel\Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include=".\Curvel\CurvelStationRangeGrid.h">
       <Filter>Curvel\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\Curvel\CurvelTitlePageBuilder.h">
@@ -649,6 +718,12 @@
       <Filter>GenComp\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\GenComp\GenCompTitlePageBuilder.h">
+      <Filter>GenComp\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include=".\GenComp\GenCompFile.h">
+      <Filter>GenComp\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include=".\GenComp\GenCompModel.h">
       <Filter>GenComp\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="PGStable\PGStableOneEndSeatedCriteria.h">

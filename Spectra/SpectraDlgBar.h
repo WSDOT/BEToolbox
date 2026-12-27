@@ -35,6 +35,9 @@ public:
 
    void UpdateSiteClassDescription();
 
+   /// Updates the document while the user types a coordinate. Does nothing if the text isn't a number (yet).
+   void OnCoordinatesChanged();
+
 protected:
 	DECLARE_MESSAGE_MAP()
 

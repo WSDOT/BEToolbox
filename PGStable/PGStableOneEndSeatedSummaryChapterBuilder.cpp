@@ -22,7 +22,7 @@
 
 #include "stdafx.h"
 #include "PGStableOneEndSeatedSummaryChapterBuilder.h"
-#include <Reporter\Reporter.h>
+#include "PGStableChapter.h"
 
 using namespace WBFL::Reporter;
 
@@ -47,15 +47,13 @@ Uint16 CPGStableOneEndSeatedSummaryChapterBuilder::GetMaxLevel() const
 
 Chapter* CPGStableOneEndSeatedSummaryChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
 {
-   GirderType girderType = m_pDoc->GetGirderType();
-   WBFL::Stability::Girder girder = m_pDoc->GetGirder(girderType);
-   WBFL::Stability::OneEndSeatedCheckArtifact artifact = m_pDoc->GetOneEndSeatedCheckArtifact();
-   const WBFL::Stability::OneEndSeatedStabilityProblem& problem = m_pDoc->GetOneEndSeatedStabilityProblem();
+   return BuildPGStableChapter(*m_pDoc, ModelType::OneEndSeated, [this](Chapter* pChapter)
+   {
+      const auto& girder = m_pDoc->GetGirder(m_pDoc->GetGirderType());
+      const auto artifact = m_pDoc->GetOneEndSeatedCheckArtifact(); // the analysis puts its values into the problem
+      const auto& problem = m_pDoc->GetOneEndSeatedStabilityProblem();
 
-   Chapter* pChapter = new Chapter;
-   WBFL::Stability::OneEndSeatedStabilityReporter reporter;
-   auto* pApp = EAFGetApp();
-   reporter.BuildSpecCheckChapter(&girder,&problem,&artifact,pChapter,pApp->GetDisplayUnits());
-
-   return pChapter;
+      WBFL::Stability::OneEndSeatedStabilityReporter reporter;
+      reporter.BuildSpecCheckChapter(&girder, &problem, &artifact, pChapter, EAFGetApp()->GetDisplayUnits());
+   });
 }

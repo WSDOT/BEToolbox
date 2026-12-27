@@ -24,12 +24,12 @@
 #include <System\Logger.h>
 #include "..\resource.h"
 #include "PGStableDoc.h"
-#include <WBFLTools\StructuredStorageShim.h>
 #include "..\BEToolboxStatusBar.h"
 
 #include <EAF\EAFUtilities.h>
 #include <EAF\EAFApp.h>
 #include <MFCTools\AutoRegistry.h>
+#include <System\CheckedRead.h>
 #include <System\FileStream.h>
 #include <System\StructuredLoadXml.h>
 #include <System\StructuredSaveXml.h>
@@ -150,20 +150,20 @@ void CPGStableDoc::LoadPGSLibrary()
    CAutoRegistry autoReg(_T("PGSuper"));
 
    CEAFApp* pApp = EAFGetApp();
+   auto& notificationService = pApp->GetNotificationService();
+   const CString strWithoutLibrary(_T("\n\nPGStable can be used without the library. The project criteria, girder and haul truck are then entered by hand."));
 
-   CString strMasterLibaryFile = pApp->GetProfileString(_T("Options"),_T("MasterLibraryCache2"));
-
-   if (strMasterLibaryFile.IsEmpty())
+   CString strMasterLibraryFile = pApp->GetProfileString(_T("Options"),_T("MasterLibraryCache2"));
+   if (strMasterLibraryFile.IsEmpty())
    {
-      AfxMessageBox(_T("Cannot ready PGSuper Configuration.\r\nProceeding without configuration information.\r\nUse the BridgeLink Configuration Wizard to update the software configuration."),MB_OK | MB_ICONEXCLAMATION);
-      return; // there isn't a master library defined
+      notificationService.Notify(WBFL::EAF::NotificationSeverity::Warning, (_T("PGSuper doesn't have a library yet. Use the BridgeLink Configuration Wizard to choose one.") + strWithoutLibrary).GetString());
+      return;
    }
 
    CString strURL = pApp->GetProfileString(_T("Options"),_T("MasterLibraryURL2"));
-
    if (strURL.IsEmpty())
    {
-      strURL = strMasterLibaryFile;
+      strURL = strMasterLibraryFile;
    }
 
    CString strPublisher = pApp->GetProfileString(_T("Options"), _T("Publisher2"));
@@ -172,69 +172,46 @@ void CPGStableDoc::LoadPGSLibrary()
    m_LibMgr.SetName( _T("PGSLibrary") );
    m_LibMgr.SetMasterLibraryInfo(strPublisher,strServer,strURL);
 
-   CComBSTR bpath(strMasterLibaryFile);
-
+   bool bLoaded = false;
    WBFL::System::FileStream ifile;
-   if ( ifile.open(bpath) )
+   if ( ifile.open(strMasterLibraryFile) )
    {
-      // try to load file
       try
       {
-         // clear out library
          m_LibMgr.ClearAllEntries();
 
          WBFL::System::StructuredLoadXml load;
          load.BeginLoad( &ifile );
 
-         // Problem : Library Editor application specific code is in the
-         // master library file. We have to read it or get an error.
-         load.BeginUnit(_T("PGSuperLibrary"));
-         load.BeginUnit(_T("LIBRARY_EDITOR"));
-         std::_tstring str;
-         load.Property(_T("EDIT_UNITS"), &str);
+         // The Library Editor's own data comes first in the master library file
+         WBFL::System::BeginRequiredUnit(&load, _T("PGSuperLibrary"));
+         WBFL::System::BeginRequiredUnit(&load, _T("LIBRARY_EDITOR"));
+         (void)WBFL::System::Read<std::_tstring>(&load, _T("EDIT_UNITS"));
 
-         if ( !m_LibMgr.LoadMe( &load ) )
+         bLoaded = m_LibMgr.LoadMe(&load);
+         if (bLoaded)
          {
-            AfxMessageBox(_T("Failed to load the PGSuper Configuration information"),MB_OK | MB_ICONEXCLAMATION);
-            return;
+            load.EndUnit(); // LIBRARY_EDITOR
+            load.EndUnit(); // PGSuperLibrary
+            load.EndLoad();
          }
-
-         load.EndUnit(); //"LIBRARY_EDITOR"
-         load.EndUnit(); //"PGSuperLibrary"
-         load.EndLoad();
-
-         // success!
-         WBFL_LOG(_T("BET.PGStable"), Debug, _T("Master Library loaded successfully"));
       }
-      catch(WBFL::System::XStructuredLoad& e )
+      catch(const WBFL::System::XBase& e)
       {
-         CString strMsg;
-         if ( e.GetReasonCode() == WBFL::System::XStructuredLoad::Reason::CantInitializeTheParser )
-         {
-            strMsg = _T("Failed to initialize the xml parser. This is an installation issue.");
-         }
-         else
-         {
-            ASSERT(0);
-            strMsg = _T("An unknown error occurred while loading the master library.");
-         }
-
-         AfxMessageBox(strMsg,MB_OK | MB_ICONEXCLAMATION);
-         return;
-      }
-      catch(...)
-      {
-         AfxMessageBox(_T("An unknown error occurred while loading the master library."),MB_OK | MB_ICONEXCLAMATION);
-         return;
+         bLoaded = false;
+         WBFL::System::Logger::Exception(_T("BET.PGStable"), e, WBFL::System::LogSeverity::Warning);
       }
    }
-   else
+
+   if (!bLoaded)
    {
-      CString strMsg;
-      strMsg.Format(_T("Failed to open the master library file: %s"),strMasterLibaryFile);
-      AfxMessageBox(strMsg,MB_OK | MB_ICONEXCLAMATION);
+      // don't use part of a library
+      m_LibMgr.ClearAllEntries();
+      notificationService.Notify(WBFL::EAF::NotificationSeverity::Warning, (_T("The PGSuper library ") + strMasterLibraryFile + _T(" can't be read. Use the BridgeLink Configuration Wizard to update it.") + strWithoutLibrary).GetString());
       return;
    }
+
+   WBFL_LOG(_T("BET.PGStable"), Debug, _T("Master library loaded"));
 
    // make all entries in master library read-only
    m_LibMgr.EnableEditingForAllEntries(false);
@@ -242,176 +219,56 @@ void CPGStableDoc::LoadPGSLibrary()
 
 bool CPGStableDoc::WriteTheDocument(WBFL::System::IStructuredSave* pStrSave)
 {
-   // the data still persists through COM, so use the WBFLTools persistence shim
-   WBFL::Tools::ThrowIfSaveFailed(WriteTheDocumentCom(WBFL::Tools::WrapAsCom(pStrSave)));
+   // get the input that is still in the views
+   UpdateAllViews(NULL, HINT_UPDATE_DATA);
+
+   auto entryName = [](const CString& strEntry, const CString& strNone) { return std::_tstring(strEntry == strNone ? _T("") : strEntry.GetString()); };
+
+   PGStableProject project;
+   project.Engineer = m_strEngineer;
+   project.Company = m_strCompany;
+   project.Job = m_strJob;
+   project.Comments = m_strComments;
+   project.ProjectCriteria = entryName(m_strProjectCriteria, gs_strCriteria);
+   project.Girder = entryName(m_strGirder, gs_strGirder);
+   project.HaulTruck = entryName(m_strHaulTruck, gs_strHaulTruck);
+   project.OneEndSeatedHaulTruck = entryName(m_strOneEndSeatedHaulTruck, gs_strHaulTruck);
+   project.Model = m_Model;
+   project.Save(pStrSave, EAFGetApp()->GetUnitsMode());
    return true;
 }
 
 WBFL::EAF::Broker::LoadResult CPGStableDoc::LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad)
 {
-   // the data still persists through COM, so use the WBFLTools persistence shim
-   HRESULT hr = LoadTheDocumentCom(WBFL::Tools::WrapAsCom(pStrLoad));
-   WBFL::Tools::ThrowIfLoadFailed(hr);
-   return hr == S_FALSE ? WBFL::EAF::Broker::LoadResult::Modified : WBFL::EAF::Broker::LoadResult::Success;
-}
+   // The framework catches XStructuredLoad, logs it, and tells the user that the file can't be opened.
+   // The units change only when the whole file was read.
+   PGStableProject project;
+   const auto unitMode = project.Load(pStrLoad);
 
-HRESULT CPGStableDoc::WriteTheDocumentCom(IStructuredSave* pStrSave)
-{
-   UpdateAllViews(NULL, HINT_UPDATE_DATA);
+   m_strEngineer = project.Engineer.c_str();
+   m_strCompany = project.Company.c_str();
+   m_strJob = project.Job.c_str();
+   m_strComments = project.Comments.c_str();
 
-   pStrSave->BeginUnit(_T("ProjectProperties"),1.0);
-   pStrSave->put_Property(_T("Engineer"),CComVariant(m_strEngineer));
-   pStrSave->put_Property(_T("Company"),CComVariant(m_strCompany));
-   pStrSave->put_Property(_T("Job"),CComVariant(m_strJob));
-   pStrSave->put_Property(_T("Comments"),CComVariant(m_strComments));
-   pStrSave->EndUnit(); // ProjectProperties
-
-   pStrSave->BeginUnit(_T("LibraryReferences"),3.0);
-   if ( m_strProjectCriteria == gs_strCriteria )
+   // The file can have names that aren't in this computer's library. The values that came from the library are in the file,
+   // so the user can go on with them.
+   auto setEntry = [](CString& strEntry, const std::_tstring& name, const CString& strNone, const auto& isInLibrary)
    {
-      pStrSave->put_Property(_T("ProjectCriteria"),CComVariant(_T("None")));
-   }
-   else
-   {
-      pStrSave->put_Property(_T("ProjectCriteria"),CComVariant(m_strProjectCriteria));
-   }
-
-   if ( m_strGirder == gs_strGirder )
-   {
-      pStrSave->put_Property(_T("Girder"),CComVariant(_T("None")));
-   }
-   else
-   {
-      pStrSave->put_Property(_T("Girder"),CComVariant(m_strGirder));
-   }
-
-   if ( m_strHaulTruck == gs_strHaulTruck )
-   {
-      pStrSave->put_Property(_T("HaulTruck"),CComVariant(_T("None")));
-   }
-   else
-   {
-      pStrSave->put_Property(_T("HaulTruck"),CComVariant(m_strHaulTruck));
-   }
-
-   // added in version 2 of LibraryReferences data block
-   if (m_strOneEndSeatedHaulTruck == gs_strHaulTruck)
-   {
-      pStrSave->put_Property(_T("OneEndSeatedHaulTruck"), CComVariant(_T("None")));
-   }
-   else
-   {
-      pStrSave->put_Property(_T("OneEndSeatedHaulTruck"), CComVariant(m_strOneEndSeatedHaulTruck));
-   }
-
-   pStrSave->EndUnit(); // LibraryReferences
-   return m_Model.Save(pStrSave);
-}
-
-HRESULT CPGStableDoc::LoadTheDocumentCom(IStructuredLoad* pStrLoad)
-{
-   CHRException hr;
-   try
-   {
-      CComVariant var;
-      var.vt = VT_BSTR;
-      hr = pStrLoad->BeginUnit(_T("ProjectProperties"));
-
-      hr = pStrLoad->get_Property(_T("Engineer"),&var);
-      m_strEngineer = var.bstrVal;
-
-      hr = pStrLoad->get_Property(_T("Company"),&var);
-      m_strCompany = var.bstrVal;
-
-      hr = pStrLoad->get_Property(_T("Job"),&var);
-      m_strJob = var.bstrVal;
-
-      hr = pStrLoad->get_Property(_T("Comments"),&var);
-      m_strComments = var.bstrVal;
-
-      hr = pStrLoad->EndUnit(); // ProjectProperties
-
-      hr = pStrLoad->BeginUnit(_T("LibraryReferences"));
-      Float64 lib_ref_version;
-      pStrLoad->get_Version(&lib_ref_version);
-
-      var.vt = VT_BSTR;
-      hr = pStrLoad->get_Property(_T("ProjectCriteria"),&var);
-      if ( var.bstrVal == CComBSTR(_T("None")) )
+      strEntry = name.empty() ? strNone : CString(name.c_str());
+      if (!name.empty() && !isInLibrary())
       {
-         m_strProjectCriteria = gs_strCriteria;
+         WBFL_LOG(_T("BET.PGStable"), Debug, _T("Library entry not found: {}"), name);
+         strEntry = strNone;
       }
-      else
-      {
-         m_strProjectCriteria = var.bstrVal;
-         const SpecLibraryEntry* pSpec = GetSpecLibraryEntry();
-         if ( pSpec == nullptr )
-         {
-            m_strProjectCriteria = gs_strCriteria;
-         }
-      }
+   };
+   setEntry(m_strProjectCriteria, project.ProjectCriteria, gs_strCriteria, [this] { return GetSpecLibraryEntry() != nullptr; });
+   setEntry(m_strGirder, project.Girder, gs_strGirder, [this] { auto* pEntry = GetGirderLibraryEntry(); return pEntry && IsPermittedGirderEntry(pEntry); });
+   setEntry(m_strHaulTruck, project.HaulTruck, gs_strHaulTruck, [this] { return GetHaulTruckLibraryEntry() != nullptr; });
+   setEntry(m_strOneEndSeatedHaulTruck, project.OneEndSeatedHaulTruck, gs_strHaulTruck, [this] { return GetOneEndSeatedHaulTruckLibraryEntry() != nullptr; });
 
-      hr = pStrLoad->get_Property(_T("Girder"),&var);
-      if ( var.bstrVal == CComBSTR(_T("None")) )
-      {
-         m_strGirder = gs_strGirder;
-      }
-      else
-      {
-         m_strGirder = var.bstrVal;
-         const GirderLibraryEntry* pGirderEntry = GetGirderLibraryEntry();
-         if (pGirderEntry == nullptr || !IsPermittedGirderEntry(pGirderEntry))
-         {
-            m_strGirder = gs_strGirder;
-         }
-      }
-
-      hr = pStrLoad->get_Property(_T("HaulTruck"),&var);
-      if ( var.bstrVal == CComBSTR(_T("None")) )
-      {
-         m_strHaulTruck = gs_strHaulTruck;
-      }
-      else
-      {
-         m_strHaulTruck = var.bstrVal;
-         const HaulTruckLibraryEntry* pTruck = GetHaulTruckLibraryEntry();
-         if ( pTruck == nullptr )
-         {
-            m_strHaulTruck = gs_strHaulTruck;
-         }
-      }
-
-      if (1 < lib_ref_version)
-      {
-         // added in version 2
-         hr = pStrLoad->get_Property(_T("OneEndSeatedHaulTruck"), &var);
-         if (var.bstrVal == CComBSTR(_T("None")))
-         {
-            m_strOneEndSeatedHaulTruck = gs_strHaulTruck;
-         }
-         else
-         {
-            m_strOneEndSeatedHaulTruck = var.bstrVal;
-            const HaulTruckLibraryEntry* pTruck = GetOneEndSeatedHaulTruckLibraryEntry();
-            if (pTruck == nullptr)
-            {
-               m_strOneEndSeatedHaulTruck = gs_strHaulTruck;
-            }
-         }
-      }
-      else
-      {
-         m_strOneEndSeatedHaulTruck = m_strHaulTruck;
-      }
-
-      hr = pStrLoad->EndUnit(); // LibraryReferences
-   }
-   catch(...)
-   {
-      THROW_LOAD(InvalidFileFormat,pStrLoad);
-   }
-
-   return m_Model.Load(pStrLoad);
+   m_Model = std::move(project.Model);
+   EAFGetApp()->SetUnitsMode(unitMode);
+   return WBFL::EAF::Broker::LoadResult::Success;
 }
 
 CString CPGStableDoc::GetToolbarSectionName()
@@ -449,12 +306,17 @@ const CString& CPGStableDoc::GetCriteria() const
 
 void CPGStableDoc::SetCriteria(LPCTSTR lpszCriteria)
 {
-   m_strProjectCriteria = lpszCriteria;
+   if ( m_strProjectCriteria != lpszCriteria )
+   {
+      m_strProjectCriteria = lpszCriteria;
+      SetModifiedFlag();
+   }
 
    if ( m_strProjectCriteria != gs_strCriteria )
    {
       // update input parameters to match library
       const SpecLibraryEntry* pSpec = GetSpecLibraryEntry();
+      PRECONDITION_NOT_NULL(pSpec);
       const auto& lifting_criteria = pSpec->GetLiftingCriteria();
       const auto& hauling_criteria = pSpec->GetHaulingCriteria();
 
@@ -554,7 +416,7 @@ void CPGStableDoc::SetCriteria(LPCTSTR lpszCriteria)
 
       pOneEndSeatedTensionStressLimit->TensionCoefficient = hauling_criteria.WSDOT.TensionStressLimitWithoutReinforcement[+WBFL::Stability::HaulingSlope::CrownSlope].Coefficient;
       pOneEndSeatedTensionStressLimit->bMaxTension = hauling_criteria.WSDOT.TensionStressLimitWithoutReinforcement[+WBFL::Stability::HaulingSlope::CrownSlope].bHasMaxValue;
-      pOneEndSeatedTensionStressLimit->bMaxTension = hauling_criteria.WSDOT.TensionStressLimitWithoutReinforcement[+WBFL::Stability::HaulingSlope::CrownSlope].MaxValue;
+      pOneEndSeatedTensionStressLimit->MaxTension = hauling_criteria.WSDOT.TensionStressLimitWithoutReinforcement[+WBFL::Stability::HaulingSlope::CrownSlope].MaxValue;
 
       pOneEndSeatedTensionStressLimit->TensionCoefficientWithRebar = hauling_criteria.WSDOT.TensionStressLimitWithReinforcement[+WBFL::Stability::HaulingSlope::CrownSlope].Coefficient;
       SetOneEndSeatedCriteria(OneEndSeatedCriteria);
@@ -562,8 +424,6 @@ void CPGStableDoc::SetCriteria(LPCTSTR lpszCriteria)
       GetOneEndSeatedMaterials(&Fc, &bComputeEc, &FrCoefficient);
       SetOneEndSeatedMaterials(Fc, bComputeEc, hauling_criteria.WSDOT.ModulusOfRuptureCoefficient[pgsTypes::Normal]);
    }
-
-   SetModifiedFlag();
 }
 
 const CString& CPGStableDoc::GetHaulTruck() const
@@ -891,10 +751,13 @@ Float64 CPGStableDoc::GetHeightOfGirderBottomAboveRoadway() const
 
 void CPGStableDoc::SetPGStableLongitudinalRebarData(const CPGStableLongitudinalRebarData& rData)
 {
-   m_Model.SetPGStableLongitudinalRebarData(rData);
+   if ( m_Model.SetPGStableLongitudinalRebarData(rData) )
+   {
+      SetModifiedFlag();
+   }
 }
 
-CPGStableLongitudinalRebarData CPGStableDoc::GetPGStableLongitudinalRebarData() const
+const CPGStableLongitudinalRebarData& CPGStableDoc::GetPGStableLongitudinalRebarData() const
 {
    return m_Model.GetPGStableLongitudinalRebarData();
 }
@@ -929,14 +792,14 @@ CString CPGStableDoc::UpdateEc(const CString& strFc)
    return strEc;
 }
 
-void CPGStableDoc::ResolveStrandLocations(const CPGStableStrands& strands,const WBFL::Stability::Girder& girder,Float64* pXs,Float64* pYs,Float64* pXh,Float64* pXh1,Float64* pYh1,Float64* pXh2,Float64* pYh2,Float64* pXh3,Float64* pYh3,Float64* pXh4,Float64* pYh4,Float64* pXt,Float64* pYt) const
-{
-   m_Model.ResolveStrandLocations(strands,girder,pXs,pYs,pXh,pXh1,pYh1,pXh2,pYh2,pXh3,pYh3,pXh4,pYh4,pXt,pYt);
-}
-
 void CPGStableDoc::GetStrandProfiles(const CPGStableStrands& strands,const WBFL::Stability::Girder& girder,std::vector<std::pair<Float64,Float64>>* pvStraight,std::vector<std::pair<Float64,Float64>>* pvHarped,std::vector<std::pair<Float64,Float64>>* pvTemp) const
 {
    m_Model.GetStrandProfiles(strands,girder,pvStraight,pvHarped,pvTemp);
+}
+
+std::optional<std::_tstring> CPGStableDoc::FindError(ModelType modelType) const
+{
+   return m_Model.FindError(modelType);
 }
 
 WBFL::Stability::LiftingResults CPGStableDoc::GetLiftingResults() const

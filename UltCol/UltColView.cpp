@@ -119,11 +119,6 @@ void CUltColView::OnInitialUpdate()
 
    CEAFReportView::OnInitialUpdate();
 
-   // TODO: Add your specialized code here and/or call the base class
-   WBFL::RCSection::CircularColumn column;
-   Float64 ecl, etl;
-   pDoc->GetColumn(column, ecl, etl);
-
    CUltColChildFrame* pFrame = (CUltColChildFrame*)GetParentFrame();
-   pFrame->SetColumnParameters(column, ecl, etl);
+   pFrame->ShowModel(pDoc->GetModel());
 }

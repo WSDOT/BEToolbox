@@ -35,7 +35,7 @@ Enter a series of individual stations where profile grade line elevations are to
 ### Station Range
 Enter a series of starting and ending stations, along with the number of spaces between these stations, where profile grade elevations are to be computed.
 
-As an example, if you wanted to compute profile grade elevation every 100 feet between station 0+00 and 5+00, enter 0+00 as the start station, 5+00 as the end station, and 4 spaces between the start and end.
+As an example, if you wanted to compute profile grade elevation every 100 feet between station 0+00 and 5+00, enter 0+00 as the start station, 5+00 as the end station, and 5 spaces between the start and end.
 
 ### Skew Line
 Elevations offset from the profile grade line can be computed with Skew Lines. Horizontal curves can be included in the skew line definitions.

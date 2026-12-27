@@ -57,44 +57,30 @@ void CCurvelReportWizardStep3::DoDataExchange(CDataExchange* pDX)
 
    if ( pDX->m_bSaveAndValidate )
    {
-      try
-      {
-         m_IndividualStations = m_IndividualStationGrid.GetStations();
-      }
-      catch (...)
+      // if a grid has a cell that isn't right, it has told the user
+      if ( !m_IndividualStationGrid.GetLocations(m_IndividualStations) )
       {
          pDX->PrepareCtrl(IDC_INDIVIDUAL_STATIONS);
-         AfxMessageBox(_T("Invalid station in Individual Stations grid"));
          pDX->Fail();
       }
 
-      try
-      {
-         m_StationRanges = m_StationRangeGrid.GetStations();
-      }
-      catch (...)
+      if ( !m_StationRangeGrid.GetLocations(m_StationRanges) )
       {
          pDX->PrepareCtrl(IDC_STATION_RANGE);
-         AfxMessageBox(_T("Invalid station in Station Range grid"));
          pDX->Fail();
       }
 
-      try
-      {
-         m_SkewLines = m_SkewLineGrid.GetSkewLines();
-      }
-      catch (...)
+      if ( !m_SkewLineGrid.GetLocations(m_SkewLines) )
       {
          pDX->PrepareCtrl(IDC_SKEW_LINE);
-         AfxMessageBox(_T("Invalid station in Skew Line grid"));
          pDX->Fail();
       }
    }
    else
    {
-      m_IndividualStationGrid.SetStations(m_IndividualStations);
-      m_StationRangeGrid.SetStations(m_StationRanges);
-      m_SkewLineGrid.SetSkewLines(m_SkewLines);
+      m_IndividualStationGrid.SetLocations(m_IndividualStations);
+      m_StationRangeGrid.SetLocations(m_StationRanges);
+      m_SkewLineGrid.SetLocations(m_SkewLines);
    }
 }
 
@@ -134,18 +120,39 @@ LRESULT CCurvelReportWizardStep3::OnWizardNext()
 
 LRESULT CCurvelReportWizardStep3::OnWizardBack()
 {
+   // The page is filled again when the user comes back to it. Without this, what was typed is lost.
+   if ( !UpdateData() )
+      return -1;
+
    CCurvelReportWizard* pParent = (CCurvelReportWizard*)GetParent();
    return pParent->GetBackPage();
 
 //   return CPropertyPage::OnWizardBack();
 }
 
+BOOL CCurvelReportWizardStep3::OnWizardFinish()
+{
+   if ( !CPropertyPage::OnWizardFinish() ) // reads the grids
+      return FALSE;
+
+   // each value is right on its own, but they may not work together
+   if ( const auto error = ((CCurvelReportWizard*)GetParent())->GetModel().FindError() )
+   {
+      AfxMessageBox(error->c_str(),MB_OK | MB_ICONEXCLAMATION);
+      return FALSE;
+   }
+
+   return TRUE;
+}
+
 BOOL CCurvelReportWizardStep3::OnSetActive()
 {
    CCurvelReportWizard* pParent = (CCurvelReportWizard*)GetParent();
-   m_IndividualStationGrid.CorrectForSuperelevation(pParent->m_Step2.CorrectForSuperelevation());
-   m_StationRangeGrid.CorrectForSuperelevation(pParent->m_Step2.CorrectForSuperelevation());
-   m_SkewLineGrid.CorrectForSuperelevation(pParent->m_Step2.CorrectForSuperelevation());
+
+   // The offsets have no meaning without a crown. Skew lines always have one.
+   const bool bShowOffset = pParent->m_Step2.CorrectForSuperelevation();
+   m_IndividualStationGrid.ShowColumn(2, bShowOffset);
+   m_StationRangeGrid.ShowColumn(4, bShowOffset);
 
    return CPropertyPage::OnSetActive();
 }
@@ -173,8 +180,7 @@ BOOL CCurvelReportWizardStep3::OnInitDialog()
    HICON hIcon = (HICON)LoadImage(AfxGetResourceHandle(),MAKEINTRESOURCE(IDR_CURVEL),IMAGE_ICON,0,0,LR_DEFAULTSIZE);
    SetIcon(hIcon,FALSE);
 
-   if ( pParent->m_pRptSpec )
-      InitFromRptSpec();
+   InitFromModel(pParent->m_Model);
 
    CPropertyPage::OnInitDialog();
 
@@ -183,20 +189,18 @@ BOOL CCurvelReportWizardStep3::OnInitDialog()
    // EXCEPTION: OCX Property Pages should return FALSE
 }
 
-void CCurvelReportWizardStep3::InitFromRptSpec()
+void CCurvelReportWizardStep3::InitFromModel(const CurvelModel& model)
 {
-   CCurvelReportWizard* pParent = (CCurvelReportWizard*)GetParent();
-
-   m_IndividualStations = pParent->m_pRptSpec->GetIndividualStations();
-   m_StationRanges      = pParent->m_pRptSpec->GetStationRanges();
-   m_SkewLines          = pParent->m_pRptSpec->GetSkewLines();
+   m_IndividualStations = model.IndividualStations;
+   m_StationRanges = model.StationRanges;
+   m_SkewLines = model.SkewLines;
 }
 
-void CCurvelReportWizardStep3::UpdateReportSpecification(std::shared_ptr<CCurvelReportSpecification>& pRptSpec)
+void CCurvelReportWizardStep3::UpdateModel(CurvelModel& model) const
 {
-   pRptSpec->SetIndividualStations(m_IndividualStations);
-   pRptSpec->SetStationRanges(m_StationRanges);
-   pRptSpec->SetSkewLines(m_SkewLines);
+   model.IndividualStations = m_IndividualStations;
+   model.StationRanges = m_StationRanges;
+   model.SkewLines = m_SkewLines;
 }
 
 void CCurvelReportWizardStep3::OnHelp()
@@ -206,45 +210,45 @@ void CCurvelReportWizardStep3::OnHelp()
 
 void CCurvelReportWizardStep3::OnAddIndividualStation()
 {
-   m_IndividualStationGrid.AddStation();
+   m_IndividualStationGrid.AddLocation();
 }
 
 void CCurvelReportWizardStep3::OnRemoveIndividualStation()
 {
-   m_IndividualStationGrid.RemoveSelectedStations();
+   m_IndividualStationGrid.RemoveSelectedLocations();
 }
 
 void CCurvelReportWizardStep3::OnUpdateRemoveIndividualStation(CCmdUI* pCmdUI)
 {
-   pCmdUI->Enable(m_IndividualStationGrid.AreStationsSelected() ? TRUE : FALSE);
+   pCmdUI->Enable(m_IndividualStationGrid.AreLocationsSelected() ? TRUE : FALSE);
 }
 
 void CCurvelReportWizardStep3::OnAddStationRange()
 {
-   m_StationRangeGrid.AddStation();
+   m_StationRangeGrid.AddLocation();
 }
 
 void CCurvelReportWizardStep3::OnRemoveStationRange()
 {
-   m_StationRangeGrid.RemoveSelectedStations();
+   m_StationRangeGrid.RemoveSelectedLocations();
 }
 
 void CCurvelReportWizardStep3::OnUpdateRemoveStationRange(CCmdUI* pCmdUI)
 {
-   pCmdUI->Enable(m_StationRangeGrid.AreStationsSelected() ? TRUE : FALSE);
+   pCmdUI->Enable(m_StationRangeGrid.AreLocationsSelected() ? TRUE : FALSE);
 }
 
 void CCurvelReportWizardStep3::OnAddSkewLine()
 {
-   m_SkewLineGrid.AddSkewLine();
+   m_SkewLineGrid.AddLocation();
 }
 
 void CCurvelReportWizardStep3::OnRemoveSkewLine()
 {
-   m_SkewLineGrid.RemoveSelectedSkewLines();
+   m_SkewLineGrid.RemoveSelectedLocations();
 }
 
 void CCurvelReportWizardStep3::OnUpdateRemoveSkewLine(CCmdUI* pCmdUI)
 {
-   pCmdUI->Enable(m_SkewLineGrid.AreSkewLinesSelected() ? TRUE : FALSE);
+   pCmdUI->Enable(m_SkewLineGrid.AreLocationsSelected() ? TRUE : FALSE);
 }

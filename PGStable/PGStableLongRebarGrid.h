@@ -1,5 +1,5 @@
 ///////////////////////////////////////////////////////////////////////
-// PGSuper - Prestressed Girder SUPERstructure Design and Analysis
+// BEToolbox
 // Copyright © 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
@@ -21,81 +21,29 @@
 ///////////////////////////////////////////////////////////////////////
 
 #pragma once
-//
-#include "PGStableLongitudinalRebarData.h"
 
-/////////////////////////////////////////////////////////////////////////////
-// CPGStableLongRebarGrid window
+#include "PGStableGrid.h"
 
-class CPGStableLongRebarGrid : public CGXGridWnd
+/// The rows of longitudinal reinforcement in the top of a prismatic girder
+class CPGStableLongRebarGrid : public CPGStableValueGrid<std::vector<CPGStableLongitudinalRebarData::RebarRow>>
 {
-	GRID_DECLARE_REGISTER()
-// Construction
 public:
-	CPGStableLongRebarGrid();
+   CPGStableLongRebarGrid();
 
-// Attributes
-public:
+   /// The bars that the user can choose depend on the material
+   void SetMaterial(WBFL::Materials::Rebar::Type type, WBFL::Materials::Rebar::Grade grade);
 
-// Operations
-public:
+   /// Inserts a row above the selected row or the current cell, or at the end if there isn't one. If a cell isn't right, the
+   /// user is told and nothing is inserted.
+   void InsertRebarRow();
 
-// Overrides
-	// ClassWizard generated virtual function overrides
-	//{{AFX_VIRTUAL(CPGStableLongRebarGrid)
-	//}}AFX_VIRTUAL
-
-// Implementation
-public:
-	virtual ~CPGStableLongRebarGrid();
-
-	// Generated message map functions
 protected:
-	//{{AFX_MSG(CPGStableLongRebarGrid)
-		// NOTE - the ClassWizard will add and remove member functions here.
-	//}}AFX_MSG
-	DECLARE_MESSAGE_MAP()
-
-   // virtual overrides for grid
-   virtual int GetColWidth(ROWCOL nCol) override;
-   virtual BOOL OnLButtonClickedRowCol(ROWCOL nRow, ROWCOL nCol, UINT nFlags, CPoint pt) override;
-   virtual BOOL OnValidateCell(ROWCOL nRow, ROWCOL nCol) override;
-   virtual void OnModifyCell(ROWCOL nRow,ROWCOL nCol) override;
-   afx_msg void OnKillFocus(CWnd* pNewWnd);
-
-   virtual BOOL SetCurrentCell(ROWCOL nRow, ROWCOL nCol, UINT flags = GX_SCROLLINVIEW | GX_UPDATENOW) override;
-   // Use value below to prevent validation messages from being shown multiple times when a cell is invalid
-   int m_CurrCellFocuses = 0;
-
-public:
-   // custom stuff for grid
-   void CustomInit();
-   // insert a row above the currently selected cell or at the top if no selection
-   void Insertrow(WBFL::Materials::Rebar::Type type, WBFL::Materials::Rebar::Grade grade);
-   void Removerows();
-
-   // fill grid with data
-   void FillGrid(const CPGStableLongitudinalRebarData& rebarData);
-   bool GetRebarData(CDataExchange* pDX, CPGStableLongitudinalRebarData* pRebarData);
-
-   BOOL ValidateAllCells(bool showWarningText);
-   bool m_DoSetWarningText = true;
+   virtual PGStableGridText::Rows GetDefaultItem() const override;
+   virtual std::optional<PGStableGridText::RowError> FindError(const PGStableGridText::Rows& rows) const override;
+   virtual std::_tstring GetChoices(IndexType column) const override;
+   virtual void FromRows(const PGStableGridText::Rows& rows, std::vector<CPGStableLongitudinalRebarData::RebarRow>& values) const override;
 
 private:
-   // get a cell value whether is is selected or not
-   CString GetCellValue(ROWCOL nRow, ROWCOL nCol);
-   // get data for a row
-   bool GetRowData(CDataExchange* pDX, ROWCOL nRow, CPGStableLongitudinalRebarData::RebarRow* plsi);
-
-   // set up styles for interior rows
-   void SetRowStyle(ROWCOL nRow, WBFL::Materials::Rebar::Type type, WBFL::Materials::Rebar::Grade grade);
-
-   WBFL::Materials::Rebar::Size GetBarSize(ROWCOL row);
-   void EnableCell(ROWCOL nRow, ROWCOL nCol, BOOL bEnable);
+   WBFL::Materials::Rebar::Type m_Type = WBFL::Materials::Rebar::Type::A615;
+   WBFL::Materials::Rebar::Grade m_Grade = WBFL::Materials::Rebar::Grade::Grade60;
 };
-
-/////////////////////////////////////////////////////////////////////////////
-
-//{{AFX_INSERT_LOCATION}}
-// Microsoft Developer Studio will insert additional declarations immediately before the previous line.
-

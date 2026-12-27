@@ -26,11 +26,12 @@
 #include <GenComp_Version_2.0.hxx>
 #include <Units\DynamicUnitTypeManager.h>
 
-// Creates a GenComp data model. If lpszFileName is nullptr, a default
-// model is created, otherwise the model is created from the
-// GenComp dataset supplied in the specified file.
+// Creates a default GenComp data model.
 std::unique_ptr<GenComp> BETOOLBOXXMLFUNC CreateGenCompModel();
+
+// Creates a GenComp data model from a file. Lengths are converted to docUnitManager's base units.
+// Throws WBFL::System::XStructuredLoad if the file isn't right.
 std::unique_ptr<GenComp> BETOOLBOXXMLFUNC CreateGenCompModel(LPCTSTR lpszFilePath, const WBFL::Units::DynamicUnitTypeManager& docUnitManager);
 
-// Saves a GenComp model to the specified file.
-BOOL BETOOLBOXXMLFUNC SaveGenCompModel(LPCTSTR lpszFilePath,GenComp* pGenCompXML);
+// Saves a GenComp model. Throws WBFL::System::XStructuredSave if the file can't be written.
+void BETOOLBOXXMLFUNC SaveGenCompModel(LPCTSTR lpszFilePath, const GenComp& genComp);

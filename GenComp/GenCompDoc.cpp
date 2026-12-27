@@ -26,7 +26,7 @@
 #include "stdafx.h"
 #include "..\resource.h"
 #include "GenCompDoc.h"
-#include <Units\UnitsXML.h>
+#include "GenCompFile.h"
 #include "GenCompTitlePageBuilder.h"
 #include "GenCompChapterBuilder.h"
 #include "GenCompChildFrame.h"
@@ -34,6 +34,11 @@
 
 #include <EAF\EAFUtilities.h>
 #include <EAF\EAFApp.h>
+#include <System\Logger.h>
+#include <System\XStructuredLoad.h>
+#include <System\XStructuredSave.h>
+
+static const TCHAR* const LogCategory = _T("BEToolbox.GenComp");
 
 // CGenCompDoc
 
@@ -41,14 +46,6 @@ IMPLEMENT_DYNCREATE(CGenCompDoc, CBEToolboxDoc)
 
 CGenCompDoc::CGenCompDoc() : CBEToolboxDoc()
 {
-   // The reporting sub-system doesn't use WBFLUnits' UnitsXML support. It uses the old regular C++
-   // units sytem. That system is in kms units, so we will create a unit manager here also in the kms system
-   // so that the curvel data, after loading is in set of consistent base units we want.
-   // If the report system could handle UnitsXML directly, the <ConsistentUnits> declaration in the
-   // CurvelXML instance document would work throughout this program because Curvel works exclusively in
-   // consistent units.
-   m_DocUnitManager = WBFL::Units::UnitsXML::CreateSystemUnitManager();
-
    std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pRptBuilder(std::make_shared<WBFL::ReportMgr::ReportBuilder>(_T("GenComp")));
    GetReportManager()->AddReportBuilder(pRptBuilder);
 
@@ -102,33 +99,42 @@ BOOL CGenCompDoc::OnNewDocument()
    if ( !CBEToolboxDoc::OnNewDocument() )
       return FALSE;
 
-   m_GenCompXML = CreateGenCompModel();
-   if ( m_GenCompXML.get() == nullptr )
-      return FALSE;
+   m_Model = GenCompModel();
 
    return TRUE;
 }
 
 BOOL CGenCompDoc::OpenTheDocument(LPCTSTR lpszPathName)
 {
-   m_GenCompXML = CreateGenCompModel(lpszPathName,m_DocUnitManager);
-   return m_GenCompXML.get() == nullptr ? FALSE : TRUE;
+   try
+   {
+      // The units change only when the whole file was read
+      const auto unitMode = LoadGenCompFile(lpszPathName, m_Model);
+      EAFGetApp()->SetUnitsMode(unitMode);
+      return TRUE;
+   }
+   catch (const WBFL::System::XStructuredLoad& e)
+   {
+      // a file that isn't right is rejected input
+      WBFL::System::Logger::Exception(LogCategory, e, WBFL::System::LogSeverity::Warning);
+      HandleOpenDocumentError(GetPersistenceError(e), lpszPathName);
+      return FALSE;
+   }
 }
 
 BOOL CGenCompDoc::SaveTheDocument(LPCTSTR lpszPathName)
 {
    try
    {
-      std::ofstream file(lpszPathName);
-      GenComp_(file,*m_GenCompXML);
+      SaveGenCompFile(lpszPathName, m_Model, EAFGetApp()->GetUnitsMode());
+      return TRUE;
    }
-   catch(const xml_schema::exception& /*e*/)
+   catch (const WBFL::System::XStructuredSave& e)
    {
-#pragma Reminder("UPDATE: provide better error handling")
-      AfxMessageBox(_T("An error occured while saving the file"));
+      WBFL::System::Logger::Exception(LogCategory, e, WBFL::System::LogSeverity::Warning);
+      HandleSaveDocumentError(GetPersistenceError(e), GetSavePathName(lpszPathName));
       return FALSE;
    }
-   return TRUE;
 }
 
 void CGenCompDoc::LoadDocumentSettings()
@@ -151,121 +157,17 @@ CString CGenCompDoc::GetDocumentationRootLocation()
 
 void CGenCompDoc::OnOldFormat(LPCTSTR lpszPathName)
 {
-   AFX_MANAGE_STATE(AfxGetStaticModuleState());
-   AfxMessageBox(_T("Error: Invalid file format.\n\nThis is not a GenComp file or it is in a legacy format that is not supported"),MB_OK | MB_ICONEXCLAMATION);
+   EAFGetApp()->GetNotificationService().Notify(WBFL::EAF::NotificationSeverity::Error, _T("Error: Invalid file format.\n\nThis is not a GenComp file or it is in a legacy format that is not supported"));
 }
 
-void CGenCompDoc::Clear()
+void CGenCompDoc::SetModel(const GenCompModel& model)
 {
-   ClearPrimaryPoints();
-   ClearSecondaryPoints();
-}
+   if (m_Model == model)
+      return;
 
-void CGenCompDoc::SetModularRatio(Float64 n)
-{
-   m_GenCompXML->ModularRatio(n);
-}
+   m_Model = model;
+   WBFL_LOG(LogCategory, Debug, _T("Section changed: n = {}, {} points in the basic section, {} in the composite piece"), m_Model.ModularRatio, m_Model.BasicSection.size(), m_Model.CompositePiece.size());
 
-Float64 CGenCompDoc::GetModularRatio() const
-{
-   return m_GenCompXML->ModularRatio();
-}
-
-void CGenCompDoc::ClearPrimaryPoints()
-{
-   m_GenCompXML->PrimaryShape().Point().clear();
-}
-
-void CGenCompDoc::AddPrimaryPoint(Float64 x,Float64 y)
-{
-   m_GenCompXML->PrimaryShape().Point().push_back(PointType(x,y));
-}
-
-void CGenCompDoc::AddPrimaryPoints(const std::vector<std::pair<Float64,Float64>>& newPoints)
-{
-   ShapeType::Point_sequence& points(m_GenCompXML->PrimaryShape().Point());
-   std::vector<std::pair<Float64,Float64>>::const_iterator iter(newPoints.begin());
-   std::vector<std::pair<Float64,Float64>>::const_iterator end(newPoints.end());
-   for ( ; iter != end; iter++ )
-   {
-      points.push_back(PointType(iter->first,iter->second));
-   }
-}
-
-std::vector<std::pair<Float64,Float64>> CGenCompDoc::GetPrimaryPoints() const
-{
-   std::vector<std::pair<Float64, Float64>> primary_points;
-   ShapeType::Point_sequence& points(m_GenCompXML->PrimaryShape().Point());
-   for ( const auto& point : points)
-   {
-      primary_points.emplace_back(point.X(),point.Y());
-   }
-   return primary_points;
-}
-
-void CGenCompDoc::ClearSecondaryPoints()
-{
-   m_GenCompXML->SecondaryShape().Point().clear();
-}
-
-void CGenCompDoc::AddSecondaryPoint(Float64 x,Float64 y)
-{
-   m_GenCompXML->SecondaryShape().Point().push_back(PointType(x,y));
-}
-
-void CGenCompDoc::AddSecondaryPoints(const std::vector<std::pair<Float64,Float64>>& newPoints)
-{
-   ShapeType::Point_sequence& points(m_GenCompXML->SecondaryShape().Point());
-   std::vector<std::pair<Float64,Float64>>::const_iterator iter(newPoints.begin());
-   std::vector<std::pair<Float64,Float64>>::const_iterator end(newPoints.end());
-   for ( ; iter != end; iter++ )
-   {
-      points.push_back(PointType(iter->first,iter->second));
-   }
-}
-
-std::vector<std::pair<Float64,Float64>> CGenCompDoc::GetSecondaryPoints() const
-{
-   std::vector<std::pair<Float64, Float64>> secondary_points;
-   ShapeType::Point_sequence& points(m_GenCompXML->SecondaryShape().Point());
-   for ( const auto& point : points)
-   {
-      secondary_points.emplace_back(point.X(),point.Y());
-   }
-   return secondary_points;
-}
-
-WBFL::Geometry::Polygon CGenCompDoc::GetPrimaryShape() const
-{
-   WBFL::Geometry::Polygon polygon;
-
-   ShapeType::Point_sequence& points(m_GenCompXML->PrimaryShape().Point());
-   ShapeType::Point_sequence::iterator iter(points.begin());
-   ShapeType::Point_sequence::iterator end(points.end());
-   for ( ; iter != end; iter++ )
-   {
-      polygon.AddPoint(iter->X(),iter->Y());
-   }
-
-   return polygon;
-}
-
-WBFL::Geometry::Section CGenCompDoc::GetCompositeSection() const
-{
-   auto primaryShape(GetPrimaryShape());
-   WBFL::Geometry::Polygon secondaryShape;
-
-   ShapeType::Point_sequence& points(m_GenCompXML->SecondaryShape().Point());
-   ShapeType::Point_sequence::iterator iter(points.begin());
-   ShapeType::Point_sequence::iterator end(points.end());
-   for ( ; iter != end; iter++ )
-   {
-      secondaryShape.AddPoint(iter->X(),iter->Y());
-   }
-
-   WBFL::Geometry::Section section;
-   section.AddComponent(primaryShape,   1.0, 1.0, 0.0, 0.0, WBFL::Geometry::SectionComponent::ComponentType::Structural);
-   section.AddComponent(secondaryShape, m_GenCompXML->ModularRatio(), 1.0, 0.0, 0.0, WBFL::Geometry::SectionComponent::ComponentType::Structural);
-
-   return section;
+   SetModifiedFlag();
+   UpdateAllViews(nullptr);
 }

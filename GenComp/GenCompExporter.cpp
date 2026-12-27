@@ -24,7 +24,11 @@
 #include "stdafx.h"
 #include "..\resource.h"
 #include "GenCompExporter.h"
-#include <GenComp.h>
+#include "GenCompFile.h"
+#include <EAF\EAFApp.h>
+#include <EAF\SafeSave.h>
+#include <System\Logger.h>
+#include <System\XStructuredSave.h>
 
 #include <IFace\Project.h>
 #include <IFace\Bridge.h>
@@ -243,61 +247,58 @@ HRESULT CGenCompExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
          EcDeck = pMaterials->GetDeckEc(deckCastingRegionIdx,intervalIdx);
       }
 
-      std::unique_ptr<GenComp> genCompXML( CreateGenCompModel() );
-      ShapeType& primaryShapeXML(genCompXML->PrimaryShape());
-      ShapeType::Point_sequence& primaryShapePointsXML(primaryShapeXML.Point());
-      ShapeType& secondaryShapeXML(genCompXML->SecondaryShape());
-      ShapeType::Point_sequence& secondaryShapePointsXML(secondaryShapeXML.Point());
+      auto getPoints = [](IPoint2dCollection* pPoints)
+      {
+         std::vector<GenCompPoint> points;
+         IndexType nPoints = 0;
+         if (pPoints)
+            pPoints->get_Count(&nPoints);
+
+         for (IndexType i = 0; i < nPoints; i++)
+         {
+            CComPtr<IPoint2d> pnt;
+            pPoints->get_Item(i, &pnt);
+            Float64 x, y;
+            pnt->Location(&x, &y);
+            points.push_back({ IsZero(x) ? 0 : x, IsZero(y) ? 0 : y });
+         }
+         return points;
+      };
+
+      GenCompModel model;
+      model.ModularRatio = ::RoundOff(EcDeck / EcGdr, 0.001);
+      model.BasicSection = getPoints(primaryShapePoints);
+      model.CompositePiece = getPoints(secondaryShapePoints);
 
       GET_IFACE2(pBroker,IEAFDisplayUnits,pDisplayUnits);
-      genCompXML->Units(pDisplayUnits->GetUnitMode() == WBFL::EAF::UnitMode::SI ? UnitMode::SI : UnitMode::US);
+      const auto unitMode = pDisplayUnits->GetUnitMode();
 
-      Float64 n = EcDeck/EcGdr;
-      n = ::RoundOff(n,0.001);
-      genCompXML->ModularRatio(n);
-
-      IndexType nPoints;
-      if ( primaryShapePoints )
+      // An existing file is replaced only when the new one is complete
+      bool bSaved = false;
+      const CString strPathName = fileDlg.GetPathName();
+      try
       {
-         primaryShapePoints->get_Count(&nPoints);
-         for ( IndexType i = 0; i < nPoints; i++ )
+         bSaved = WBFL::EAF::SafeSave(strPathName.GetString(), [&](const std::filesystem::path& file)
          {
-            CComPtr<IPoint2d> pnt;
-            primaryShapePoints->get_Item(i,&pnt);
-            Float64 x,y;
-            pnt->Location(&x,&y);
-
-            x = IsZero(x) ? 0 : x;
-            y = IsZero(y) ? 0 : y;
-
-            primaryShapePointsXML.push_back(PointType(x,y));
-         }
+            SaveGenCompFile(file, model, unitMode);
+            return true;
+         }) == WBFL::EAF::SafeSaveResult::Saved;
+      }
+      catch (const WBFL::System::XStructuredSave& e)
+      {
+         WBFL::System::Logger::Exception(_T("BEToolbox.GenComp"), e, WBFL::System::LogSeverity::Warning);
       }
 
-      if ( secondaryShapePoints )
-      {
-         secondaryShapePoints->get_Count(&nPoints);
-         for ( IndexType i = 0; i < nPoints; i++ )
-         {
-            CComPtr<IPoint2d> pnt;
-            secondaryShapePoints->get_Item(i,&pnt);
-            Float64 x,y;
-            pnt->Location(&x,&y);
-
-            x = IsZero(x) ? 0 : x;
-            y = IsZero(y) ? 0 : y;
-
-            secondaryShapePointsXML.push_back(PointType(x,y));
-         }
-      }
-
-      CString strPathName = fileDlg.GetPathName();
-      if (  SaveGenCompModel(strPathName,genCompXML.get()) )
+      if (bSaved)
       {
          AFX_MANAGE_STATE(AfxGetAppModuleState());
-         AfxMessageBox(_T("Export complete"),MB_OK | MB_ICONEXCLAMATION);
+         AfxMessageBox(_T("Export complete"),MB_OK | MB_ICONINFORMATION);
          return S_OK;
       }
+
+      CString strMsg;
+      strMsg.Format(_T("The section wasn't exported. %s can't be written."), strPathName.GetString());
+      EAFGetApp()->GetNotificationService().Notify(WBFL::EAF::NotificationSeverity::Error, strMsg.GetString());
    }		
 
    return S_FALSE;

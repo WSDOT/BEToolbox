@@ -23,6 +23,7 @@
 #pragma once
 #include <ReportManager\ChapterBuilder.h>
 #include "SpectraDoc.h"
+#include "..\TemporaryFiles.h"
 
 class CSpectraChapterBuilder :
    public WBFL::ReportMgr::ChapterBuilder
@@ -39,8 +40,6 @@ public:
 private:
    CSpectraDoc* m_pDoc;
 
-   // This is a list of temporary files that were created on the fly
-   // Delete them in the destructor
-   std::vector<std::_tstring> m_TemporaryFiles;
+   mutable CTemporaryFiles m_TemporaryFiles; // the graphs
    WBFL::Reporter::Image* CreateImage(const std::vector<std::pair<Float64,Float64>>& values) const;
 };

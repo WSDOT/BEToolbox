@@ -23,7 +23,6 @@
 #include "stdafx.h"
 #include "..\resource.h"
 #include "CurvelReportSpecificationBuilder.h"
-#include "CurvelReportSpecification.h"
 #include "CurvelReportWizard.h"
 #include "CurvelDoc.h"
 
@@ -42,31 +41,24 @@ std::shared_ptr<WBFL::ReportMgr::ReportSpecification> CCurvelReportSpecification
 
    CCurvelDoc* pDoc = (CCurvelDoc*)EAFGetDocument();
 
-   std::shared_ptr<CCurvelReportSpecification> pInitRptSpec( std::dynamic_pointer_cast<CCurvelReportSpecification>(pRptSpec) );
-   CCurvelReportWizard wiz(pInitRptSpec);
+   CCurvelReportWizard wiz(pDoc->GetModel());
 
    if ( wiz.DoModal() == ID_WIZFINISH )
    {
-      std::shared_ptr<CCurvelReportSpecification> pSpec(std::make_shared<CCurvelReportSpecification>(rptDesc.GetReportName()));
-      std::shared_ptr<WBFL::ReportMgr::ReportSpecification> pRptSpec(pSpec);
+      auto pNewRptSpec(std::make_shared<WBFL::ReportMgr::ReportSpecification>(rptDesc.GetReportName()));
+      rptDesc.ConfigureReportSpecification(pNewRptSpec);
 
-      wiz.UpdateReportSpecification(pSpec);
+      pDoc->SetModel(wiz.GetModel());
 
-      rptDesc.ConfigureReportSpecification(pRptSpec);
-
-      pDoc->SetModifiedFlag(TRUE);
-
-      return pRptSpec;
+      return pNewRptSpec;
    }
    else
    {
       // Wizard was canceled... if there was an initialization spec, return it
-      if ( pInitRptSpec )
-         return pInitRptSpec;
+      if ( pRptSpec )
+         return pRptSpec;
 
       // otherwise, return the default spec (which, for the case of CURVEL, is with the document object)
       return pDoc->GetDefaultReportSpecification();
    }
-
-   return nullptr;
 }

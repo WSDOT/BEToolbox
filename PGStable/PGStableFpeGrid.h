@@ -22,76 +22,16 @@
 
 #pragma once
 
-#include "PGStableStrands.h"
+#include "PGStableGrid.h"
 
-// PGStableFpeGrid.h : header file
-//
-
-/////////////////////////////////////////////////////////////////////////////
-// CPGStableFpeGrid window
-
-class CPGStableFpeGrid : public CGXGridWnd
+/// The effective prestress along the girder. Each row is a location.
+class CPGStableFpeGrid : public CPGStableValueGrid<std::set<CPGStableFpe>>
 {
-	//GRID_DECLARE_REGISTER()
-// Construction
 public:
-	CPGStableFpeGrid();
+   CPGStableFpeGrid();
 
-// Attributes
-public:
-
-// Operations
-public:
-   void DoDataExchange(CDataExchange* pDX);
-
-   void OnUnitsModeChanged();
-
-// Overrides
-	// ClassWizard generated virtual function overrides
-	//{{AFX_VIRTUAL(CPGStableFpeGrid)
-	//}}AFX_VIRTUAL
-
-// Implementation
-public:
-	virtual ~CPGStableFpeGrid();
-
-	// Generated message map functions
 protected:
-	//{{AFX_MSG(CPGStablePointLoadGrid)
-		// NOTE - the ClassWizard will add and remove member functions here.
-	//}}AFX_MSG
-	DECLARE_MESSAGE_MAP()
-
-   void InsertFpe(Float64 X,Float64 FpeStraight,Float64 XpsStraight,Float64 YpsStraight,int YpsStraightMeasure,Float64 FpeHarped,Float64 XpsHarped,Float64 YpsHarped,int YpsHarpedMeasure,Float64 FpeTemp,Float64 XpsTemp,Float64 YpsTemp,int YpsTempMeasure);
-
-   // virtual overrides for grid
-   virtual BOOL OnValidateCell(ROWCOL nRow, ROWCOL nCol) override;
-
-   void UpdateColumnHeaders();
-
-   // get a cell value whether is is selected or not
-   CString GetCellValue(ROWCOL nRow, ROWCOL nCol);
-
-public:
-   // custom stuff for grid
-   void CustomInit();
-   void AddFpe();
-
-   void GetFpe(ROWCOL row,Float64* pX,Float64* pFpeStraight,Float64* pXpsStraight,Float64* pYpsStraight,int* pYpsStraightMeasure,Float64* pFpeHarped,Float64* pXpsHarped,Float64* pYpsHarped,int* pYpsHarpedMeasure,Float64* pFpeTemp,Float64* pXpsTemp,Float64* pYpsTemp,int* pYpsTempMeasure);
-   void RemoveSelected();
-   BOOL AreSelected();
-
-   void FillGrid(const std::set<CPGStableFpe>& vFpe);
-   void GetFpe(std::set<CPGStableFpe>& vFpe);
-
-
-
-#if defined _DEBUG
-   void AssertValid() const;
-#endif
+   virtual PGStableGridText::Rows GetDefaultItem() const override;
+   virtual std::optional<PGStableGridText::RowError> FindError(const PGStableGridText::Rows& rows) const override;
+   virtual void FromRows(const PGStableGridText::Rows& rows, std::set<CPGStableFpe>& values) const override;
 };
-
-/////////////////////////////////////////////////////////////////////////////
-
-//{{AFX_INSERT_LOCATION}}
-// Microsoft Developer Studio will insert additional declarations immediately before the previous line.

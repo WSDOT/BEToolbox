@@ -20,24 +20,10 @@
 // Bridge_Support@wsdot.wa.gov
 ///////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include <WBFLTypes.h>
 #include "ResponseSpectra.h"
 #include <MathEx.h>
-
-CResponseSpectra::CResponseSpectra()
-{
-}
-
-CResponseSpectra::CResponseSpectra(const CResponseSpectra& other)
-{
-   *this = other;
-}
-
-CResponseSpectra& CResponseSpectra::operator=(const CResponseSpectra& other)
-{
-   Init(other.m_PGA,other.m_Ss,other.m_S1,other.m_Fpga,other.m_Fa,other.m_Fv);
-   return *this;
-}
+#include <algorithm>
 
 void CResponseSpectra::Init(Float64 PGA,Float64 Ss,Float64 S1,Float64 Fpga,Float64 Fa,Float64 Fv)
 {
@@ -150,7 +136,7 @@ Float64 CResponseSpectra::GetSa(Float64 time) const
    }
 }
 
-std::vector<std::pair<Float64,Float64>> CResponseSpectra::GetSpectraValues(Float64 Tmax,Float64 tStep)
+std::vector<std::pair<Float64,Float64>> CResponseSpectra::GetSpectraValues(Float64 Tmax,Float64 tStep) const
 {
    Float64 To = GetTo();
    Float64 Ts = GetTs();

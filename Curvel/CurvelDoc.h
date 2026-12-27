@@ -24,8 +24,8 @@
 
 // CCurvelDoc document
 #include "..\BEToolboxDoc.h"
-#include "CurvelReportSpecification.h"
-#include <Curvel.h>
+#include "CurvelModel.h"
+#include <ReportManager\ReportManager.h>
 
 class CCurvelDoc : public CBEToolboxDoc
 {
@@ -40,7 +40,10 @@ public:
    const std::shared_ptr<WBFL::ReportMgr::ReportSpecificationBuilder>& GetReportSpecificationBuilder() const;
    const std::shared_ptr<WBFL::ReportMgr::ReportSpecification>& GetDefaultReportSpecification() const;
 
-   Curvel* GetCurvelXML();
+   const CurvelModel& GetModel() const { return m_Model; }
+
+   /// Changes the input. Does nothing if it is the same. The caller updates the report.
+   void SetModel(const CurvelModel& model);
 
 #ifdef _DEBUG
 	virtual void AssertValid() const override;
@@ -62,13 +65,12 @@ protected:
 
    virtual void OnOldFormat(LPCTSTR lpszPathName) override;
 
-   std::unique_ptr<Curvel> m_CurvelXML;
-   WBFL::Units::DynamicUnitTypeManager m_DocUnitManager;
-
    afx_msg void OnHelpFinder();
    DECLARE_MESSAGE_MAP()
 
 private:
+   CurvelModel m_Model;
+
    std::shared_ptr<WBFL::ReportMgr::ReportSpecificationBuilder> m_pRptSpecBuilder;
    std::shared_ptr<WBFL::ReportMgr::ReportSpecification> m_pDefaultRptSpec; // this is the default spec that is
    // used to get things started... after the report is displayed, the view holds the real report spec

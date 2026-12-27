@@ -50,18 +50,20 @@ LRESULT CUltColChildFrame::OnCommandHelp(WPARAM, LPARAM lParam)
    return TRUE;
 }
 
-void CUltColChildFrame::SetColumnParameters(const WBFL::RCSection::CircularColumn& column,Float64 ecl,Float64 etl)
+void CUltColChildFrame::ShowModel(const CUltColModel& model)
 {
-   m_DlgBar.m_Diameter = column.GetDiameter();
-   m_DlgBar.m_Fc = column.GetFc();
-   m_DlgBar.m_Cover = column.GetCover();
-   m_DlgBar.m_As = column.GetAs();
-   m_DlgBar.m_Es = column.GetEs();
-   m_DlgBar.m_Fy = column.GetFy();
-   m_DlgBar.m_ecl = ecl;
-   m_DlgBar.m_etl = etl;
-
+   m_DlgBar.SetModel(model);
    m_DlgBar.UpdateData(FALSE);
+}
+
+bool CUltColChildFrame::ReadPanel(CUltColModel& model)
+{
+   // When UpdateData is FALSE some of the values weren't read
+   if (!m_DlgBar.UpdateData(TRUE))
+      return false;
+
+   model = m_DlgBar.GetModel();
+   return true;
 }
 
 BOOL CUltColChildFrame::PreCreateWindow(CREATESTRUCT& cs)
@@ -100,46 +102,37 @@ int CUltColChildFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 
 void CUltColChildFrame::OnUpdate()
 {
-   m_DlgBar.UpdateData(TRUE);
-
    CUltColDoc* pDoc = (CUltColDoc*)GetActiveDocument();
-   if ( pDoc )
-   {
-      WBFL::RCSection::CircularColumn column;
-      column.SetDiameter( m_DlgBar.m_Diameter );
-      column.SetFc(       m_DlgBar.m_Fc );
-      column.SetCover(    m_DlgBar.m_Cover );
-      column.SetAs(       m_DlgBar.m_As );
-      column.SetEs(       m_DlgBar.m_Es );
-      column.SetFy(       m_DlgBar.m_Fy );
-      Float64 ecl = m_DlgBar.m_ecl;
-      Float64 etl = m_DlgBar.m_etl;
-      pDoc->SetColumn(column, ecl, etl);
-   }
+   CUltColModel model;
+   if (pDoc && ReadPanel(model))
+      pDoc->SetModel(model);
 }
 
 void CUltColChildFrame::OnUSUnits()
 {
-   ASSERT(m_DlgBar.IsDlgButtonChecked(IDC_US) == 1 );
-   m_DlgBar.UpdateData(TRUE);
-   SetUnitsMode(WBFL::EAF::UnitMode::US);
-   m_DlgBar.UpdateData(FALSE);
-   OnUpdate();
+   ChangeUnits(WBFL::EAF::UnitMode::US);
 }
 
 void CUltColChildFrame::OnSIUnits()
 {
-   ASSERT(m_DlgBar.IsDlgButtonChecked(IDC_SI) == 1 );
-   m_DlgBar.UpdateData(TRUE);
-   SetUnitsMode(WBFL::EAF::UnitMode::SI);
-   m_DlgBar.UpdateData(FALSE);
-   OnUpdate();
+   ChangeUnits(WBFL::EAF::UnitMode::SI);
 }
 
-void CUltColChildFrame::SetUnitsMode(WBFL::EAF::UnitMode um)
+void CUltColChildFrame::ChangeUnits(WBFL::EAF::UnitMode unitMode)
 {
-   CEAFApp* pApp = EAFGetApp();
-   pApp->SetUnitsMode(um);
+   CUltColDoc* pDoc = (CUltColDoc*)GetActiveDocument();
+   if (pDoc == nullptr)
+      return;
+
+   // Read what the user typed in the old units before changing them
+   CUltColModel model;
+   if (ReadPanel(model))
+   {
+      EAFGetApp()->SetUnitsMode(unitMode);
+      pDoc->SetModel(model); // updates the report, now in the new units
+   }
+
+   ShowModel(pDoc->GetModel()); // if the values weren't valid, this restores the last good ones and the units button
 }
 
 BOOL CUltColChildFrame::OnToolTipNotify(UINT id,NMHDR* pNMHDR, LRESULT* pResult)
@@ -161,11 +154,11 @@ BOOL CUltColChildFrame::OnToolTipNotify(UINT id,NMHDR* pNMHDR, LRESULT* pResult)
          break;
 
       case IDC_FY:
-         _tcscpy_s(pTTT->szText,sizeof(pTTT->szText)/sizeof(TCHAR),_T("Yield Strengh of Reinforcement"));
+         _tcscpy_s(pTTT->szText,sizeof(pTTT->szText)/sizeof(TCHAR),_T("Yield Strength of Reinforcement"));
          break;
 
       case IDC_ES:
-         _tcscpy_s(pTTT->szText,sizeof(pTTT->szText)/sizeof(TCHAR),_T("Moduls of Elasticity of Reinforcement"));
+         _tcscpy_s(pTTT->szText,sizeof(pTTT->szText)/sizeof(TCHAR),_T("Modulus of Elasticity of Reinforcement"));
          break;
 
       case IDC_AS:

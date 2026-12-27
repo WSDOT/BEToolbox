@@ -39,10 +39,9 @@ public:
 private:
    CGirCompDoc* m_pDoc;
 
-   void ReportRolledSectionProperties(WBFL::Reporter::Chapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions) const;
-   void ReportGeneralSectionProperties(WBFL::Reporter::Chapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions) const;
-   void ReportBuiltUpSectionProperties(WBFL::Reporter::Chapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions) const;
-   void ReportCompositeSectionProperties(WBFL::Reporter::Chapter* pChapter,IndexType idx,const GIRCOMPDIMENSIONS& dimensions,int n) const;
+   void ReportGirder(WBFL::Reporter::Chapter* pChapter, const CompositeGirder& girder) const;
+   void ReportGirderProperties(WBFL::Reporter::Chapter* pChapter, const CompositeGirder& girder) const;
+   void ReportCompositeProperties(WBFL::Reporter::Chapter* pChapter, const CompositeGirder& girder, std::size_t modularRatio) const;
 
    mutable WBFL::Units::IndirectMeasureDataT<WBFL::Units::Length>  m_Length;
    mutable WBFL::Units::IndirectMeasureDataT<WBFL::Units::Length2> m_Area;

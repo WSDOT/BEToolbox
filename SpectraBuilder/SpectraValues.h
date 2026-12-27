@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <WBFLTypes.h>
 #include <math.h>
 
 #define MIN_LATITUDE 24.6
@@ -79,9 +80,10 @@ typedef struct SpectralValues
 // |           |
 // +-----------+
 //
-// Returns the incies of the four corners of the box that surround the point * defined by lat,lng
+// Returns the indices of the four corners of the box that surround the point * defined by lat,lng.
+// A point on the south or east edge of the map is in the last box. The point must be on the map.
 void GetSpectralValueIndies(Float64 lat,Float64 lng,long* i1,long* i2,long* i3,long* i4);
 
 // returns the spectra values for a specified lat/lng
-void GetSpectralValues(Float64 lat,Float64 lng,SpectralValues* pValues,Float64* pS1,Float64* pSs,Float64* pPGA);
+void GetSpectralValues(Float64 lat,Float64 lng,const SpectralValues* pValues,Float64* pS1,Float64* pSs,Float64* pPGA);
 

@@ -27,7 +27,6 @@
 #include <Reporter\Reporter.h>
 #include <Graphing/GraphXY.h>
 
-#include <GeomModel/ElasticProperties.h>
 #include <GeomModel/ShapeProperties.h>
 
 using namespace WBFL::Reporter;
@@ -35,16 +34,6 @@ using namespace WBFL::Reporter;
 CGenCompChapterBuilder::CGenCompChapterBuilder(CGenCompDoc* pDoc)
 {
    m_pDoc = pDoc;
-}
-
-CGenCompChapterBuilder::~CGenCompChapterBuilder(void)
-{
-   std::vector<std::_tstring>::iterator iter;
-   for ( iter = m_TemporaryFiles.begin(); iter != m_TemporaryFiles.end(); iter++ )
-   {
-      std::_tstring file = *iter;
-      ::DeleteFile( file.c_str() );
-   }
 }
 
 LPCTSTR CGenCompChapterBuilder::GetName() const
@@ -90,58 +79,51 @@ Chapter* CGenCompChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
    //
    // Echo Input
    //
-   RowIndexType row = pPrimaryPointsTable->GetNumberOfHeaderRows();
-   const std::vector<std::pair<Float64,Float64>>& primaryPoints(m_pDoc->GetPrimaryPoints());
-   std::vector<std::pair<Float64,Float64>>::const_iterator iter(primaryPoints.begin());
-   std::vector<std::pair<Float64,Float64>>::const_iterator end(primaryPoints.end());
-   for ( ; iter != end; iter++, row++ )
+   const auto& model = m_pDoc->GetModel();
+   auto writePoints = [&length](Table& table, const std::vector<GenCompPoint>& points)
    {
-      Float64 x = iter->first;
-      Float64 y = iter->second;
-
-      (*pPrimaryPointsTable)(row,0) << length.SetValue(x);
-      (*pPrimaryPointsTable)(row,1) << length.SetValue(y);
-   }
-
-   row = pSecondaryPointsTable->GetNumberOfHeaderRows();
-   const std::vector<std::pair<Float64,Float64>>& secondaryPoints(m_pDoc->GetSecondaryPoints());
-   iter = secondaryPoints.begin();
-   end  = secondaryPoints.end();
-   for ( ; iter != end; iter++, row++ )
-   {
-      Float64 x = iter->first;
-      Float64 y = iter->second;
-
-      (*pSecondaryPointsTable)(row,0) << length.SetValue(x);
-      (*pSecondaryPointsTable)(row,1) << length.SetValue(y);
-   }
+      RowIndexType row = table.GetNumberOfHeaderRows();
+      for (const auto& point : points)
+      {
+         table(row,0) << length.SetValue(point.X);
+         table(row,1) << length.SetValue(point.Y);
+         row++;
+      }
+   };
+   writePoints(*pPrimaryPointsTable, model.BasicSection);
+   writePoints(*pSecondaryPointsTable, model.CompositePiece);
 
    // Properties
-   auto primaryShape(m_pDoc->GetPrimaryShape());
-   auto shapeProps = primaryShape.GetProperties();
+   if (auto error = model.FindError())
+   {
+      (*pLayoutTable)(0,2) << *error << rptNewLine;
+   }
+   else
+   {
+      (*pLayoutTable)(0,2) << Bold(_T("Basic Section Properties")) << rptNewLine;
+      WriteSectionProperties((*pLayoutTable)(0,2), model.ComputeBasicProperties());
 
-   (*pLayoutTable)(0,2) << Bold(_T("Basic Section Properties")) << rptNewLine;
-   WriteSectionProperties((*pLayoutTable)(0,2),shapeProps);
-
-   auto compSection(m_pDoc->GetCompositeSection());
-   auto elasticProperties = compSection.GetElasticProperties();
-   auto compositeProperties = elasticProperties.TransformProperties(1.0);
-
-   (*pLayoutTable)(0,3) << Bold(_T("Composite Section Properties")) << rptNewLine;
-   (*pLayoutTable)(0,3) << _T("Modular Ratio, n = ") << m_pDoc->GetModularRatio() << rptNewLine;
-   WriteSectionProperties((*pLayoutTable)(0,3),compositeProperties);
+      (*pLayoutTable)(0,3) << Bold(_T("Composite Section Properties")) << rptNewLine;
+      (*pLayoutTable)(0,3) << _T("Modular Ratio, n = ") << model.ModularRatio << rptNewLine;
+      WriteSectionProperties((*pLayoutTable)(0,3), model.ComputeCompositeProperties());
+   }
 
    
    pPara = new Paragraph;
    *pChapter << pPara;
    *pPara << rptNewPage;
-   *pPara << CreateImage() << rptNewLine;
+
+   // The drawing is there also when something is wrong. It can show which point it is.
+   if (Image* pImage = CreateImage())
+      *pPara << pImage << rptNewLine;
+   else
+      *pPara << _T("The drawing could not be created") << rptNewLine;
 
 
    return pChapter;
 }
 
-void CGenCompChapterBuilder::WriteSectionProperties(Paragraph& para,WBFL::Geometry::ShapeProperties& shapeProps) const
+void CGenCompChapterBuilder::WriteSectionProperties(Paragraph& para,const WBFL::Geometry::ShapeProperties& shapeProps) const
 {
    CEAFApp* pApp = EAFGetApp();
    const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
@@ -221,35 +203,22 @@ Image* CGenCompChapterBuilder::CreateImage() const
    IndexType primarySeries = graph.CreateDataSeries(_T(""),PS_SOLID,1,BLUE);
    IndexType secondarySeries = graph.CreateDataSeries(_T(""),PS_SOLID,1,BLUE);
 
-   const std::vector<std::pair<Float64,Float64>>& primaryPoints(m_pDoc->GetPrimaryPoints());
-   std::vector<std::pair<Float64,Float64>>::const_iterator iter(primaryPoints.begin());
-   std::vector<std::pair<Float64,Float64>>::const_iterator end(primaryPoints.end());
-   for (; iter != end; iter++)
+   auto addShape = [&](IndexType series, const std::vector<GenCompPoint>& points)
    {
-      WBFL::Graphing::Point point(WBFL::Units::ConvertFromSysUnits(iter->first,pDispUnits->ComponentDim.UnitOfMeasure),WBFL::Units::ConvertFromSysUnits(iter->second,pDispUnits->ComponentDim.UnitOfMeasure));
-      graph.AddPoint(primarySeries,point);
-   }
+      auto addPoint = [&](const GenCompPoint& point)
+      {
+         const auto& unit = pDispUnits->ComponentDim.UnitOfMeasure;
+         graph.AddPoint(series, WBFL::Graphing::Point(WBFL::Units::ConvertFromSysUnits(point.X, unit), WBFL::Units::ConvertFromSysUnits(point.Y, unit)));
+      };
 
-   if ( 0 < primaryPoints.size() )
-   {
-      WBFL::Graphing::Point point(WBFL::Units::ConvertFromSysUnits(primaryPoints.front().first,pDispUnits->ComponentDim.UnitOfMeasure),WBFL::Units::ConvertFromSysUnits(primaryPoints.front().second,pDispUnits->ComponentDim.UnitOfMeasure));
-      graph.AddPoint(primarySeries,point);
-   }
+      for (const auto& point : points)
+         addPoint(point);
 
-   const std::vector<std::pair<Float64,Float64>>& secondaryPoints(m_pDoc->GetSecondaryPoints());
-   iter = secondaryPoints.begin();
-   end = secondaryPoints.end();
-   for (; iter != end; iter++)
-   {
-      WBFL::Graphing::Point point(WBFL::Units::ConvertFromSysUnits(iter->first,pDispUnits->ComponentDim.UnitOfMeasure),WBFL::Units::ConvertFromSysUnits(iter->second,pDispUnits->ComponentDim.UnitOfMeasure));
-      graph.AddPoint(secondarySeries,point);
-   }
-
-   if ( 0 < secondaryPoints.size() )
-   {
-      WBFL::Graphing::Point point(WBFL::Units::ConvertFromSysUnits(secondaryPoints.front().first,pDispUnits->ComponentDim.UnitOfMeasure),WBFL::Units::ConvertFromSysUnits(secondaryPoints.front().second,pDispUnits->ComponentDim.UnitOfMeasure));
-      graph.AddPoint(secondarySeries,point);
-   }
+      if (!points.empty())
+         addPoint(points.front()); // close the shape
+   };
+   addShape(primarySeries, m_pDoc->GetModel().BasicSection);
+   addShape(secondarySeries, m_pDoc->GetModel().CompositePiece);
 
    // Updates the graph metrics based on "nice" axis ranges
    graph.UpdateGraphMetrics(pDC->GetSafeHdc());
@@ -257,57 +226,10 @@ Image* CGenCompChapterBuilder::CreateImage() const
 
    image.ReleaseDC();
 
+   const auto file = m_TemporaryFiles.CreateName(_T("gencomp_"), _T("png"));
+   if (!file || FAILED(image.Save(file->c_str(), Gdiplus::ImageFormatPNG)))
+      return nullptr;
 
-   // get a temporary file name for the image
-   TCHAR temp_path[ _MAX_PATH ];
-   TCHAR temp_file[ _MAX_PATH ];
-   bool should_delete = true;
-
-   if ( ::GetTempPath( _MAX_PATH, temp_path ) == 0 )
-      _tcscpy_s(temp_path,_MAX_PATH,_T("C:\\")); // Couldn't establish a temp path, just use the root drive.
-
-   //
-   // Make sure the temp path actually exists
-   // We do this by looking for any file in the directory.  If nothing shows up, then the
-   // path doesn't exist. (Well, this isn't exactly true, but its the best I can come up
-   // with).
-   CFileFind finder;
-   BOOL bExist;
-   CString path(temp_path);
-   if ( path[path.GetLength()-1] != '\\' )
-      path += _T("\\");
-   path += _T("*.*");
-   bExist = finder.FindFile(path);
-   if ( !bExist )
-      _tcscpy_s( temp_path,_MAX_PATH, _T("C:\\") );
-
-   // This creates a file called _T("temp_file").TMP
-   if ( ::GetTempFileName( temp_path, _T("gencomp_"), 0, temp_file ) == 0 )
-   {
-      // We could not get a temp name, so just use this default
-      // (Use a tmp extension so it is in the same format as the one
-      //  the OS would have created for us)
-      _tcscpy_s( temp_file, _MAX_PATH, _T("gencomp.tmp") );
-      should_delete = false;
-   }
-
-   // Replace the TMP extension with png
-   std::_tstring strFilename;
-   strFilename.assign( temp_file );
-   strFilename.replace( strFilename.end() - 3, strFilename.end(), _T("png") );
-
-   // We don't want the file Windows created for us
-   if ( should_delete )
-      ::DeleteFile( temp_file );
-
-   make_upper( strFilename.begin(), strFilename.end() );
-
-   // this is a const function so we have to cast away const-ness to save
-   // the file name
-   m_TemporaryFiles.push_back(strFilename);
-
-   image.Save(strFilename.c_str(),Gdiplus::ImageFormatPNG);
-
-   Image* pImage = new Image(strFilename.c_str(),Image::Baseline,Image::None);
+   Image* pImage = new Image(file->c_str(),Image::Baseline,Image::None);
    return pImage;
 }

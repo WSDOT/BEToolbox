@@ -122,9 +122,8 @@ void CGenCompRptView::OnInitialUpdate()
    CEAFDocTemplate* pDocTemplate = (CEAFDocTemplate*)pDoc->GetDocTemplate();
    pDocTemplate->SetViewCreationData((void*)&data);
 
-   m_pFrame = (CGenCompChildFrame*)GetParentFrame();
-   m_pFrame->UpdateUnitsDisplayMode();
-   m_pFrame->UpdateData(FALSE);
+   CGenCompChildFrame* pFrame = (CGenCompChildFrame*)GetParentFrame();
+   pFrame->ShowModel(pDoc->GetModel());
 
    CEAFReportView::OnInitialUpdate();
 }

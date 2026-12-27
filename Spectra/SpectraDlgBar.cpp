@@ -29,6 +29,7 @@
 #include "SpectraDlgBar.h"
 #include "SpectraDoc.h"
 #include <MFCTools\CustomDDX.h>
+#include <System\Tokenizer.h>
 
 // CSpectraDialogBar
 
@@ -58,36 +59,37 @@ void CSpectraDialogBar::DoDataExchange(CDataExchange* pDX)
 
    CSpectraDoc* pDoc = (CSpectraDoc*)((CFrameWnd*)GetParent())->GetActiveDocument();
 
-   Float64 lat,lng;
-   SiteClass siteClass;
-   SpecificationType specType;
+   CSpectraModel model = pDoc->GetModel();
+   Float64 lng = -model.Longitude; // the panel has the longitude as a positive number, west
 
-   if ( !pDX->m_bSaveAndValidate )
-   {
-      pDoc->GetLocation(&lat,&lng);
-      lng *= -1; // change sign because we are west
-      siteClass = pDoc->GetSiteClass();
-      specType = pDoc->GetSpecification();
-   }
-
-   DDX_Text(pDX,IDC_LATITUDE,lat);
+   DDX_Text(pDX,IDC_LATITUDE,model.Latitude);
    DDX_Text(pDX,IDC_LONGITUDE,lng);
-
-   DDX_CBEnum(pDX,IDC_SITE_CLASS,siteClass);
-
-   DDX_CBEnum(pDX, IDC_SPECIFICATION, specType);
+   DDX_CBEnum(pDX,IDC_SITE_CLASS,model.Class);
+   DDX_CBEnum(pDX,IDC_SPECIFICATION,model.Specification);
 
    if ( pDX->m_bSaveAndValidate )
    {
-      lng *= -1;
-      pDoc->SetLocation(lat,lng);
-      pDoc->SetSiteClass(siteClass);
-      pDoc->SetSpecification(specType);
+      model.Longitude = -lng;
+      pDoc->SetModel(model);
    }
 
-   if ( !pDX->m_bSaveAndValidate )
+   UpdateSiteClassDescription();
+}
+
+void CSpectraDialogBar::OnCoordinatesChanged()
+{
+   CString strLat, strLng;
+   GetDlgItemText(IDC_LATITUDE,strLat);
+   GetDlgItemText(IDC_LONGITUDE,strLng);
+
+   Float64 lat, lng;
+   if ( WBFL::System::Tokenizer::ParseDouble(strLat,&lat) && WBFL::System::Tokenizer::ParseDouble(strLng,&lng) )
    {
-      UpdateSiteClassDescription();
+      CSpectraDoc* pDoc = (CSpectraDoc*)((CFrameWnd*)GetParent())->GetActiveDocument();
+      CSpectraModel model = pDoc->GetModel();
+      model.Latitude = lat;
+      model.Longitude = -lng;
+      pDoc->SetModel(model);
    }
 }
 
@@ -102,8 +104,7 @@ void CSpectraDialogBar::AssertValid() const
 void CSpectraDialogBar::UpdateSiteClassDescription()
 {
    CSpectraDoc* pDoc = (CSpectraDoc*)((CFrameWnd*)GetParent())->GetActiveDocument();
-   CString strDesc = pDoc->GetSiteClassDescription(pDoc->GetSiteClass());
-   GetDlgItem(IDC_DESCRIPTION)->SetWindowText(strDesc);
+   GetDlgItem(IDC_DESCRIPTION)->SetWindowText(CSpectraModel::GetDescription(pDoc->GetModel().Class));
 }
 
 BOOL CSpectraDialogBar::Create(CWnd* pParentWnd, UINT nIDTemplate, UINT nStyle, UINT nID)

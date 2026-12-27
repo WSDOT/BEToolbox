@@ -28,8 +28,10 @@
 #include <EAF/AutoProgress.h>
 #include <IFace\Project.h>
 
-#include <Curvel.h>
-#include <Units\UnitsXML.h>
+#include "CurvelFile.h"
+#include <EAF\EAFApp.h>
+#include <System\Logger.h>
+#include <System\XStructuredLoad.h>
 
 CCurvelImporter::CCurvelImporter()
 {
@@ -63,33 +65,45 @@ HRESULT CCurvelImporter::Import(std::shared_ptr<WBFL::EAF::Broker> pBroker)
 	if (fileDlg.DoModal() == IDOK)
    {
       CString strFileName(fileDlg.GetPathName());
-      WBFL::Units::DynamicUnitTypeManager docUnitManager = WBFL::Units::UnitsXML::CreateSystemUnitManager();
-      std::unique_ptr<Curvel> curvelXML(CreateCurvelModel(strFileName,docUnitManager));
-      if ( curvelXML.get() == nullptr )
+      CurvelModel model;
+      std::optional<std::_tstring> error;
+      try
       {
+         LoadCurvelFile(strFileName.GetString(), model);
+         error = model.FindRoadwayError();
+      }
+      catch (const WBFL::System::XStructuredLoad& e)
+      {
+         // a file that isn't right is rejected input
+         WBFL::System::Logger::Exception(_T("BEToolbox.Curvel"), e, WBFL::System::LogSeverity::Warning);
+         error = _T("The file can't be read, or it isn't a Curvel file.");
+      }
+
+      if (error)
+      {
+         CString strMsg;
+         strMsg.Format(_T("%s wasn't imported. %s"), strFileName.GetString(), error->c_str());
+         EAFGetApp()->GetNotificationService().Notify(WBFL::EAF::NotificationSeverity::Error, strMsg.GetString());
          return E_FAIL;
       }
 
-      VerticalCurveDataType& vc = curvelXML->VerticalCurveData();
-
       ProfileData2 profileData;
-      profileData.Station = vc.PVIStation();
-      profileData.Elevation = vc.PVIElevation();
-      profileData.Grade = vc.g1();
+      profileData.Station = model.PVIStation;
+      profileData.Elevation = model.PVIElevation;
+      profileData.Grade = model.EntryGrade;
 
       VertCurveData vcd;
       vcd.PVIStation = profileData.Station;
-      vcd.ExitGrade = vc.g2();
-      vcd.L1 = vc.Length();
+      vcd.ExitGrade = model.ExitGrade;
+      vcd.L1 = model.Length;
       vcd.L2 = 0;
       profileData.VertCurves.push_back(vcd);
 
-      Curvel::SuperelevationData_optional& super = curvelXML->SuperelevationData();
-      bool bCrossSectionData = super.present();
+      const bool bCrossSectionData = model.bCorrectForSuperelevation;
       RoadwaySectionData sectionData;
       if ( bCrossSectionData )
       {
-         Float64 cpo = super->ProfileGradeOffset();
+         Float64 cpo = model.ProfileGradeOffset;
 
          if (IsZero(cpo))
          {
@@ -110,16 +124,12 @@ HRESULT CCurvelImporter::Import(std::shared_ptr<WBFL::EAF::Broker> pBroker)
             sectionData.ProfileGradePointIdx = 2;
          }
 
-         for ( int i = 0; i < 3; i++ )
+         for ( const auto& point : model.Superelevation )
          {
-            CrownSlopeType& crownSlope = super->CrownSlope();
-            CrownSlopeType::SuperelevationProfilePoint_sequence& superPP = crownSlope.SuperelevationProfilePoint();
-            ATLASSERT(superPP.size() == 3);
-
             RoadwaySectionTemplate crown;
-            crown.Station  = superPP[i].Station();
-            crown.LeftSlope     = superPP[i].LeftSlope();
-            crown.RightSlope    = superPP[i].RightSlope();
+            crown.Station  = point.Station;
+            crown.LeftSlope     = point.LeftSlope;
+            crown.RightSlope    = point.RightSlope;
 
             // add extra segments for crown point offset
             if (!IsZero(cpo))

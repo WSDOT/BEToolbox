@@ -40,7 +40,6 @@ BEGIN_MESSAGE_MAP(CGenCompChildFrame, CEAFChildFrame)
    ON_BN_CLICKED(IDC_UPDATE,OnUpdate)
    ON_BN_CLICKED(IDC_US,OnUSUnits)
    ON_BN_CLICKED(IDC_SI,OnSIUnits)
-   ON_EN_CHANGE(IDC_N,OnModularRatioChanged)
    ON_BN_CLICKED(IDC_ADD_PRIMARY,OnAddPrimary)
    ON_BN_CLICKED(IDC_REMOVE_PRIMARY,OnRemovePrimary)
    ON_UPDATE_COMMAND_UI(IDC_REMOVE_PRIMARY,OnUpdateRemovePrimary)
@@ -92,99 +91,100 @@ int CGenCompChildFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
    return 0;
 }
 
+void CGenCompChildFrame::ShowModel(const GenCompModel& model)
+{
+   m_DlgBar.ShowModel(model);
+}
+
 void CGenCompChildFrame::OnUpdate()
 {
-   m_DlgBar.UpdateData(TRUE);
-
    CGenCompDoc* pDoc = (CGenCompDoc*)GetActiveDocument();
-   if ( pDoc )
-   {
-      pDoc->SetModifiedFlag();
-      pDoc->UpdateAllViews(nullptr);
-   }
+   GenCompModel model;
+   if (pDoc && m_DlgBar.ReadModel(model))
+      pDoc->SetModel(model);
 }
 
 void CGenCompChildFrame::OnUSUnits()
 {
-   ASSERT(m_DlgBar.IsDlgButtonChecked(IDC_US) == 1 );
-   SetUnitsMode(WBFL::EAF::UnitMode::US);
+   ChangeUnits(WBFL::EAF::UnitMode::US);
 }
 
 void CGenCompChildFrame::OnSIUnits()
 {
-   ASSERT(m_DlgBar.IsDlgButtonChecked(IDC_SI) == 1 );
-   SetUnitsMode(WBFL::EAF::UnitMode::SI);
+   ChangeUnits(WBFL::EAF::UnitMode::SI);
+}
+
+void CGenCompChildFrame::ChangeUnits(WBFL::EAF::UnitMode unitMode)
+{
+   CGenCompDoc* pDoc = (CGenCompDoc*)GetActiveDocument();
+   if (pDoc == nullptr || EAFGetApp()->GetUnitsMode() == unitMode)
+      return;
+
+   // Read what the user typed in the old units before changing them
+   GenCompModel model;
+   if (m_DlgBar.ReadModel(model))
+   {
+      pDoc->SetModel(model);
+      EAFGetApp()->SetUnitsMode(unitMode); // updates the report
+      pDoc->SetModifiedFlag(); // the units are saved in the file
+      m_DlgBar.ShowModel(model);
+   }
+   else
+   {
+      // The units didn't change, so put the buttons back. The wrong value stays, for the user to correct.
+      const bool bUS = (EAFGetApp()->GetUnitsMode() == WBFL::EAF::UnitMode::US);
+      m_DlgBar.CheckDlgButton(IDC_US, bUS ? BST_CHECKED : BST_UNCHECKED);
+      m_DlgBar.CheckDlgButton(IDC_SI, bUS ? BST_UNCHECKED : BST_CHECKED);
+   }
+}
+
+void CGenCompChildFrame::AddPoint(std::vector<GenCompPoint> GenCompModel::* pPoints, CGenCompDimensionGrid& grid)
+{
+   CGenCompDoc* pDoc = (CGenCompDoc*)GetActiveDocument();
+   GenCompModel model;
+   if (pDoc == nullptr || !m_DlgBar.ReadModel(model))
+      return;
+
+   const GenCompPoint point;
+   (model.*pPoints).push_back(point);
+   grid.AddPoint(point);
+   pDoc->SetModel(model);
+}
+
+void CGenCompChildFrame::RemovePoints(CGenCompDimensionGrid& grid)
+{
+   grid.RemoveSelectedPoints();
+   OnUpdate();
 }
 
 void CGenCompChildFrame::OnAddPrimary()
 {
-   m_DlgBar.AddPrimaryPoint();
-
-   CGenCompDoc* pDoc = (CGenCompDoc*)EAFGetDocument();
-   pDoc->SetModifiedFlag();
+   AddPoint(&GenCompModel::BasicSection, m_DlgBar.GetBasicSectionGrid());
 }
 
 void CGenCompChildFrame::OnRemovePrimary()
 {
-   m_DlgBar.RemoveSelectedPrimaryPoints();
-
-   CGenCompDoc* pDoc = (CGenCompDoc*)EAFGetDocument();
-   pDoc->SetModifiedFlag();
+   RemovePoints(m_DlgBar.GetBasicSectionGrid());
 }
 
 void CGenCompChildFrame::OnUpdateRemovePrimary(CCmdUI* pCmdUI)
 {
-   pCmdUI->Enable(m_DlgBar.ArePrimaryPointsSelected() ? TRUE : FALSE);
-}
-
-void CGenCompChildFrame::OnModularRatioChanged()
-{
-   CGenCompDoc* pDoc = (CGenCompDoc*)EAFGetDocument();
-   pDoc->SetModifiedFlag();
+   pCmdUI->Enable(m_DlgBar.GetBasicSectionGrid().ArePointsSelected());
 }
 
 void CGenCompChildFrame::OnAddSecondary()
 {
-   m_DlgBar.AddSecondaryPoint();
-
-   CGenCompDoc* pDoc = (CGenCompDoc*)EAFGetDocument();
-   pDoc->SetModifiedFlag();
+   AddPoint(&GenCompModel::CompositePiece, m_DlgBar.GetCompositePieceGrid());
 }
 
 void CGenCompChildFrame::OnRemoveSecondary()
 {
-   m_DlgBar.RemoveSelectedSecondaryPoints();
-
-   CGenCompDoc* pDoc = (CGenCompDoc*)EAFGetDocument();
-   pDoc->SetModifiedFlag();
+   RemovePoints(m_DlgBar.GetCompositePieceGrid());
 }
 
 void CGenCompChildFrame::OnUpdateRemoveSecondary(CCmdUI* pCmdUI)
 {
-   pCmdUI->Enable(m_DlgBar.AreSecondaryPointsSelected() ? TRUE : FALSE);
-}
-
-void CGenCompChildFrame::SetUnitsMode(WBFL::EAF::UnitMode um)
-{
-   CEAFApp* pApp = EAFGetApp();
-   if ( pApp->GetUnitsMode() != um )
-   {
-      UpdateData(TRUE); // update the data
-      // before changing the units mode
-      pApp->SetUnitsMode(um);
-      UpdateUnitsDisplayMode();
-
-      CGenCompDoc* pDoc = (CGenCompDoc*)GetActiveDocument();
-      if ( pDoc )
-      {
-         pDoc->SetModifiedFlag();
-      }
-   }
-}
-
-void CGenCompChildFrame::UpdateUnitsDisplayMode()
-{
-   m_DlgBar.OnUnitsModeChanged();
+   pCmdUI->Enable(m_DlgBar.GetCompositePieceGrid().ArePointsSelected());
 }
 
 #if defined _DEBUG
@@ -204,9 +204,4 @@ BOOL CGenCompChildFrame::LoadFrame(UINT nIDResource, DWORD dwDefaultStyle , CWnd
       return FALSE;
 
    return TRUE;
-}
-
-void CGenCompChildFrame::UpdateData(BOOL bUpdate)
-{
-   m_DlgBar.UpdateData(bUpdate);
 }

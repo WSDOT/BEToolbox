@@ -96,15 +96,7 @@ int CGirCompChildFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 
 void CGirCompChildFrame::OnUpdate()
 {
-   m_TopDlgBar.UpdateData(TRUE);
-   m_LeftDlgBar.UpdateData(TRUE);
-
-   CGirCompDoc* pDoc = (CGirCompDoc*)GetActiveDocument();
-   if ( pDoc )
-   {
-      pDoc->SetModifiedFlag();
-      pDoc->UpdateAllViews(nullptr);
-   }
+   m_TopDlgBar.UpdateData(TRUE); // changes the document and updates the report, if every value is right
 }
 
 void CGirCompChildFrame::OnUSUnits()
@@ -139,8 +131,16 @@ void CGirCompChildFrame::SetUnitsMode(WBFL::EAF::UnitMode um)
    CEAFApp* pApp = EAFGetApp();
    if ( pApp->GetUnitsMode() != um )
    {
-      UpdateData(TRUE); // update the data
-      // before changing the units mode
+      // Read what the user entered in the old units before changing them
+      if (!m_TopDlgBar.UpdateData(TRUE))
+      {
+         // the units didn't change, so put the buttons back
+         const bool bUS = (pApp->GetUnitsMode() == WBFL::EAF::UnitMode::US);
+         m_TopDlgBar.CheckDlgButton(IDC_US, bUS ? BST_CHECKED : BST_UNCHECKED);
+         m_TopDlgBar.CheckDlgButton(IDC_SI, bUS ? BST_UNCHECKED : BST_CHECKED);
+         return;
+      }
+
       pApp->SetUnitsMode(um);
       UpdateUnitsDisplayMode();
 

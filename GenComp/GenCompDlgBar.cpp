@@ -35,14 +35,10 @@ IMPLEMENT_DYNAMIC(CGenCompDialogBar, CDialogBar)
 
 CGenCompDialogBar::CGenCompDialogBar()
 {
-   m_pPrimaryGrid = nullptr;
-   m_pSecondaryGrid = nullptr;
 }
 
 CGenCompDialogBar::~CGenCompDialogBar()
 {
-   delete m_pPrimaryGrid;
-   delete m_pSecondaryGrid;
 }
 
 
@@ -60,76 +56,58 @@ void CGenCompDialogBar::DoDataExchange(CDataExchange* pDX)
    CDialogBar::DoDataExchange(pDX);
 
    CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
 
    int i = (pApp->GetUnitsMode() == WBFL::EAF::UnitMode::US ? 0 : 1);
    DDX_Radio(pDX,IDC_US,i);
 
-   CGenCompDoc* pDoc = (CGenCompDoc*)EAFGetDocument();
-   Float64 modularRatio = pDoc->GetModularRatio();
+   DDX_Text(pDX,IDC_N,m_Model.ModularRatio);
+   DDV_NonNegativeDouble(pDX,IDC_N,m_Model.ModularRatio);
 
-   DDX_Text(pDX,IDC_N,modularRatio);
+   if (pDX->m_bSaveAndValidate)
+   {
+      // the grids tell the user when a cell isn't right
+      if (!m_BasicSectionGrid.ReadPoints(m_Model.BasicSection) || !m_CompositePieceGrid.ReadPoints(m_Model.CompositePiece))
+         pDX->Fail();
+   }
+   else
+   {
+      m_BasicSectionGrid.Fill(m_Model.BasicSection);
+      m_CompositePieceGrid.Fill(m_Model.CompositePiece);
+   }
+}
 
-   pDoc->SetModularRatio(modularRatio);
+void CGenCompDialogBar::ShowModel(const GenCompModel& model)
+{
+   m_Model = model;
+   UpdateData(FALSE);
+}
 
-   m_pPrimaryGrid->DoDataExchange(pDX);
-   m_pSecondaryGrid->DoDataExchange(pDX);
+bool CGenCompDialogBar::ReadModel(GenCompModel& model)
+{
+   if (!UpdateData(TRUE))
+      return false;
+
+   model = m_Model;
+   return true;
 }
 
 BOOL CGenCompDialogBar::Create(CWnd* pParentWnd,UINT nIDTemplate,UINT nStyle,UINT nID)
 {
-   if ( CDialogBar::Create(pParentWnd,nIDTemplate,nStyle,nID) )
-      InitGrids();
+   if ( !CDialogBar::Create(pParentWnd,nIDTemplate,nStyle,nID) )
+      return FALSE;
+
+   InitGrids();
 
    return TRUE;
 }
 
 void CGenCompDialogBar::InitGrids()
 {
-   m_pPrimaryGrid = new CGenCompDimensionGrid;
-   m_pSecondaryGrid = new CGenCompDimensionGrid;
+	m_BasicSectionGrid.SubclassDlgItem(IDC_PRIMARY_SHAPE_GRID, this);
+   m_BasicSectionGrid.CustomInit(_T("Basic Section"));
 
-	m_pPrimaryGrid->SubclassDlgItem(IDC_PRIMARY_SHAPE_GRID, this);
-   m_pPrimaryGrid->CustomInit(true);
-
-	m_pSecondaryGrid->SubclassDlgItem(IDC_SECONDARY_SHAPE_GRID, this);
-   m_pSecondaryGrid->CustomInit(false);
-}
-
-void CGenCompDialogBar::AddPrimaryPoint()
-{
-   m_pPrimaryGrid->AddPoint();
-}
-
-void CGenCompDialogBar::RemoveSelectedPrimaryPoints()
-{
-   m_pPrimaryGrid->RemoveSelectedPoints();
-}
-
-BOOL CGenCompDialogBar::ArePrimaryPointsSelected()
-{
-   return m_pPrimaryGrid->ArePointsSelected();
-}
-
-void CGenCompDialogBar::AddSecondaryPoint()
-{
-   m_pSecondaryGrid->AddPoint();
-}
-
-void CGenCompDialogBar::RemoveSelectedSecondaryPoints()
-{
-   m_pSecondaryGrid->RemoveSelectedPoints();
-}
-
-BOOL CGenCompDialogBar::AreSecondaryPointsSelected()
-{
-   return m_pSecondaryGrid->ArePointsSelected();
-}
-
-void CGenCompDialogBar::OnUnitsModeChanged()
-{
-   m_pPrimaryGrid->OnUnitsModeChanged();
-   m_pSecondaryGrid->OnUnitsModeChanged();
+	m_CompositePieceGrid.SubclassDlgItem(IDC_SECONDARY_SHAPE_GRID, this);
+   m_CompositePieceGrid.CustomInit(_T("Composite Piece"));
 }
 
 #if defined _DEBUG

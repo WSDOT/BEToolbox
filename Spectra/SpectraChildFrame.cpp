@@ -25,21 +25,10 @@
 #include "..\resource.h"
 #include "SpectraChildFrame.h"
 #include "SpectraDoc.h"
-
-bool DoesFileExist(const CString& filename)
-{
-   if (filename.IsEmpty())
-   {
-      return false;
-   }
-   else
-   {
-      CFileFind finder;
-      BOOL is_file;
-      is_file = finder.FindFile(filename);
-      return (is_file!=0);
-   }
-}
+#include <EAF\SafeSave.h>
+#include <System\DateTime.h>
+#include <System\Logger.h>
+#include <fstream>
 
 
 IMPLEMENT_DYNCREATE(CSpectraChildFrame, CEAFChildFrame)
@@ -107,80 +96,47 @@ int CSpectraChildFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 
 void CSpectraChildFrame::OnUpdate()
 {
-   m_DlgBar.UpdateData(TRUE);
-
-   CSpectraDoc* pDoc = (CSpectraDoc*)GetActiveDocument();
-   if ( pDoc )
-   {
-      pDoc->SetModifiedFlag();
-      pDoc->UpdateAllViews(nullptr);
-   }
+   m_DlgBar.UpdateData(TRUE); // changes the document and updates the report, if every value is right
 }
 
 void CSpectraChildFrame::OnExport()
 {
-   USES_CONVERSION;
+   if ( !m_DlgBar.UpdateData(TRUE) )
+      return; // the user has been told
 
    CSpectraDoc* pDoc = (CSpectraDoc*)GetActiveDocument();
-   
-   Float64 lat,lng;
-   pDoc->GetLocation(&lat,&lng);
-   SiteClass siteClass = pDoc->GetSiteClass();
-   SpecificationType specType = pDoc->GetSpecification();
 
    CResponseSpectra spectra;
-   Uint32 result = pDoc->GetResponseSpectra(specType,lat,lng,siteClass,&spectra);
-   if ( result != SPECTRA_OK )
+   const auto result = pDoc->ComputeSpectra(&spectra);
+   if ( result != CSpectraModel::Result::OK )
    {
-      AFX_MANAGE_STATE(AfxGetStaticModuleState());
       CString strMsg;
-      strMsg.Format(_T("Response spectra could not be exported. %s"),pDoc->GetSpectraResultExplaination(result));
-      AfxMessageBox(strMsg,MB_OK | MB_ICONEXCLAMATION);
+      strMsg.Format(_T("Response spectra could not be exported. %s"),CSpectraModel::GetDescription(result));
+      EAFGetApp()->GetNotificationService().Notify(WBFL::EAF::NotificationSeverity::Warning, strMsg.GetString());
       return;
    }
 
-   CString strDefaultFileName(_T("Spectra.txt"));
+	CFileDialog fileDlg(FALSE,_T("txt"),_T("Spectra.txt"),OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT,_T("Text Files (*.txt)|*.txt||"));
+   if ( fileDlg.DoModal() != IDOK )
+      return;
 
-	CFileDialog fileDlg(FALSE,_T("txt"),strDefaultFileName,OFN_HIDEREADONLY,_T("Text Files (*.txt)|*.txt"));
-   if ( fileDlg.DoModal() == IDOK )
+   // An existing file is replaced only when the new one is complete
+   const CString strPathName = fileDlg.GetPathName();
+   const auto date = WBFL::System::FormatDate(WBFL::System::GetLocalDate());
+   const auto saved = WBFL::EAF::SafeSave(strPathName.GetString(), [&](const std::filesystem::path& file)
    {
-		CString file_path = fileDlg.GetPathName();
-
-      // See if the file currently exists
-		if (DoesFileExist(file_path))
-		{
-		   CString msg;
-         msg.Format(_T("The file: %s exists. Overwrite it?"),file_path);
-   
-         AFX_MANAGE_STATE(AfxGetStaticModuleState());
-		   if ( AfxMessageBox(msg,MB_YESNO | MB_ICONQUESTION) != IDYES )
-         {
-            return;
-         }
-		}
-
-      std::_tstring strSiteClass[] = {_T("A"), _T("B"), _T("C"), _T("D"), _T("E")};
-
-      std::ofstream ofile(file_path);
-      auto date = WBFL::System::FormatDate(WBFL::System::GetLocalDate());
-      ofile << "$ This response spectrum created by BridgeLink-BEToolbox-Spectra, " << T2A(date.c_str()) << std::endl;
-      ofile << "$ Site Coordinates: " << lat << "° N, " << -lng << "° W" << std::endl;
-      ofile << "$ Site Soil Classification: Site Class " << T2A(strSiteClass[siteClass].c_str()) << " - " << T2A(pDoc->GetSiteClassDescription(siteClass)) << std::endl;
-      ofile << "$ Frequecy (Hz)   Accerlation (g)" << std::endl;
-
-      std::vector<std::pair<Float64,Float64>> values(spectra.GetSpectraValues(SPECTRUM_MAX_PERIOD,SPECTRUM_STEP_SIZE));
-      std::vector<std::pair<Float64,Float64>>::reverse_iterator iter(values.rbegin());
-      std::vector<std::pair<Float64,Float64>>::reverse_iterator end(values.rend());
-      for ( ; iter != end; iter++ )
-      {
-         Float64 t = iter->first;
-         Float64 f = (t == 0 ? DBL_MAX : 1/t);
-
-         Float64 Sa = iter->second;
-         ofile << f << '\t' << Sa << std::endl;
-      }
-
+      std::ofstream ofile(file);
+      pDoc->GetModel().Export(ofile, spectra, date);
       ofile.close();
+      return !ofile.fail();
+   });
+
+   if ( saved != WBFL::EAF::SafeSaveResult::Saved )
+   {
+      WBFL_LOG(_T("BEToolbox.Spectra"), Warning, _T("The spectrum can't be written: {}"), strPathName.GetString());
+      CString strMsg;
+      strMsg.Format(_T("The response spectrum wasn't exported. %s can't be written."), strPathName.GetString());
+      EAFGetApp()->GetNotificationService().Notify(WBFL::EAF::NotificationSeverity::Error, strMsg.GetString());
    }
 }
 
@@ -213,17 +169,16 @@ void CSpectraChildFrame::UpdateData(BOOL bUpdate)
 void CSpectraChildFrame::OnSiteClassChanged()
 {
    OnUpdate();
-   m_DlgBar.UpdateSiteClassDescription();
 }
 
 void CSpectraChildFrame::OnLatitudeChanged()
 {
-   OnUpdate();
+   m_DlgBar.OnCoordinatesChanged();
 }
 
 void CSpectraChildFrame::OnLongitudeChanged()
 {
-   OnUpdate();
+   m_DlgBar.OnCoordinatesChanged();
 }
 
 void CSpectraChildFrame::OnSpecificationChanged()

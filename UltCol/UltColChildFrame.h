@@ -24,7 +24,6 @@
 #include <EAF\EAFChildFrame.h>
 #include <EAF\EAFTypes.h>
 #include "UltColDlgBar.h"
-#include <RCSection/CircularColumn.h>
 
 class CUltColChildFrame :
    public CEAFChildFrame
@@ -32,8 +31,8 @@ class CUltColChildFrame :
 public:
 	DECLARE_DYNCREATE(CUltColChildFrame)
 
-   void SetColumnParameters(const WBFL::RCSection::CircularColumn& column,Float64 ecl,Float64 etl);
-   void SetUnitsMode(WBFL::EAF::UnitMode um);
+   /// Shows a column in the input panel
+   void ShowModel(const CUltColModel& model);
 
 protected:
    CUltColChildFrame(void);
@@ -49,7 +48,13 @@ protected:
    afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);
    afx_msg LRESULT OnCommandHelp(WPARAM, LPARAM lParam);
 
-protected:
+private:
+   /// Reads the input panel. Returns false if a value isn't right; the user has been told.
+   bool ReadPanel(CUltColModel& model);
+
+   /// Changes the display units, and keeps what the user typed
+   void ChangeUnits(WBFL::EAF::UnitMode unitMode);
+
    CUltColDlgBar m_DlgBar;
 
 public:

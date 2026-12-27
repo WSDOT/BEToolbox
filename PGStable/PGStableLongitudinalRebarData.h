@@ -1,5 +1,5 @@
 ///////////////////////////////////////////////////////////////////////
-// PGSuper - Prestressed Girder SUPERstructure Design and Analysis
+// BEToolbox
 // Copyright © 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
@@ -23,62 +23,42 @@
 #pragma once
 
 #include "..\BEToolboxLib.h"
-#include <MathEx.h>
-#include <StrData.h>
-#include <Materials/Rebar.h>
+#include <WBFLTypes.h>
+#include <Materials\Rebar.h>
+#include <System\IStructuredLoad.h>
+#include <System\IStructuredSave.h>
+#include <vector>
 
-class GirderLibraryEntry;
-
-/*****************************************************************************
-CLASS 
-   CPGStableLongitudinalRebarData
-
-   Utility class for longitudinal rebar description data.
-
-DESCRIPTION
-   Utility class for longitudinal rebar. This class encapsulates 
-   the input data a row of rebar and implements the IStructuredLoad 
-   and IStructuredSave persistence interfaces.
-
-LOG
-   rdp : 02.10.2025 : Created file
-*****************************************************************************/
-
-class  CPGStableLongitudinalRebarData
+/// The longitudinal rebar near one face of the girder. It is used to find out if there is enough of it for the higher
+/// tension stress limit.
+class BETCLASS CPGStableLongitudinalRebarData
 {
 public:
+   /// The face that a row's cover is measured from
+   enum class RebarFace { Top, Bottom };
+
    class RebarRow
    {
    public:
+      RebarFace Face = RebarFace::Top;
+      WBFL::Materials::Rebar::Size BarSize = WBFL::Materials::Rebar::Size::bsNone;
+      IndexType NumberOfBars = 0;
+      Float64 Cover = 0;
+      Float64 BarSpacing = 0;
 
-      pgsTypes::FaceType  Face;
-      WBFL::Materials::Rebar::Size BarSize;
-      IndexType NumberOfBars;
-      Float64     Cover;
-      Float64     BarSpacing;
-
-      RebarRow():
-         Face(pgsTypes::TopFace), BarSize(WBFL::Materials::Rebar::Size::bsNone), NumberOfBars(0), Cover(0), BarSpacing(0)
-      {;}
-
-      bool operator==(const RebarRow& other) const;
-
+      bool operator==(const RebarRow& other) const = default;
    };
 
-   WBFL::Materials::Rebar::Type BarType;
-   WBFL::Materials::Rebar::Grade BarGrade;
+   WBFL::Materials::Rebar::Type BarType = WBFL::Materials::Rebar::Type::A615;
+   WBFL::Materials::Rebar::Grade BarGrade = WBFL::Materials::Rebar::Grade::Grade60;
    std::vector<RebarRow> RebarRows;
 
    Float64 MaxCoverToUseHigherTensionStressLimit = 0;
 
-   CPGStableLongitudinalRebarData();
-   CPGStableLongitudinalRebarData(const CPGStableLongitudinalRebarData& rOther) = default;
-   ~CPGStableLongitudinalRebarData() = default;
+   bool operator==(const CPGStableLongitudinalRebarData& other) const = default;
 
-   CPGStableLongitudinalRebarData& operator=(const CPGStableLongitudinalRebarData& rOther) = default;
-   bool operator == (const CPGStableLongitudinalRebarData& rOther) const;
-   bool operator != (const CPGStableLongitudinalRebarData& rOther) const;
+   void Save(WBFL::System::IStructuredSave* pSave) const;
 
-	HRESULT Load(IStructuredLoad* pStrLoad);
-	HRESULT Save(IStructuredSave* pStrSave);
+   /// Throws WBFL::System::XStructuredLoad if the data isn't right. The rebar is then unchanged.
+   void Load(WBFL::System::IStructuredLoad* pLoad);
 };

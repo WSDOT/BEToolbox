@@ -20,730 +20,111 @@
 // Bridge_Support@wsdot.wa.gov
 ///////////////////////////////////////////////////////////////////////
 
-// PGStableOneEndSeatedView.cpp : implementation file
-//
-
 #include "stdafx.h"
 #include "..\resource.h"
-#include "PGStableDoc.h"
 #include "PGStableOneEndSeatedView.h"
-#include "PGStableEffectivePrestressDlg.h"
 #include <MFCTools\MFCTools.h>
 
-using namespace WBFL::Reporter;
+IMPLEMENT_DYNCREATE(CPGStableOneEndSeatedView, CPGStableTruckView)
 
-// CPGStableOneEndSeatedView
-
-IMPLEMENT_DYNCREATE(CPGStableOneEndSeatedView, CPGStableFormView)
-
-CPGStableOneEndSeatedView::CPGStableOneEndSeatedView()
-	: CPGStableFormView(CPGStableOneEndSeatedView::IDD)
+CPGStableOneEndSeatedView::CPGStableOneEndSeatedView() :
+   CPGStableTruckView(CPGStableOneEndSeatedView::IDD, ModelType::OneEndSeated, _T("OneEndSeated"), IDH_PGSTABLE_ONEENDSEATED_VIEW)
 {
 }
 
-CPGStableOneEndSeatedView::~CPGStableOneEndSeatedView()
+BEGIN_MESSAGE_MAP(CPGStableOneEndSeatedView, CPGStableTruckView)
+   ON_BN_CLICKED(IDC_COPY, &CPGStableOneEndSeatedView::OnCopy)
+END_MESSAGE_MAP()
+
+void CPGStableOneEndSeatedView::OnInitialUpdate()
 {
+   // One end seated is the girder on the truck with one end lifted off, so it always starts with the values for hauling. This
+   // replaces the values that are saved in a file. See devdocs/PGStable.md.
+   CopyInput();
+
+   CPGStableTruckView::OnInitialUpdate();
+}
+
+void CPGStableOneEndSeatedView::LoadCriteria()
+{
+   m_OneEndSeatedCriteria = GetPGStableDoc()->GetOneEndSeatedCriteria();
 }
 
 void CPGStableOneEndSeatedView::DoDataExchange(CDataExchange* pDX)
 {
-	CPGStableFormView::DoDataExchange(pDX);
+   CPGStableTruckView::DoDataExchange(pDX);
 
-   DDX_Control(pDX, IDC_EC, m_ctrlEc);
-   DDX_Control(pDX, IDC_FC, m_ctrlFc);
-
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
-
-   CPGStableDoc* pDoc = (CPGStableDoc*)GetDocument();
+   const auto& units = *EAFGetApp()->GetDisplayUnits();
+   auto* pDoc = GetPGStableDoc();
 
    CString strHaulTruck = pDoc->GetOneEndSeatedHaulTruck();
-   DDX_CBString(pDX,IDC_HAUL_TRUCK,strHaulTruck);
+   DDX_CBString(pDX, IDC_HAUL_TRUCK, strHaulTruck);
+
+   WBFL::Stability::OneEndSeatedStabilityProblem problem = pDoc->GetOneEndSeatedStabilityProblem();
+   ExchangeProblem(pDX, problem);
+
+   Float64 ylift = problem.GetYRollLiftEnd();
+   m_Numbers.UnitValue(pDX, IDC_YLIFT, IDC_YLIFT_UNIT, ylift, units.ComponentDim);
+
+   Float64 elift = problem.GetLiftPlacementTolerance();
+   m_Numbers.UnitValue(pDX, IDC_LIFT_POINT_TOLERANCE, IDC_LIFT_POINT_TOLERANCE_UNIT, elift, units.ComponentDim);
+
+   Float64 Kadjust = problem.GetRotationalStiffnessAdjustmentFactor();
+   m_Numbers.Percentage(pDX, IDC_FRACTION_OF_ROLL_STIFFNESS, Kadjust);
+
+   auto strands = GetStrands();
+   ExchangeFpe(pDX, strands);
 
    Float64 fc, frCoefficient;
    bool bComputeEc;
-   pDoc->GetOneEndSeatedMaterials(&fc,&bComputeEc,&frCoefficient);
-   bComputeEc = !bComputeEc;
+   pDoc->GetOneEndSeatedMaterials(&fc, &bComputeEc, &frCoefficient);
+   Float64 Ec = problem.GetConcrete().GetE();
+   ExchangeConcrete(pDX, fc, bComputeEc, Ec, frCoefficient);
 
-   WBFL::Stability::OneEndSeatedStabilityProblem problem = pDoc->GetOneEndSeatedStabilityProblem();
+   CString tag = GetSqrtStrengthUnit(_T("f'c"));
+   DDX_Text(pDX, IDC_FR_COEFFICIENT_UNIT, tag);
 
-   WBFL::Stability::WindLoadType windLoadType;
-   Float64 windLoad;
-   problem.GetWindLoading(&windLoadType,&windLoad);
-   DDX_CBEnum(pDX,IDC_WIND_TYPE,windLoadType);
-   if ( windLoadType == WBFL::Stability::WindLoadType::Speed )
-   {
-      DDX_UnitValueAndTag(pDX,IDC_WIND_PRESSURE,IDC_WIND_PRESSURE_UNIT,windLoad,pDispUnits->Velocity);
-   }
-   else
-   {
-      DDX_UnitValueAndTag(pDX,IDC_WIND_PRESSURE,IDC_WIND_PRESSURE_UNIT,windLoad,pDispUnits->WindPressure);
-   }
+   auto& criteria = m_OneEndSeatedCriteria;
+   m_Numbers.Number(pDX, IDC_HAULING_FS_CRACKING, criteria.MinFScr);
+   m_Numbers.Number(pDX, IDC_HAULING_FS_FAILURE, criteria.MinFSf);
+   m_Numbers.Number(pDX, IDC_HAULING_GLOBAL_COMPRESSION, criteria.CompressionCoefficient_GlobalStress);
+   m_Numbers.Number(pDX, IDC_HAULING_PEAK_COMPRESSION, criteria.CompressionCoefficient_PeakStress);
 
-   Float64 eb, Wb;
-   problem.GetAppurtenanceLoading(&eb, &Wb);
-   DDX_UnitValueAndTag(pDX, IDC_BRACKET_WEIGHT, IDC_BRACKET_WEIGHT_UNIT, Wb, pDispUnits->ForcePerLength);
-   DDX_UnitValueAndTag(pDX, IDC_BRACKET_ECCENTRICITY, IDC_BRACKET_ECCENTRICITY_UNIT, eb, pDispUnits->ComponentDim);
+   auto& limit = criteria.GetTensionLimit();
+   m_Numbers.UnitValue(pDX, IDC_HAULING_TENSION_CROWN, limit.TensionCoefficient, units.SqrtPressure);
+   DDX_Text(pDX, IDC_HAULING_TENSION_CROWN_UNIT, tag);
+   DDX_Check_Bool(pDX, IDC_CHECK_HAULING_TENSION_MAX_CROWN, limit.bMaxTension);
+   m_Numbers.UnitValue(pDX, IDC_HAULING_TENSION_MAX_CROWN, IDC_HAULING_TENSION_MAX_CROWN_UNIT, limit.MaxTension, units.Stress);
+   m_Numbers.UnitValue(pDX, IDC_HAULING_TENSION_WITH_REBAR_CROWN, limit.TensionCoefficientWithRebar, units.SqrtPressure);
+   DDX_Text(pDX, IDC_HAULING_TENSION_WITH_REBAR_CROWN_UNIT, tag);
 
-   Float64 Fs,Fh,Ft;
-   GetMaxFpe(&Fs,&Fh,&Ft);
-   DDX_UnitValueAndTag(pDX,IDC_FPE_STRAIGHT,IDC_FPE_STRAIGHT_UNIT,Fs,pDispUnits->GeneralForce);
-   DDX_UnitValueAndTag(pDX,IDC_FPE_HARPED,IDC_FPE_HARPED_UNIT,Fh,pDispUnits->GeneralForce);
-   DDX_UnitValueAndTag(pDX,IDC_FPE_TEMP,IDC_FPE_TEMP_UNIT,Ft,pDispUnits->GeneralForce);
+   ExchangeTruck(pDX, problem); // last, because it changes the document
 
-
-   DDX_UnitValueAndTag(pDX,IDC_FC,IDC_FC_UNIT,fc,pDispUnits->Stress);
-   Float64 Ec = problem.GetConcrete().GetE(); // this is the computed value
-   DDX_Check_Bool(pDX,IDC_COMPUTE_EC,bComputeEc);
-   DDX_UnitValueAndTag(pDX,IDC_EC,IDC_EC_UNIT,Ec,pDispUnits->ModE);
-
-   Float64 sweepTolerance = problem.GetSweepTolerance();
-   Float64 sweepGrowth = problem.GetSweepGrowth();
-   Float64 supportPlacementTolerance = problem.GetSupportPlacementTolerance();
-
-   Float64 impactUp, impactDown;
-   problem.GetImpact(&impactUp,&impactDown);
-   DDX_Percentage(pDX,IDC_IMPACT_UP,impactUp);
-   DDX_Percentage(pDX,IDC_IMPACT_DOWN,impactDown);
-
-   Float64 camber = problem.GetCamber();
-   Float64 camberMultiplier = problem.GetCamberMultiplier();
-
-   DDX_UnitValueAndTag(pDX,IDC_CAMBER,IDC_CAMBER_UNIT,camber,pDispUnits->ComponentDim);
-   DDX_Text(pDX, IDC_CAMBER_MULTIPLIER, camberMultiplier);
-
-   Float64 lateralCamber = problem.GetLateralCamber();
-   DDX_UnitValueAndTag(pDX, IDC_LATERAL_CAMBER, IDC_LATERAL_CAMBER_UNIT, lateralCamber, pDispUnits->ComponentDim);
-
-   DDX_UnitValueAndTag(pDX,IDC_FR_COEFFICIENT,IDC_FR_COEFFICIENT_UNIT,frCoefficient,pDispUnits->SqrtPressure);
-   CString tag;
-   if ( WBFL::LRFD::BDSManager::GetEdition() < WBFL::LRFD::BDSManager::Edition::SeventhEditionWith2016Interims )
-   {
-      tag = pApp->GetUnitsMode() == WBFL::EAF::UnitMode::SI ? _T("sqrt(f'c (MPa))") : _T("sqrt(f'c (KSI))");
-   }
-   else
-   {
-      tag = pApp->GetUnitsMode() == WBFL::EAF::UnitMode::SI ? _T("(lambda)sqrt(f'c (MPa))") : _T("(lambda)sqrt(f'c (KSI))");
-   }
-   DDX_Text(pDX,IDC_FR_COEFFICIENT_UNIT,tag);
-
-   Float64 Ll, Lr;
-   problem.GetSupportLocations(&Ll, &Lr);
-   DDX_UnitValueAndTag(pDX,IDC_LEFT_BUNK,IDC_LEFT_BUNK_UNIT,Ll,pDispUnits->SpanLength);
-   DDX_UnitValueAndTag(pDX,IDC_RIGHT_BUNK,IDC_RIGHT_BUNK_UNIT,Lr,pDispUnits->SpanLength);
-
-   Float64 ylift = problem.GetYRollLiftEnd();
-   DDX_UnitValueAndTag(pDX, IDC_YLIFT, IDC_YLIFT_UNIT, ylift, pDispUnits->ComponentDim);
-
-   Float64 elift = problem.GetLiftPlacementTolerance();
-   DDX_UnitValueAndTag(pDX, IDC_LIFT_POINT_TOLERANCE, IDC_LIFT_POINT_TOLERANCE_UNIT, elift, pDispUnits->ComponentDim);
-
-   if ( pApp->GetUnitsMode() == WBFL::EAF::UnitMode::SI )
-   {
-      sweepTolerance *= 1000;
-      DDX_Text(pDX,IDC_SWEEP_TOLERANCE,sweepTolerance);
-      if ( pDX->m_bSaveAndValidate )
-      {
-         sweepTolerance /= 1000;
-      }
-      else
-      {
-         GetDlgItem(IDC_SWEEP_TOLERANCE_LABEL)->SetWindowText(_T(""));
-         GetDlgItem(IDC_SWEEP_TOLERANCE_UNIT)->SetWindowText(_T("mm/m"));
-      }
-   }
-   else
-   {
-      INT x = (INT)::RoundOff((1.0/(sweepTolerance*120.0)),1.0);
-      DDX_Text(pDX,IDC_SWEEP_TOLERANCE,x);
-
-      if ( pDX->m_bSaveAndValidate )
-      {
-         sweepTolerance = 1.0/(x*120.0);
-      }
-      else
-      {
-         GetDlgItem(IDC_SWEEP_TOLERANCE_LABEL)->SetWindowText(_T("1/"));
-         GetDlgItem(IDC_SWEEP_TOLERANCE_UNIT)->SetWindowText(_T("in/10 ft"));
-      }
-   }
-
-   DDX_UnitValueAndTag(pDX, IDC_SWEEP_GROWTH, IDC_SWEEP_GROWTH_UNIT, sweepGrowth, pDispUnits->ComponentDim);
-
-   DDX_UnitValueAndTag(pDX,IDC_SUPPORT_PLACEMENT_TOLERANCE,IDC_SUPPORT_PLACEMENT_TOLERANCE_UNIT,supportPlacementTolerance,pDispUnits->ComponentDim);
-
-   Float64 Hgb = pDoc->GetHeightOfGirderBottomAboveRoadway();
-   DDX_UnitValueAndTag(pDX,IDC_HGB,IDC_HGB_UNIT,Hgb,pDispUnits->ComponentDim);
-
-   Float64 Hrc = problem.GetHeightOfRollAxis();
-   DDX_UnitValueAndTag(pDX,IDC_HRC,IDC_HRC_UNIT,Hrc,pDispUnits->ComponentDim);
-
-   CString slope_unit(pApp->GetUnitsMode() == WBFL::EAF::UnitMode::SI ? _T("m/m") : _T("ft/ft"));
-
-   Float64 crown_slope = problem.GetSupportSlope();
-   DDX_Text(pDX,IDC_CROWN_SLOPE,crown_slope);
-   DDX_Text(pDX,IDC_CROWN_SLOPE_UNIT,slope_unit);
-
-   Float64 Wcc = problem.GetSupportWidth();
-   DDX_UnitValueAndTag(pDX,IDC_WCC,IDC_WCC_UNIT,Wcc,pDispUnits->ComponentDim);
-
-   Float64 Ktheta = problem.GetRotationalStiffness();
-   DDX_UnitValueAndTag(pDX,IDC_KTHETA,IDC_KTHETA_UNIT,Ktheta,pDispUnits->MomentPerAngle);
-
-   Float64 Kadjust = problem.GetRotationalStiffnessAdjustmentFactor();
-   DDX_Percentage(pDX, IDC_FRACTION_OF_ROLL_STIFFNESS, Kadjust);
-
-   DDX_Text(pDX,IDC_HAULING_FS_CRACKING,m_OneEndSeatedCriteria.MinFScr);
-   DDX_Text(pDX,IDC_HAULING_FS_FAILURE,m_OneEndSeatedCriteria.MinFSf);
-   DDX_Text(pDX, IDC_HAULING_GLOBAL_COMPRESSION, m_OneEndSeatedCriteria.CompressionCoefficient_GlobalStress);
-   DDX_Text(pDX, IDC_HAULING_PEAK_COMPRESSION, m_OneEndSeatedCriteria.CompressionCoefficient_PeakStress);
-
-   auto* pOneEndSeatedTensionStressLimit = dynamic_cast<WBFL::Stability::CCOneEndSeatedTensionStressLimit*>(m_OneEndSeatedCriteria.TensionStressLimit.get());
-
-   DDX_UnitValue(pDX,IDC_HAULING_TENSION_CROWN, pOneEndSeatedTensionStressLimit->TensionCoefficient,pDispUnits->SqrtPressure);
-   DDX_Text(pDX,IDC_HAULING_TENSION_CROWN_UNIT,tag);
-   DDX_Check_Bool(pDX,IDC_CHECK_HAULING_TENSION_MAX_CROWN, pOneEndSeatedTensionStressLimit->bMaxTension);
-   DDX_UnitValueAndTag(pDX,IDC_HAULING_TENSION_MAX_CROWN,IDC_HAULING_TENSION_MAX_CROWN_UNIT, pOneEndSeatedTensionStressLimit->MaxTension,pDispUnits->Stress);
-   DDX_UnitValue(pDX,IDC_HAULING_TENSION_WITH_REBAR_CROWN, pOneEndSeatedTensionStressLimit->TensionCoefficientWithRebar,pDispUnits->SqrtPressure);
-   DDX_Text(pDX,IDC_HAULING_TENSION_WITH_REBAR_CROWN_UNIT,tag);
-
-   if ( pDX->m_bSaveAndValidate )
+   if (pDX->m_bSaveAndValidate)
    {
       problem.GetConcrete().SetE(Ec);
-
-      problem.SetSweepTolerance(sweepTolerance);
-      problem.SetSweepGrowth(sweepGrowth);
-      problem.SetSupportPlacementTolerance(supportPlacementTolerance);
-
-      problem.SetSupportLocations(Ll,Lr);
-
       problem.SetYRollLiftEnd(ylift);
       problem.SetLiftPlacementTolerance(elift);
-
-      problem.SetImpact(impactUp,impactDown);
-
-      problem.SetWindLoading(windLoadType,windLoad);
-
-      problem.SetAppurtenanceLoading(eb, Wb);
-
-      problem.SetSupportSlope(crown_slope);
-      problem.SetSupportWidth(Wcc);
-      problem.SetRotationalStiffness(Ktheta);
-      problem.SetHeightOfRollAxis(Hrc);
       problem.SetRotationalStiffnessAdjustmentFactor(Kadjust);
 
-      pDoc->SetHeightOfGirderBottomAboveRoadway(Hgb);
-
-      problem.SetCamber(camber);
-      problem.SetCamberMultiplier(camberMultiplier);
-
-      problem.SetLateralCamber(lateralCamber);
-      problem.IncludeLateralRollAxisOffset(IsZero(lateralCamber) ? false : true);
-
       pDoc->SetOneEndSeatedStabilityProblem(problem);
-      pDoc->SetOneEndSeatedMaterials(fc,!bComputeEc,frCoefficient);
-
-      pDoc->SetOneEndSeatedCriteria(m_OneEndSeatedCriteria);
-
-      auto strands = pDoc->GetStrands(pDoc->GetGirderType(), ModelType::OneEndSeated);
-      if ( strands.strandMethod == CPGStableStrands::Simplified )
-      {
-         strands.FpeStraight = Fs;
-         strands.FpeHarped   = Fh;
-         strands.FpeTemp     = Ft;
-      }
-      pDoc->SetStrands(pDoc->GetGirderType(),ModelType::OneEndSeated, strands);
-
+      pDoc->SetOneEndSeatedMaterials(fc, bComputeEc, frCoefficient);
+      pDoc->SetOneEndSeatedCriteria(criteria);
+      pDoc->SetStrands(pDoc->GetGirderType(), ModelType::OneEndSeated, strands);
       pDoc->SetOneEndSeatedHaulTruck(strHaulTruck);
-
    }
 }
 
-BEGIN_MESSAGE_MAP(CPGStableOneEndSeatedView, CPGStableFormView)
-   ON_BN_CLICKED(IDC_COMPUTE_EC, &CPGStableOneEndSeatedView::OnUserEc)
-	ON_EN_CHANGE(IDC_FC, &CPGStableOneEndSeatedView::OnChangeFc)
-   ON_EN_CHANGE(IDC_FPE_STRAIGHT, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_FPE_HARPED, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_FPE_TEMP, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_EC, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_FR_COEFFICIENT, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_LEFT_BUNK, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_RIGHT_BUNK, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_IMPACT_UP, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_IMPACT_DOWN, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_CROWN_SLOPE, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_SUPERELEVATION, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_WIND_PRESSURE, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_BRACKET_WEIGHT, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_BRACKET_ECCENTRICITY, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_VELOCITY, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_RADIUS, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_CAMBER, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_CAMBER_MULTIPLIER, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_HGB, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_HRC, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_KTHETA, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_WCC, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_SWEEP_TOLERANCE, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_SWEEP_GROWTH, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_LATERAL_SWEEP_INCREMENT, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_SUPPORT_PLACEMENT_TOLERANCE, &CPGStableOneEndSeatedView::OnChange)
-   
-   ON_EN_CHANGE(IDC_YLIFT, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_LIFT_POINT_TOLERANCE, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_LIFT_END_OFFSET, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_FRACTION_OF_ROLL_STIFFNESS, &CPGStableOneEndSeatedView::OnChange)
-
-   ON_BN_CLICKED(IDC_EDIT_FPE, &CPGStableOneEndSeatedView::OnEditFpe)
-   ON_CBN_SELCHANGE(IDC_CF_TYPE,&CPGStableOneEndSeatedView::OnChange)
-   ON_COMMAND(ID_FILE_PRINT,&CPGStableOneEndSeatedView::OnPrint)
-   ON_COMMAND(ID_FILE_PRINT_DIRECT,&CPGStableOneEndSeatedView::OnPrintDirect)
-   ON_BN_CLICKED(IDC_CHECK_HAULING_TENSION_MAX_CROWN, &CPGStableOneEndSeatedView::OnClickedOneEndSeatedTensionMaxCrown)
-   ON_WM_SIZE()
-   ON_CBN_SELCHANGE(IDC_WIND_TYPE, &CPGStableOneEndSeatedView::OnWindTypeChanged)
-   ON_CBN_SELCHANGE(IDC_IMPACT_USAGE, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_HAULING_TENSION_CROWN,&CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_HAULING_TENSION_MAX_CROWN,&CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_HAULING_TENSION_WITH_REBAR_CROWN,&CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_LATERAL_CAMBER, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_HAULING_FS_CRACKING, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_HAULING_FS_FAILURE, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_HAULING_GLOBAL_COMPRESSION, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_HAULING_PEAK_COMPRESSION, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_HAULING_TENSION_CROWN, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_HAULING_TENSION_MAX_CROWN, &CPGStableOneEndSeatedView::OnChange)
-   ON_EN_CHANGE(IDC_HAULING_TENSION_WITH_REBAR_CROWN, &CPGStableOneEndSeatedView::OnChange)
-   ON_BN_CLICKED(IDC_COPY, &CPGStableOneEndSeatedView::OnCopy)
-   ON_MESSAGE(WM_HELP, OnCommandHelp)
-   ON_CBN_SELCHANGE(IDC_HAUL_TRUCK, &CPGStableOneEndSeatedView::OnHaulTruckChanged)
-   ON_COMMAND_RANGE(CCS_CMENU_BASE, CCS_CMENU_MAX, OnCmenuSelected)
-END_MESSAGE_MAP()
-
-LRESULT CPGStableOneEndSeatedView::OnCommandHelp(WPARAM, LPARAM lParam)
+std::initializer_list<int> CPGStableOneEndSeatedView::GetCriteriaControls() const
 {
-   EAFHelp( EAFGetDocument()->GetDocumentationSetName(), IDH_PGSTABLE_ONEENDSEATED_VIEW );
-   return TRUE;
+   static constexpr std::initializer_list<int> controls = { IDC_IMPACT_UP, IDC_IMPACT_DOWN, IDC_CROWN_SLOPE, IDC_WIND_TYPE, IDC_WIND_PRESSURE, IDC_CAMBER_MULTIPLIER,
+      IDC_SWEEP_TOLERANCE, IDC_SWEEP_GROWTH, IDC_SUPPORT_PLACEMENT_TOLERANCE, IDC_HAULING_FS_CRACKING, IDC_HAULING_FS_FAILURE,
+      IDC_HAULING_GLOBAL_COMPRESSION, IDC_HAULING_PEAK_COMPRESSION, IDC_HAULING_TENSION_CROWN, IDC_CHECK_HAULING_TENSION_MAX_CROWN,
+      IDC_HAULING_TENSION_WITH_REBAR_CROWN };
+   return controls;
 }
 
-void CPGStableOneEndSeatedView::OnCmenuSelected(UINT id)
-{
-  UINT cmd = id-CCS_CMENU_BASE ;
-
-  switch(cmd)
-  {
-  //case CCS_RB_EDIT:
-  //   EditReport();
-  //   break;
-
-  case CCS_RB_FIND:
-     m_pBrowser->Find();
-     break;
-
-  case CCS_RB_SELECT_ALL:
-     m_pBrowser->SelectAll();
-     break;
-
-  case CCS_RB_COPY:
-     m_pBrowser->Copy();
-  break;
-
-  case CCS_RB_PRINT:
-     m_pBrowser->Print(true);
-     break;
-
-  case CCS_RB_REFRESH:
-     m_pBrowser->Refresh();
-     break;
-
-  case CCS_RB_VIEW_SOURCE:
-     m_pBrowser->ViewSource();
-     break;
-
-  case CCS_RB_VIEW_BACK:
-     m_pBrowser->Back();
-     break;
-
-  case CCS_RB_VIEW_FORWARD:
-     m_pBrowser->Forward();
-     break;
-
-  default:
-     // must be a toc anchor
-     ATLASSERT(CCS_RB_TOC <= cmd);
-     m_pBrowser->NavigateAnchor(cmd-CCS_RB_TOC);
-  }
-}
-
-
-// CPGStableOneEndSeatedView diagnostics
-
-#ifdef _DEBUG
-void CPGStableOneEndSeatedView::AssertValid() const
-{
-   AFX_MANAGE_STATE(AfxGetAppModuleState());
-	CPGStableFormView::AssertValid();
-}
-
-#ifndef _WIN32_WCE
-void CPGStableOneEndSeatedView::Dump(CDumpContext& dc) const
-{
-	CPGStableFormView::Dump(dc);
-}
-#endif
-#endif //_DEBUG
-
-
-// CPGStableOneEndSeatedView message handlers
-
-void CPGStableOneEndSeatedView::OnActivateView()
-{
-   CPGStableDoc* pDoc = (CPGStableDoc*)GetDocument();
-   m_OneEndSeatedCriteria = pDoc->GetOneEndSeatedCriteria();
-
-   UpdateData(FALSE);
-
-   if ( m_strUserEc == _T("") )
-   {
-      m_ctrlEc.GetWindowText(m_strUserEc);
-   }
-
-   UpdateFpeControls();
-   UpdateCriteriaControls();
-   OnHaulTruckChanged();
-
-
-   OnUserEc();
-
-   RefreshReport();
-}
-
-void CPGStableOneEndSeatedView::OnDeactivateView()
-{
-   UpdateData();
-}
-
-void CPGStableOneEndSeatedView::OnUserEc()
-{
-   BOOL bEnable = ((CButton*)GetDlgItem(IDC_COMPUTE_EC))->GetCheck();
-   GetDlgItem(IDC_EC)->EnableWindow(bEnable);
-   GetDlgItem(IDC_EC_UNIT)->EnableWindow(bEnable);
-
-   if (bEnable==FALSE)
-   {
-      m_ctrlEc.GetWindowText(m_strUserEc);
-      UpdateEc();
-   }
-   else
-   {
-      m_ctrlEc.SetWindowText(m_strUserEc);
-   }
-}
-
-void CPGStableOneEndSeatedView::UpdateEc()
-{
-   if ( IsDlgButtonChecked(IDC_COMPUTE_EC) )
-   {
-      return;
-   }
-
-   CString strFc;
-   m_ctrlFc.GetWindowText(strFc);
-
-   CPGStableDoc* pDoc = (CPGStableDoc*)GetDocument();
-   CString strEc = pDoc->UpdateEc(strFc);
-   m_ctrlEc.SetWindowText(strEc);
-}
-
-void CPGStableOneEndSeatedView::OnChangeFc() 
-{
-   UpdateEc();
-   OnChange();
-}
-
-void CPGStableOneEndSeatedView::OnChange()
-{
-   UpdateData();
-   RefreshReport();
-}
-
-void CPGStableOneEndSeatedView::UpdateFpeControls()
-{
-   CPGStableDoc* pDoc = (CPGStableDoc*)GetDocument();
-   const auto& strands = pDoc->GetStrands(pDoc->GetGirderType(), ModelType::OneEndSeated);
-   BOOL bEnable = (strands.strandMethod == CPGStableStrands::Simplified ? TRUE : FALSE);
-   GetDlgItem(IDC_FPE_STRAIGHT)->EnableWindow(bEnable);
-   GetDlgItem(IDC_FPE_HARPED)->EnableWindow(bEnable);
-   GetDlgItem(IDC_FPE_TEMP)->EnableWindow(bEnable);
-
-   GetDlgItem(IDC_EDIT_FPE)->ShowWindow(bEnable ? SW_HIDE : SW_SHOW);
-}
-
-void CPGStableOneEndSeatedView::UpdateCriteriaControls()
-{
-   CPGStableDoc* pDoc = (CPGStableDoc*)GetDocument();
-   BOOL bEnable = pDoc->GetCriteria() == gs_strCriteria ? TRUE : FALSE;
-   GetDlgItem(IDC_IMPACT_UP)->EnableWindow(bEnable);
-   GetDlgItem(IDC_IMPACT_DOWN)->EnableWindow(bEnable);
-   GetDlgItem(IDC_CROWN_SLOPE)->EnableWindow(bEnable);
-   GetDlgItem(IDC_WIND_TYPE)->EnableWindow(bEnable);
-   GetDlgItem(IDC_WIND_PRESSURE)->EnableWindow(bEnable);
-   GetDlgItem(IDC_CAMBER)->EnableWindow(TRUE); // if camber is a direct input value, always enable
-   GetDlgItem(IDC_CAMBER_MULTIPLIER)->EnableWindow(bEnable);
-   GetDlgItem(IDC_SWEEP_TOLERANCE)->EnableWindow(bEnable);
-   GetDlgItem(IDC_SWEEP_GROWTH)->EnableWindow(bEnable);
-   GetDlgItem(IDC_SUPPORT_PLACEMENT_TOLERANCE)->EnableWindow(bEnable);
-   GetDlgItem(IDC_HAULING_FS_CRACKING)->EnableWindow(bEnable);
-   GetDlgItem(IDC_HAULING_FS_FAILURE)->EnableWindow(bEnable);
-   GetDlgItem(IDC_HAULING_GLOBAL_COMPRESSION)->EnableWindow(bEnable);
-   GetDlgItem(IDC_HAULING_PEAK_COMPRESSION)->EnableWindow(bEnable);
-   GetDlgItem(IDC_HAULING_TENSION_CROWN)->EnableWindow(bEnable);
-   GetDlgItem(IDC_CHECK_HAULING_TENSION_MAX_CROWN)->EnableWindow(bEnable);
-   GetDlgItem(IDC_HAULING_TENSION_MAX_CROWN)->EnableWindow(bEnable);
-   GetDlgItem(IDC_HAULING_TENSION_WITH_REBAR_CROWN)->EnableWindow(bEnable);
-}
-
-void CPGStableOneEndSeatedView::OnEditFpe()
-{
-   AFX_MANAGE_STATE(AfxGetStaticModuleState());
-   CPGStableEffectivePrestressDlg dlg;
-   CPGStableDoc* pDoc = (CPGStableDoc*)GetDocument();
-   dlg.m_Strands = pDoc->GetStrands(pDoc->GetGirderType(), ModelType::OneEndSeated);
-   if ( dlg.DoModal() == IDOK )
-   {
-      pDoc->SetStrands(pDoc->GetGirderType(), ModelType::OneEndSeated, dlg.m_Strands);
-
-      Float64 Fs,Fh,Ft;
-      GetMaxFpe(&Fs,&Fh,&Ft);
-      CDataExchange dx(this,FALSE);
-      CEAFApp* pApp = EAFGetApp();
-      const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
-      DDX_UnitValueAndTag(&dx,IDC_FPE_STRAIGHT,IDC_FPE_STRAIGHT_UNIT,Fs,pDispUnits->GeneralForce);
-      DDX_UnitValueAndTag(&dx,IDC_FPE_HARPED,IDC_FPE_HARPED_UNIT,Fh,pDispUnits->GeneralForce);
-      DDX_UnitValueAndTag(&dx,IDC_FPE_TEMP,IDC_FPE_TEMP_UNIT,Ft,pDispUnits->GeneralForce);
-   }
-}
-
-void CPGStableOneEndSeatedView::OnInitialUpdate()
-{
-   // use exception safe older to prevent bad things to happen during initialization
-   OnInitBoolHolder holder(m_bViewInitialized);
-
-   CPGStableDoc* pDoc = (CPGStableDoc*)GetDocument();
-
-   const HaulTruckLibrary* pLib = pDoc->GetHaulTruckLibrary();
-   WBFL::Library::KeyListType keyList;
-   pLib->KeyList(keyList);
-   CComboBox* pcbHaulTruck = (CComboBox*)GetDlgItem(IDC_HAUL_TRUCK);
-   pcbHaulTruck->AddString(gs_strHaulTruck);
-   for (const auto& key : keyList)
-   {
-      pcbHaulTruck->AddString(key.c_str());
-   }
-
-   CComboBox* pcbWindType = (CComboBox*)GetDlgItem(IDC_WIND_TYPE);
-   pcbWindType->SetItemData(pcbWindType->AddString(_T("Wind Speed")),(DWORD_PTR)WBFL::Stability::WindLoadType::Speed);
-   pcbWindType->SetItemData(pcbWindType->AddString(_T("Wind Pressure")),(DWORD_PTR)WBFL::Stability::WindLoadType::Pressure);
-
-   CPGStableFormView::OnInitialUpdate();
-
-   std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pRptBuilder = pDoc->GetReportManager()->FindReportBuilder(_T("OneEndSeated"));
-   WBFL::ReportMgr::ReportDescription rptDesc = pRptBuilder->GetReportDescription();
-   std::shared_ptr<WBFL::ReportMgr::ReportSpecificationBuilder> pRptSpecBuilder = pRptBuilder->GetReportSpecificationBuilder();
-   m_pRptSpec = pRptSpecBuilder->CreateDefaultReportSpec(rptDesc);
-   CWnd* pWnd = GetDlgItem(IDC_BROWSER);
-   m_pBrowser = pDoc->GetReportManager()->CreateReportBrowser(pWnd->GetSafeHwnd(), WS_BORDER, m_pRptSpec, std::shared_ptr<const WBFL::ReportMgr::ReportSpecificationBuilder>());
-   m_pBrowser->FitToParent();
-
-   UpdateFpeControls();
-
-   OnCopy();
-}
-
-void CPGStableOneEndSeatedView::GetMaxFpe(Float64* pFpeStraight,Float64* pFpeHarped,Float64* pFpeTemp)
-{
-   CPGStableDoc* pDoc = (CPGStableDoc*)GetDocument();
-   const auto& strands = pDoc->GetStrands(pDoc->GetGirderType(), ModelType::OneEndSeated);
-
-   if (strands.strandMethod == CPGStableStrands::Simplified )
-   {
-      *pFpeStraight = strands.FpeStraight;
-      *pFpeHarped   = strands.FpeHarped;
-      *pFpeTemp     = strands.FpeTemp;
-   }
-   else
-   {
-      Float64 FpeStraight = 0;
-      Float64 FpeHarped = 0;
-      Float64 FpeTemporary = 0;
-      for (const auto& fpe : strands.m_vFpe)
-      {
-         FpeStraight  = Max(FpeStraight,fpe.FpeStraight);
-         FpeHarped    = Max(FpeHarped,fpe.FpeHarped);
-         FpeTemporary = Max(FpeTemporary,fpe.FpeTemp);
-      }
-
-      *pFpeStraight = FpeStraight;
-      *pFpeHarped   = FpeHarped;
-      *pFpeTemp     = FpeTemporary;
-   }
-}
-
-void CPGStableOneEndSeatedView::RefreshReport()
-{
-   if (!m_bViewInitialized)
-   {
-      return;
-   }
-
-   if ( m_pRptSpec == nullptr )
-      return;
-
-   CPGStableDoc* pDoc = (CPGStableDoc*)GetDocument();
-
-   // refresh the report
-   m_pRptSpec = m_pBrowser->GetReportSpecification();
-   std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pBuilder = pDoc->GetReportManager()->FindReportBuilder( m_pRptSpec->GetReportName() );
-   std::shared_ptr<Report> pReport = pBuilder->CreateReport( m_pRptSpec );
-   m_pBrowser->UpdateReport( pReport, true );
-
-}
-
-BOOL CPGStableOneEndSeatedView::IsDataValid()
-{
-   try
-   {
-      CDataExchange DX(this, TRUE);
-      DoDataExchange(&DX);
-      return TRUE;
-   }
-   catch (...)
-   {
-      return FALSE;
-   }
-}
-
-void CPGStableOneEndSeatedView::OnUpdate(CView* pSender, LPARAM lHint, CObject* pHint)
-{
-   if ( EAFGetActiveView() == this || lHint == HINT_UPDATE_DATA)
-   {
-      if ( lHint == EAF_HINT_UNITS_CHANGING || lHint == HINT_UPDATE_DATA)
-      {
-         UpdateData(TRUE);
-      }
-      else if ( lHint == EAF_HINT_UNITS_CHANGED )
-      {
-         UpdateData(FALSE);
-         OnChange();
-      }
-   }
-   if (m_pBrowser) m_pBrowser->Refresh();
-}
-
-void CPGStableOneEndSeatedView::OnClickedOneEndSeatedTensionMaxCrown()
-{
-   BOOL bEnable = IsDlgButtonChecked(IDC_CHECK_HAULING_TENSION_MAX_CROWN) == BST_CHECKED ? TRUE : FALSE;
-   GetDlgItem(IDC_HAULING_TENSION_MAX_CROWN)->EnableWindow(bEnable);
-   OnChange();
-}
-
-void CPGStableOneEndSeatedView::OnSize(UINT nType, int cx, int cy)
-{
-   CPGStableFormView::OnSize(nType, cx, cy);
-
-   if (m_pBrowser)
-   {
-      // Convert a 7du x 7du rect into pixels
-      CRect sizeRect(0, 0, 7, 7);
-      MapDialogRect(GetSafeHwnd(), &sizeRect);
-
-      CRect clientRect;
-      GetClientRect(&clientRect);
-
-      CWnd* pWnd = GetDlgItem(IDC_BROWSER);
-      CRect placeholderRect;
-      pWnd->GetWindowRect(&placeholderRect);
-      ScreenToClient(&placeholderRect);
-
-      CRect browserRect;
-      browserRect.left = placeholderRect.left;
-      browserRect.top = placeholderRect.top;
-      browserRect.right = clientRect.right - sizeRect.Width();
-      browserRect.bottom = clientRect.bottom - sizeRect.Height();
-      pWnd->SetWindowPos(nullptr, browserRect.left, browserRect.top, browserRect.Width(), browserRect.Height(), SWP_NOZORDER | SWP_NOMOVE);
-
-      m_pBrowser->FitToParent();
-   }
-}
-
-void CPGStableOneEndSeatedView::OnPrint() 
-{
-   m_pBrowser->Print(true);
-}
-
-void CPGStableOneEndSeatedView::OnPrintDirect() 
-{
-   m_pBrowser->Print(false);
-}
-
-void CPGStableOneEndSeatedView::OnWindTypeChanged()
-{
-   CComboBox* pcbWindType = (CComboBox*)GetDlgItem(IDC_WIND_TYPE);
-   int curSel = pcbWindType->GetCurSel();
-   WBFL::Stability::WindLoadType windType = (WBFL::Stability::WindLoadType)pcbWindType->GetItemData(curSel);
-   CDataExchange dx(this,false);
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
-   if ( windType == WBFL::Stability::WindLoadType::Speed )
-   {
-      DDX_Tag(&dx,IDC_WIND_PRESSURE_UNIT,pDispUnits->Velocity);
-   }
-   else
-   {
-      DDX_Tag(&dx,IDC_WIND_PRESSURE_UNIT,pDispUnits->WindPressure);
-   }
-   OnChange();
-}
-
-void CPGStableOneEndSeatedView::OnHaulTruckChanged()
-{
-   CString strHaulTruck;
-   CComboBox* pCB = (CComboBox*)GetDlgItem(IDC_HAUL_TRUCK);
-   int curSel = pCB->GetCurSel();
-   pCB->GetLBText(curSel,strHaulTruck);
-
-   BOOL bEnable = strHaulTruck == gs_strHaulTruck ? TRUE : FALSE;
-   GetDlgItem(IDC_HGB)->EnableWindow(bEnable);
-   GetDlgItem(IDC_HRC)->EnableWindow(bEnable);
-   GetDlgItem(IDC_KTHETA)->EnableWindow(bEnable);
-   GetDlgItem(IDC_WCC)->EnableWindow(bEnable);
-
-   if ( !bEnable )
-   {
-      // get the data for the selected haul truck
-      CPGStableDoc* pDoc = (CPGStableDoc*)GetDocument();
-      const HaulTruckLibrary* pLib = pDoc->GetHaulTruckLibrary();
-      const HaulTruckLibraryEntry* pEntry = (const HaulTruckLibraryEntry*)(pLib->FindEntry(strHaulTruck));
-
-      Float64 Hgb = pEntry->GetBottomOfGirderHeight();
-      Float64 Hrc = pEntry->GetRollCenterHeight();
-      Float64 Wcc = pEntry->GetAxleWidth();
-      Float64 Ktheta = pEntry->GetRollStiffness();
-
-
-      CEAFApp* pApp = EAFGetApp();
-      const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
-      CDataExchange dx(this,FALSE);
-      DDX_UnitValueAndTag(&dx,IDC_HGB,IDC_HGB_UNIT,Hgb,pDispUnits->ComponentDim);
-      DDX_UnitValueAndTag(&dx,IDC_HRC,IDC_HRC_UNIT,Hrc,pDispUnits->ComponentDim);
-      DDX_UnitValueAndTag(&dx,IDC_WCC,IDC_WCC_UNIT,Wcc,pDispUnits->ComponentDim);
-      DDX_UnitValueAndTag(&dx,IDC_KTHETA,IDC_KTHETA_UNIT,Ktheta,pDispUnits->MomentPerAngle);
-
-      OnChange();
-   }
-}
-
-
-void CPGStableOneEndSeatedView::OnCopy()
+void CPGStableOneEndSeatedView::CopyInput()
 {
    CPGStableDoc* pDoc = (CPGStableDoc*)GetDocument();
    const WBFL::Stability::LiftingStabilityProblem& lifting_problem = pDoc->GetLiftingStabilityProblem();
@@ -823,7 +204,10 @@ void CPGStableOneEndSeatedView::OnCopy()
    pDoc->SetOneEndSeatedCriteria(criteria);
 
    pDoc->SetOneEndSeatedStabilityProblem(problem);
-   UpdateData(FALSE);
-   OnHaulTruckChanged();
-   OnClickedOneEndSeatedTensionMaxCrown();
+}
+
+void CPGStableOneEndSeatedView::OnCopy()
+{
+   CopyInput();
+   OnActivateView(); // shows the copied values
 }

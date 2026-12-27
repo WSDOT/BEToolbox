@@ -24,7 +24,7 @@
 
 // CUltColDoc document
 #include "..\BEToolboxDoc.h"
-#include <RCSection/CircularColumn.h>
+#include "UltColModel.h"
 #include <ReportManager\ReportManager.h>
 
 class CUltColDoc : public CBEToolboxDoc
@@ -37,8 +37,9 @@ public:
 
    virtual CString GetToolbarSectionName() override;
 
-   void SetColumn(const WBFL::RCSection::CircularColumn& column,Float64 ecl,Float64 etl);
-   void GetColumn(WBFL::RCSection::CircularColumn& column, Float64& ecl, Float64& etl) const;
+   /// Changes the column and updates the report
+   void SetModel(const CUltColModel& model);
+   const CUltColModel& GetModel() const { return m_Model; }
 
 #ifdef _DEBUG
 	virtual void AssertValid() const override;
@@ -55,11 +56,6 @@ protected:
    virtual bool WriteTheDocument(WBFL::System::IStructuredSave* pStrSave) override;
    virtual WBFL::EAF::Broker::LoadResult LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad) override;
 
-   // This document's data still persists through WBFLTools' COM interfaces. The overrides above reach
-   // these through the WBFLTools persistence shim (COM Migration Plan, Part 2 step 4).
-   HRESULT WriteTheDocumentCom(IStructuredSave* pStrSave);
-   HRESULT LoadTheDocumentCom(IStructuredLoad* pStrLoad);
-
    virtual void LoadDocumentSettings() override;
    virtual void SaveDocumentSettings() override;
 
@@ -70,7 +66,5 @@ protected:
 	DECLARE_MESSAGE_MAP()
 
 private:
-   WBFL::RCSection::CircularColumn m_Column;
-   Float64 m_ecl;
-   Float64 m_etl;
+   CUltColModel m_Model;
 };

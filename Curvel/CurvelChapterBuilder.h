@@ -23,16 +23,12 @@
 #pragma once
 #include <ReportManager\ChapterBuilder.h>
 #include "CurvelDoc.h"
-#include <WBFLCogo.h>
-
-class CCurvelReportSpecification;
 
 class CCurvelChapterBuilder :
    public WBFL::ReportMgr::ChapterBuilder
 {
 public:
    CCurvelChapterBuilder(CCurvelDoc* pDoc);
-   ~CCurvelChapterBuilder(void);
 
    virtual LPCTSTR GetName() const override;
    virtual Uint16 GetMaxLevel() const override;
@@ -41,14 +37,4 @@ public:
 
 private:
    CCurvelDoc* m_pDoc;
-
-   CComPtr<IAngle> m_SkewAngle;
-   CComPtr<IAngleDisplayUnitFormatter> m_AngleFormatter;
-   CComBSTR m_bstrAngleFormat;
-
-   void Init(const std::shared_ptr<const CCurvelReportSpecification>& pRptSpec) const;
-   void UpdateAlignment(const SkewLine& skewLine) const;
-   mutable CComPtr<IAlignment> m_Alignment;
-   mutable CComPtr<IProfile> m_Profile;
-   IDType m_ProfileID = 0;
 };

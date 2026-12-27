@@ -22,18 +22,35 @@
 
 #pragma once
 #include "..\BEToolboxLib.h"
+#include <WBFLTypes.h>
+#include <Stability\Stability.h>
+#include <System\IStructuredLoad.h>
+#include <System\IStructuredSave.h>
 
-// CPGStableLiftingCriteria document
-
+/// The lifting criteria. The tension stress limit is always for conventional concrete.
+///
+/// The criteria in the Stability library share their tension stress limit when they are copied. Here every copy has its own,
+/// so changing a copy doesn't change the document.
 class BETCLASS CPGStableLiftingCriteria : public WBFL::Stability::LiftingCriteria
 {
 public:
-	CPGStableLiftingCriteria();
-	virtual ~CPGStableLiftingCriteria();
-   bool operator==(const CPGStableLiftingCriteria& other) const;
-   bool operator!=(const CPGStableLiftingCriteria& other) const;
-   void operator=(const WBFL::Stability::LiftingCriteria& other);
+   using TensionLimit = WBFL::Stability::CCLiftingTensionStressLimit;
 
-   HRESULT Save(IStructuredSave* pStrSave);
-   HRESULT Load(IStructuredLoad* pStrLoad);
+   CPGStableLiftingCriteria();
+   CPGStableLiftingCriteria(const CPGStableLiftingCriteria& other);
+   CPGStableLiftingCriteria& operator=(const CPGStableLiftingCriteria& other);
+
+   /// The tension stress limit of other must be for conventional concrete
+   CPGStableLiftingCriteria& operator=(const WBFL::Stability::LiftingCriteria& other);
+
+   /// Compares the values that the user enters
+   bool operator==(const CPGStableLiftingCriteria& other) const;
+
+   TensionLimit& GetTensionLimit();
+   const TensionLimit& GetTensionLimit() const;
+
+   void Save(WBFL::System::IStructuredSave* pSave) const;
+
+   /// Throws WBFL::System::XStructuredLoad if the data isn't right. The criteria are then unchanged.
+   void Load(WBFL::System::IStructuredLoad* pLoad);
 };

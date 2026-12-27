@@ -34,10 +34,6 @@ CSpectraChapterBuilder::CSpectraChapterBuilder(CSpectraDoc* pDoc)
 
 CSpectraChapterBuilder::~CSpectraChapterBuilder(void)
 {
-   for (const auto& file : m_TemporaryFiles)
-   {
-      ::DeleteFile( file.c_str() );
-   }
 }
 
 LPCTSTR CSpectraChapterBuilder::GetName() const
@@ -52,10 +48,11 @@ Uint16 CSpectraChapterBuilder::GetMaxLevel() const
 
 Chapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
 {
-   Float64 lat,lng;
-   m_pDoc->GetLocation(&lat,&lng);
-   SiteClass siteClass = m_pDoc->GetSiteClass();
-   SpecificationType specType = m_pDoc->GetSpecification();
+   const auto& model = m_pDoc->GetModel();
+   const Float64 lat = model.Latitude;
+   const Float64 lng = model.Longitude;
+   const SiteClass siteClass = model.Class;
+   const SpecificationType specType = model.Specification;
 
    Scalar scalar;
    scalar.SetFormat(WBFL::System::NumericFormatTool::Format::Fixed);
@@ -67,8 +64,6 @@ Chapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
    table_value.SetWidth(4);
    table_value.SetPrecision(1);
 
-   std::_tstring strSiteClass[] = {_T("A"), _T("B"), _T("C"), _T("D"), _T("E"), _T("F")};
-
    Chapter* pChapter = new Chapter;
    Paragraph* pPara;
 
@@ -76,18 +71,18 @@ Chapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
    (*pChapter) << pPara;
 
    CResponseSpectra spectra;
-   Uint32 result = m_pDoc->GetResponseSpectra(specType,lat,lng,siteClass,&spectra);
-   if ( result != SPECTRA_OK )
+   const auto result = m_pDoc->ComputeSpectra(&spectra);
+   if ( result != CSpectraModel::Result::OK )
    {
-      (*pPara) << _T("Response spectra could not be computed. ") << m_pDoc->GetSpectraResultExplaination(result) << rptNewLine;
+      (*pPara) << _T("Response spectra could not be computed. ") << CSpectraModel::GetDescription(result) << rptNewLine;
       return pChapter;
    }
 
-   (*pPara) << m_pDoc->GetSpecificationDescription(specType) << rptNewLine;
+   (*pPara) << CSpectraModel::GetDescription(specType) << rptNewLine;
    (*pPara) << _T("2014 Seismic Hazard Map, 7% probability of exceedance in 75 years") << rptNewLine;
    (*pPara) << rptNewLine;
    (*pPara) << _T("Site Coordinates (Latitude,Longitude): ") << lat << _T("° N, ") << -lng << _T("° W") << rptNewLine;
-   (*pPara) << _T("Site Soil Classification: ") << _T("Site Class ") << strSiteClass[siteClass] << _T(" - ") << m_pDoc->GetSiteClassDescription(siteClass) << rptNewLine;
+   (*pPara) << _T("Site Soil Classification: ") << _T("Site Class ") << CSpectraModel::GetName(siteClass) << _T(" - ") << CSpectraModel::GetDescription(siteClass) << rptNewLine;
    (*pPara) << rptNewLine;
 
    if (specType == WSDOT_BDM)
@@ -139,7 +134,7 @@ Chapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
    (*pPara) << _T("Values of Site Coefficient, ") << Sub2(_T("F"), _T("pga")) << _T(", for Peak Ground Acceleration") << rptNewLine;
    Table* pZeroPeriodTable = StyleManager::CreateDefaultTable(nColumns);
    (*pPara) << pZeroPeriodTable << rptNewLine;
-   (*pPara) << _T("For Site Class ") << strSiteClass[siteClass];
+   (*pPara) << _T("For Site Class ") << CSpectraModel::GetName(siteClass);
    if (specType != WSDOT_BDM)
    {
       (*pPara) << _T(" and PGA = ") << scalar.SetValue(spectra.GetPGA());
@@ -181,7 +176,7 @@ Chapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
    (*pPara) << _T("Values for Site Coefficient, ") << Sub2(_T("F"), _T("a")) << _T(", for 0.2 sec Period Spectral Acceleration") << rptNewLine;
    Table* pShortPeriodTable = StyleManager::CreateDefaultTable(nColumns);
    (*pPara) << pShortPeriodTable << rptNewLine;
-   (*pPara) << _T("For Site Class ") << strSiteClass[siteClass];
+   (*pPara) << _T("For Site Class ") << CSpectraModel::GetName(siteClass);
    if (specType != WSDOT_BDM)
    {
       (*pPara) << _T(" and ") << Sub2(_T("S"), _T("s")) << _T(" = ") << scalar.SetValue(spectra.GetSs());
@@ -219,7 +214,7 @@ Chapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
    (*pPara) << _T("Values of Site Coefficient, ") << Sub2(_T("F"), _T("v")) << _T(", for 1.0 sec Period Spectral Acceleration") << rptNewLine;
    Table* pLongPeriodTable = StyleManager::CreateDefaultTable(nColumns);
    (*pPara) << pLongPeriodTable << rptNewLine;
-   (*pPara) << _T("For Site Class ") << strSiteClass[siteClass];
+   (*pPara) << _T("For Site Class ") << CSpectraModel::GetName(siteClass);
    if (specType != WSDOT_BDM)
    {
       (*pPara) << _T(" and ") << Sub2(_T("S"), _T("1")) << _T(" = ") << scalar.SetValue(spectra.GetS1());
@@ -254,48 +249,17 @@ Chapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
       (*pLongPeriodTable)(1, col++) << Sub2(_T("S"), _T("1")) << symbol(GTE) << _T(" 0.5");
    }
 
-   row = pZeroPeriodTable->GetNumberOfHeaderRows();
-   for (int i = 0; i < (int)(nSiteClasses-1); i++, row++)
+   // the headings above are for the accelerations in these tables
+   for (auto [pFactorTable, period] : { std::pair(pZeroPeriodTable, SiteFactors::Period::Zero), std::pair(pShortPeriodTable, SiteFactors::Period::Short), std::pair(pLongPeriodTable, SiteFactors::Period::Long) })
    {
-      SiteClass thisSiteClass = (SiteClass)i;
-
-      col = 0;
-      const auto* pZeroPeriodSiteFactors = m_pDoc->GetZeroPeriodSiteFactors(specType, thisSiteClass);
-      (*pZeroPeriodTable)(row, col++) << strSiteClass[thisSiteClass];
-      (*pZeroPeriodTable)(row, col++) << table_value.SetValue(pZeroPeriodSiteFactors->Evaluate(0.1));
-      (*pZeroPeriodTable)(row, col++) << table_value.SetValue(pZeroPeriodSiteFactors->Evaluate(0.2));
-      (*pZeroPeriodTable)(row, col++) << table_value.SetValue(pZeroPeriodSiteFactors->Evaluate(0.3));
-      (*pZeroPeriodTable)(row, col++) << table_value.SetValue(pZeroPeriodSiteFactors->Evaluate(0.4));
-      (*pZeroPeriodTable)(row, col++) << table_value.SetValue(pZeroPeriodSiteFactors->Evaluate(0.5));
-      if (specType == WSDOT_BDM)
+      const auto& factors = SiteFactors::GetTable(specType, period).Factors;
+      row = pFactorTable->GetNumberOfHeaderRows();
+      for (std::size_t i = 0; i < factors.size(); i++, row++)
       {
-         (*pZeroPeriodTable)(row, col++) << table_value.SetValue(pZeroPeriodSiteFactors->Evaluate(0.6));
-      }
-
-      col = 0;
-      const auto* pShortPeriodSiteFactors = m_pDoc->GetShortPeriodSiteFactors(specType, thisSiteClass);
-      (*pShortPeriodTable)(row, col++) << strSiteClass[thisSiteClass];
-      (*pShortPeriodTable)(row, col++) << table_value.SetValue(pShortPeriodSiteFactors->Evaluate(0.25));
-      (*pShortPeriodTable)(row, col++) << table_value.SetValue(pShortPeriodSiteFactors->Evaluate(0.50));
-      (*pShortPeriodTable)(row, col++) << table_value.SetValue(pShortPeriodSiteFactors->Evaluate(0.75));
-      (*pShortPeriodTable)(row, col++) << table_value.SetValue(pShortPeriodSiteFactors->Evaluate(1.00));
-      (*pShortPeriodTable)(row, col++) << table_value.SetValue(pShortPeriodSiteFactors->Evaluate(1.25));
-      if (specType == WSDOT_BDM)
-      {
-         (*pShortPeriodTable)(row, col++) << table_value.SetValue(pShortPeriodSiteFactors->Evaluate(1.50));
-      }
-
-      col = 0;
-      const auto* pLongPeriodSiteFactors = m_pDoc->GetLongPeriodSiteFactors(specType, thisSiteClass);
-      (*pLongPeriodTable)(row, col++) << strSiteClass[thisSiteClass];
-      (*pLongPeriodTable)(row, col++) << table_value.SetValue(pLongPeriodSiteFactors->Evaluate(0.1));
-      (*pLongPeriodTable)(row, col++) << table_value.SetValue(pLongPeriodSiteFactors->Evaluate(0.2));
-      (*pLongPeriodTable)(row, col++) << table_value.SetValue(pLongPeriodSiteFactors->Evaluate(0.3));
-      (*pLongPeriodTable)(row, col++) << table_value.SetValue(pLongPeriodSiteFactors->Evaluate(0.4));
-      (*pLongPeriodTable)(row, col++) << table_value.SetValue(pLongPeriodSiteFactors->Evaluate(0.5));
-      if (specType == WSDOT_BDM)
-      {
-         (*pLongPeriodTable)(row, col++) << table_value.SetValue(pLongPeriodSiteFactors->Evaluate(0.6));
+         col = 0;
+         (*pFactorTable)(row, col++) << CSpectraModel::GetName(static_cast<SiteClass>(i));
+         for (auto factor : factors[i])
+            (*pFactorTable)(row, col++) << table_value.SetValue(factor);
       }
    }
    
@@ -423,7 +387,8 @@ Chapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
    }
 
    pPara = &(*pLayoutTable)(0,1);
-   (*pPara) << CreateImage(values);
+   if (auto* pImage = CreateImage(values))
+      (*pPara) << pImage;
 
    return pChapter;
 }
@@ -486,63 +451,10 @@ Image* CSpectraChapterBuilder::CreateImage(const std::vector<std::pair<Float64,F
    image.ReleaseDC();
 
 
-   // get a temporary file name for the image
-   TCHAR temp_path[ _MAX_PATH ];
-   TCHAR temp_file[ _MAX_PATH ];
-   bool should_delete = true;
+   const auto file = m_TemporaryFiles.CreateName(_T("spectra_"), _T("png"));
+   if (!file || FAILED(image.Save(file->c_str(), Gdiplus::ImageFormatPNG)))
+      return nullptr;
 
-   if ( ::GetTempPath( _MAX_PATH, temp_path ) == 0 )
-      _tcscpy_s(temp_path,_MAX_PATH,_T("C:\\")); // Couldn't establish a temp path, just use the root drive.
-
-   //
-   // Make sure the temp path actually exists
-   // We do this by looking for any file in the directory.  If nothing shows up, then the
-   // path doesn't exist. (Well, this isn't exactly true, but its the best I can come up
-   // with).
-   CFileFind finder;
-   BOOL bExist;
-   CString path(temp_path);
-   if ( path[path.GetLength()-1] != '\\' )
-   {
-      path += _T("\\");
-   }
-   path += _T("*.*");
-   bExist = finder.FindFile(path);
-   if ( !bExist )
-   {
-      _tcscpy_s( temp_path,_MAX_PATH, _T("C:\\") );
-   }
-
-   // This creates a file called _T("temp_file").TMP
-   if ( ::GetTempFileName( temp_path, _T("spectra_"), 0, temp_file ) == 0 )
-   {
-      // We could not get a temp name, so just use this default
-      // (Use a tmp extension so it is in the same format as the one
-      //  the OS would have created for us)
-      _tcscpy_s( temp_file, _MAX_PATH, _T("spectra.tmp") );
-      should_delete = false;
-   }
-
-   // Replace the TMP extension with png
-   std::_tstring strFilename;
-   strFilename.assign( temp_file );
-   strFilename.replace( strFilename.end() - 3, strFilename.end(), _T("png") );
-
-   // We don't want the file Windows created for us
-   if ( should_delete )
-   {
-      ::DeleteFile( temp_file );
-   }
-
-   std::transform(strFilename.cbegin(),strFilename.cend(),strFilename.begin(),(int(*)(int))std::toupper);
-
-   // this is a const function so we have to cast away const-ness to save
-   // the file name
-   CSpectraChapterBuilder* pMe = const_cast<CSpectraChapterBuilder*>(this);
-   pMe->m_TemporaryFiles.push_back(strFilename);
-
-   image.Save(strFilename.c_str(),Gdiplus::ImageFormatPNG);
-
-   Image* pImage = new Image(strFilename.c_str(),Image::Baseline,Image::Left);
+   Image* pImage = new Image(file->c_str(),Image::Baseline,Image::Left);
    return pImage;
 }

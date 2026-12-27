@@ -2,7 +2,7 @@ GirComp {#gircomp}
 =====================
 GirComp computes the geometric section properties of built-up, rolled, or general steel section with a composite concrete slab.
 
-## Definining a Composite Steel Girder
+## Defining a Composite Steel Girder
 The composite steel girder section is comprised of a steel girder and a cast in place concrete deck. The steel girder can be modeled as a built-up plate girder, a rolled section, or a general section. Defining each of these girder section types is described below.
 
 ### Built-up Section
@@ -31,10 +31,10 @@ The composite slab is defined by its width, thickness, and the depth of the slab
 
 To define the composite slab
 1. Define the girder shape as described above
-2. Enter the slab dimensiosn in the input grid ![](slab_dimensions.png)
+2. Enter the slab dimensions in the input grid ![](slab_dimensions.png)
 
 ## Material Properties
-The material properties are defined by the ratio of the slab and girder moduli of elasticity, also known as the modular ratio (N = Eslab/Egirder). Three modular ratios can be defined and transformed section properties are computed for each ratio.
+The material properties are defined by the ratio of the girder and slab moduli of elasticity, also known as the modular ratio (N = Egirder/Eslab). Three modular ratios can be defined and transformed section properties are computed for each ratio.
 
 The different modular ratios are used to simulate the age adjusted modulus of the slab concrete. 
 

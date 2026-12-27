@@ -25,7 +25,7 @@
 #include "CurvelReportWizardStep1.h"
 #include "CurvelReportWizardStep2.h"
 #include "CurvelReportWizardStep3.h"
-#include "CurvelReportSpecification.h"
+#include "CurvelModel.h"
 
 // CCurvelReportWizard
 
@@ -34,13 +34,14 @@ class CCurvelReportWizard : public CPropertySheet
 	DECLARE_DYNAMIC(CCurvelReportWizard)
 
 public:
-   CCurvelReportWizard(const std::shared_ptr<CCurvelReportSpecification>& pRptSpec, CWnd* pParentWnd = nullptr, UINT iSelectPage = 0);
+   explicit CCurvelReportWizard(const CurvelModel& model, CWnd* pParentWnd = nullptr, UINT iSelectPage = 0);
 	virtual ~CCurvelReportWizard();
 
    LRESULT GetNextPage();
    LRESULT GetBackPage();
 
-   void UpdateReportSpecification(std::shared_ptr<CCurvelReportSpecification>& pRptSpec);
+   /// The input the wizard started with, with the values from the pages. The user must have been on every page.
+   CurvelModel GetModel() const;
 
 protected:
 	DECLARE_MESSAGE_MAP()
@@ -50,7 +51,7 @@ protected:
    bool IsLastPage();
    bool IsFirstPage();
 
-   std::shared_ptr<const CCurvelReportSpecification> m_pRptSpec;
+   CurvelModel m_Model; // the input the wizard started with
 
    std::vector<LRESULT> m_Pages;
    std::vector<LRESULT>::iterator m_CurrentPage;

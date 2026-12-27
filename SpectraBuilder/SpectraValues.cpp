@@ -20,17 +20,22 @@
 // Bridge_Support@wsdot.wa.gov
 ///////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
 #include "SpectraValues.h"
 #include <GeomModel/GeomOp2d.h>
 #include <GeomModel/Primitives.h>
 #include <GeomModel/Primitives3d.h>
 #include <GeomModel/Plane3d.h>
+#include <algorithm>
 
 void GetSpectralValueIndies(Float64 lat,Float64 lng,long* i1,long* i2,long* i3,long* i4)
 {
    long k = (long)floor((MAX_LATITUDE - lat)/INC_LATITUDE);
    long l = (long)floor((lng - MIN_LONGITUDE)/INC_LONGITUDE);
+
+   // There is no box after the last row and column. Without this, a point on the south edge of the map uses values
+   // after the end of the data, and one on the east edge uses values from the west end of the next row.
+   k = std::clamp(k,0L,(long)RANGE_LATITUDE-2);
+   l = std::clamp(l,0L,(long)RANGE_LONGITUDE-2);
 
    *i1 = k*RANGE_LONGITUDE + l;
    *i2 = k*RANGE_LONGITUDE + l+1;
@@ -38,18 +43,10 @@ void GetSpectralValueIndies(Float64 lat,Float64 lng,long* i1,long* i2,long* i3,l
    *i4 = (k+1)*RANGE_LONGITUDE + l+1;
 }
 
-void GetSpectralValues(Float64 lat,Float64 lng,SpectralValues* pValues,Float64* pS1,Float64* pSs,Float64* pPGA)
+void GetSpectralValues(Float64 lat,Float64 lng,const SpectralValues* pValues,Float64* pS1,Float64* pSs,Float64* pPGA)
 {
    long i1,i2,i3,i4;
    GetSpectralValueIndies(lat,lng,&i1,&i2,&i3,&i4);
-
-#if defined _DEBUG
-   // make sure we've got the right values.
-   ATLASSERT(pValues[i3].lat <= lat && lat <= pValues[i1].lat);
-   ATLASSERT(pValues[i4].lat <= lat && lat <= pValues[i2].lat);
-   ATLASSERT(pValues[i1].lng <= lng && lng <= pValues[i2].lng);
-   ATLASSERT(pValues[i3].lng <= lng && lng <= pValues[i4].lng);
-#endif
 
    // Don't assume that all four points are co-planar
    // Assume we have two triangles and we need to determine
@@ -88,10 +85,6 @@ void GetSpectralValues(Float64 lat,Float64 lng,SpectralValues* pValues,Float64* 
    }
    else
    {
-#if defined _DEBUG
-      bool bResult = WBFL::Geometry::GeometricOperations::IsPointInTriangle(pnt, pnt2, pnt3, pnt4);
-      ATLASSERT(bResult);
-#endif
       pntA.Move(pValues[i2].lng,pValues[i2].lat,pValues[i2].v1hz);
       pntB.Move(pValues[i3].lng,pValues[i3].lat,pValues[i3].v1hz);
       pntC.Move(pValues[i4].lng,pValues[i4].lat,pValues[i4].v1hz);

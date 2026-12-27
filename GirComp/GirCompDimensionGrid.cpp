@@ -25,8 +25,10 @@
 
 #include "stdafx.h"
 #include "GirCompDimensionGrid.h"
+#include "..\NoUndo.h"
 #include <EAF\EAFUtilities.h>
-#include <System\Tokenizer.h>
+#include <EAF\EAFApp.h>
+#include <algorithm>
 
 //GRID_IMPLEMENT_REGISTER(CGirCompDimensionGrid, CS_DBLCLKS, 0, 0, 0);
 
@@ -52,64 +54,132 @@ BEGIN_MESSAGE_MAP(CGirCompDimensionGrid, CGXGridWnd)
    ON_MESSAGE(WM_GIRCOMP_SECTION_CHANGED, OnSectionChanged)
 END_MESSAGE_MAP()
 
+namespace
+{
+   constexpr ROWCOL FirstRow = 2; // rows 0 and 1 have the headings
+
+   constexpr ROWCOL GetGridCol(std::size_t column) { return (ROWCOL)column + 1; } // the grid's column 0 has the row numbers
+}
+
 void CGirCompDimensionGrid::DoDataExchange(CDataExchange* pDX)
 {
-   CGirCompDoc* pDoc = (CGirCompDoc*)EAFGetDocument();
-   if ( pDX->m_bSaveAndValidate )
+   if (pDX->m_bSaveAndValidate)
    {
-      std::vector<GIRCOMPDIMENSIONS> problems;
-      ROWCOL nRows = GetRowCount();
-      for ( ROWCOL row = 1; row < nRows; row++ )
-      {
-         GIRCOMPDIMENSIONS dimensions;
-         GetProblemData(row+1,dimensions);
-         problems.push_back(dimensions);
-      }
+      std::vector<CompositeGirder> girders;
+      if (!ReadGirders(girders))
+         pDX->Fail(); // the user has been told
 
-      pDoc->ClearProblems();
-      pDoc->AddProblems(problems);
+      ((CGirCompDoc*)EAFGetDocument())->SetGirders(girders);
    }
    else
    {
-      if ( 1 < GetRowCount() )
-         RemoveRows(2,GetRowCount());
-
-      IndexType nProblems = pDoc->GetProblemCount();
-      for ( IndexType idx = 0; idx < nProblems; idx++ )
-      {
-         const GIRCOMPDIMENSIONS& problem = pDoc->GetProblem(idx);
-         InsertRow(problem);
-      }
+      Fill();
    }
+}
+
+void CGirCompDimensionGrid::Fill()
+{
+   // The rows are replaced, so an edit that isn't finished and the undo list no longer have a meaning.
+   // An undo would bring back values in the old units.
+   TransferCurrentCell(FALSE);
+   {
+      CNoUndo noUndo(GetParam());
+
+      if (FirstRow <= GetRowCount())
+         RemoveRows(FirstRow, GetRowCount());
+
+      UpdateColumnHeaders();
+
+      for (const auto& girder : ((CGirCompDoc*)EAFGetDocument())->GetGirders())
+         InsertRow(girder);
+
+      GetParam()->EmptyUndoList();
+   }
+}
+
+bool CGirCompDimensionGrid::ReadGirders(std::vector<CompositeGirder>& girders)
+{
+   // Finish the edit in the current cell. If its value isn't right, OnValidateCell has said why and the grid shows it.
+   if (!TransferCurrentCell())
+      return false;
+
+   const auto& units = *EAFGetApp()->GetDisplayUnits();
+
+   // Check every cell. Cells that were pasted don't go through OnValidateCell.
+   girders.clear();
+   for (ROWCOL row = FirstRow; row <= GetRowCount(); row++)
+   {
+      // The type or the shape can have changed without OnModifyCell, for example with paste or undo
+      UpdateCells(row);
+
+      CompositeGirder girder;
+      for (std::size_t column = 0; column < GirCompGrid::Columns.size(); column++)
+      {
+         if (GirCompGrid::GetUse(girder.Type, column) != GirCompGrid::Use::Entered)
+            continue; // the type and the shape come first
+
+         std::_tstring error;
+         if (!GirCompGrid::SetText(girder, column, GetCellValue(row, GetGridCol(column)), units, &error))
+         {
+            CString strMsg;
+            strMsg.Format(_T("Problem %d: %s"), (int)(row - FirstRow + 1), error.c_str());
+            AfxMessageBox(strMsg, MB_OK | MB_ICONEXCLAMATION);
+            SetCurrentCell(row, GetGridCol(column), GX_SCROLLINVIEW | GX_DISPLAYEDITWND);
+            return false;
+         }
+      }
+      girder.ClearUnusedValues();
+      girders.push_back(girder);
+   }
+   return true;
 }
 
 /////////////////////////////////////////////////////////////////////////////
 // CGirCompDimensionGrid message handlers
 
+bool CGirCompDimensionGrid::GetSelectedProblems(ROWCOL& top, ROWCOL& bottom)
+{
+   if (GetParam() == nullptr)
+      return false;
+
+   CGXRangeList* pSelList = GetParam()->GetRangeList();
+   if (!pSelList->IsAnyCellFromCol(0) || pSelList->GetCount() != 1)
+      return false;
+
+   CGXRange range = pSelList->GetHead();
+   range.ExpandRange(1, 0, GetRowCount(), 0);
+   top = (std::max)(range.top, FirstRow); // row 1 has headings, and can be selected too
+   bottom = range.bottom;
+   return top <= bottom;
+}
+
 void CGirCompDimensionGrid::RemoveSelectedProblems()
 {
-	CGXRangeList* pSelList = GetParam()->GetRangeList();
-	if (pSelList->IsAnyCellFromCol(0) && pSelList->GetCount() == 1)
-	{
-		CGXRange range = pSelList->GetHead();
-		range.ExpandRange(1, 0, GetRowCount(), 0);
-		RemoveRows(range.top, range.bottom);
-	}
+   ROWCOL top, bottom;
+   if (!GetSelectedProblems(top, bottom))
+      return;
 
-   UpdateData(TRUE);
-   CGirCompDoc* pDoc = (CGirCompDoc*)EAFGetDocument();
-   pDoc->UpdateAllViews(nullptr,0,nullptr);
+   // an edit in a row that is removed is lost with the row, right or wrong
+   ROWCOL row, col;
+   if (GetCurrentCell(row, col) && top <= row && row <= bottom)
+      TransferCurrentCell(FALSE);
+
+   RemoveRows(top, bottom);
+   {
+      CNoUndo noUndo(GetParam());
+      for (row = top; row <= GetRowCount(); row++)
+         SetRowNumber(row);
+   }
+
+   std::vector<CompositeGirder> girders;
+   if (ReadGirders(girders))
+      ((CGirCompDoc*)EAFGetDocument())->SetGirders(girders);
 }
 
 BOOL CGirCompDimensionGrid::AreProblemsSelected()
 {
-	if (GetParam() == nullptr)
-	{
-      return FALSE;
-	}
-
-	CGXRangeList* pSelList = GetParam()->GetRangeList();
-   return (pSelList->IsAnyCellFromCol(0) && pSelList->GetCount() == 1) ? TRUE : FALSE;
+   ROWCOL top, bottom;
+   return GetSelectedProblems(top, bottom) ? TRUE : FALSE;
 }
 
 void CGirCompDimensionGrid::CustomInit()
@@ -121,8 +191,8 @@ void CGirCompDimensionGrid::CustomInit()
 
 	GetParam( )->EnableUndo(FALSE);
 
-   const ROWCOL num_rows = 1;
-   const ROWCOL num_cols = 17;
+   const ROWCOL num_rows = FirstRow - 1; // the headings
+   const ROWCOL num_cols = (ROWCOL)GirCompGrid::Columns.size();
 
 	SetRowCount(num_rows);
 	SetColCount(num_cols);
@@ -159,252 +229,48 @@ void CGirCompDimensionGrid::CustomInit()
 
 void CGirCompDimensionGrid::AddProblem()
 {
-   GIRCOMPDIMENSIONS dimensions;
-   GetProblemData(GetRowCount(),dimensions);
-   InsertRow(dimensions);
+   std::vector<CompositeGirder> girders;
+   if (!ReadGirders(girders))
+      return;
 
-   UpdateData(TRUE);
-   CGirCompDoc* pDoc = (CGirCompDoc*)EAFGetDocument();
-   pDoc->UpdateAllViews(nullptr,0,nullptr);
+   // the new girder is a copy of the last one
+   girders.push_back(girders.empty() ? CompositeGirder() : girders.back());
+   {
+      CNoUndo noUndo(GetParam());
+      InsertRow(girders.back());
+   }
+
+   ((CGirCompDoc*)EAFGetDocument())->SetGirders(girders);
 }
 
-void CGirCompDimensionGrid::GetProblemData(ROWCOL row,GIRCOMPDIMENSIONS& dimensions)
+void CGirCompDimensionGrid::SetRowNumber(ROWCOL nRow)
 {
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
-
-   ROWCOL col = 1;
-   dimensions.Type = (GIRCOMPDIMENSIONS::BeamType)_tstoi(GetCellValue(row,col++));
-
-   IndexType idx = _tstoi(GetCellValue(row,col++));
-   CGirCompDoc* pDoc = (CGirCompDoc*)EAFGetDocument();
-   const std::vector<ROLLEDSECTION>& rolledSections = pDoc->GetRolledSections();
-   dimensions.RolledSectionName = rolledSections[idx].Name;
-
-   Float64 value;
-   WBFL::System::Tokenizer::ParseDouble(GetCellValue(row,col++), &value);
-   dimensions.Area = WBFL::Units::ConvertToSysUnits(value,pDispUnits->Area.UnitOfMeasure);
-
-   if ( dimensions.Type == GIRCOMPDIMENSIONS::General || dimensions.Type == GIRCOMPDIMENSIONS::Rolled )
-   {
-      WBFL::System::Tokenizer::ParseDouble(GetCellValue(row,col++), &value);
-      dimensions.D = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-   }
-   else
-   {
-      col++;
-   }
-
-   WBFL::System::Tokenizer::ParseDouble(GetCellValue(row,col++), &value);
-   dimensions.MomentOfInertia = WBFL::Units::ConvertToSysUnits(value,pDispUnits->MomentOfInertia.UnitOfMeasure);
-
-   if ( dimensions.Type == GIRCOMPDIMENSIONS::BuiltUp )
-   {
-      WBFL::System::Tokenizer::ParseDouble(GetCellValue(row,col++), &value);
-      dimensions.D = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-   }
-   else
-   {
-      col++;
-   }
-
-   WBFL::System::Tokenizer::ParseDouble(GetCellValue(row,col++), &value);
-   dimensions.tWeb = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-
-   WBFL::System::Tokenizer::ParseDouble(GetCellValue(row,col++), &value);
-   dimensions.wTopFlange = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-
-   WBFL::System::Tokenizer::ParseDouble(GetCellValue(row,col++), &value);
-   dimensions.tTopFlange = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-
-   WBFL::System::Tokenizer::ParseDouble(GetCellValue(row,col++), &value);
-   dimensions.wBotFlange = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-
-   WBFL::System::Tokenizer::ParseDouble(GetCellValue(row,col++), &value);
-   dimensions.tBotFlange = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-
-   WBFL::System::Tokenizer::ParseDouble(GetCellValue(row,col++), &value);
-   dimensions.wSlab = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-
-   WBFL::System::Tokenizer::ParseDouble(GetCellValue(row,col++), &value);
-   dimensions.tSlab = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-
-   WBFL::System::Tokenizer::ParseDouble(GetCellValue(row,col++), &value);
-   dimensions.G = WBFL::Units::ConvertToSysUnits(value,pDispUnits->ComponentDim.UnitOfMeasure);
-
-   WBFL::System::Tokenizer::ParseDouble(GetCellValue(row,col++), &value);
-   dimensions.N1 = value;
-
-   WBFL::System::Tokenizer::ParseDouble(GetCellValue(row,col++), &value);
-   dimensions.N2 = value;
-
-   WBFL::System::Tokenizer::ParseDouble(GetCellValue(row,col++), &value);
-   dimensions.N3 = value;
+   SetStyleRange(CGXRange(nRow, 0), CGXStyle().SetValue((long)(nRow - FirstRow + 1)));
 }
 
-void CGirCompDimensionGrid::SetProblemData(ROWCOL row,const GIRCOMPDIMENSIONS& dimensions)
+void CGirCompDimensionGrid::InsertRow(const CompositeGirder& girder)
 {
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
+   const auto& units = *EAFGetApp()->GetDisplayUnits();
 
-   ROWCOL col = 0;
-   SetStyleRange(CGXRange(row,col++), CGXStyle()
-      .SetValue(row-1)
-      );
+   const ROWCOL nRow = GetRowCount() + 1;
+   InsertRows(nRow, 1);
+   SetRowNumber(nRow);
 
-   SetStyleRange(CGXRange(row,col++), CGXStyle()
-      .SetControl(GX_IDS_CTRL_ZEROBASED_EX)
-   	.SetChoiceList(_T("Rolled\nGeneral\nBuilt-up"))
-		.SetValue((long)dimensions.Type) // Built-up
-      );
-
-   long idx = -1;
-   CString strRolledSections = GetRolledSections(dimensions,idx);
-   if ( idx < 0 )
-      idx = 0;
-
-   SetStyleRange(CGXRange(row,col++), CGXStyle()
-      .SetControl(GX_IDS_CTRL_ZEROBASED_EX)
-      .SetChoiceList(strRolledSections)
-      .SetValue(idx)
-      );
-
-   if ( dimensions.Type == GIRCOMPDIMENSIONS::General || dimensions.Type == GIRCOMPDIMENSIONS::Rolled )
+   for (std::size_t column = 0; column < GirCompGrid::Columns.size(); column++)
    {
-	   SetStyleRange(CGXRange(row,col++), CGXStyle()
-         .SetHorizontalAlignment(DT_RIGHT)
-         .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.Area,pDispUnits->Area.UnitOfMeasure))
-            );
-
-	   SetStyleRange(CGXRange(row,col++), CGXStyle()
-         .SetHorizontalAlignment(DT_RIGHT)
-         .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.D,pDispUnits->ComponentDim.UnitOfMeasure))
-            );
-
-	   SetStyleRange(CGXRange(row,col++), CGXStyle()
-         .SetHorizontalAlignment(DT_RIGHT)
-         .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.MomentOfInertia,pDispUnits->MomentOfInertia.UnitOfMeasure))
-            );
-
-      col++; // D
-      col++; // tWeb
-
-	   SetStyleRange(CGXRange(row,col++), CGXStyle()
-         .SetHorizontalAlignment(DT_RIGHT)
-         .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.wTopFlange,pDispUnits->ComponentDim.UnitOfMeasure))
-            );
-
-      col++; // ttf
-      col++; // wbf
-      col++; // tbf
-   }
-   else if ( dimensions.Type == GIRCOMPDIMENSIONS::BuiltUp )
-   {
-      col++; // Ax
-      col++; // D
-      col++; // Ix
-
-	   SetStyleRange(CGXRange(row,col++), CGXStyle()
-         .SetHorizontalAlignment(DT_RIGHT)
-         .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.D,pDispUnits->ComponentDim.UnitOfMeasure))
-            );
-
-	   SetStyleRange(CGXRange(row,col++), CGXStyle()
-         .SetHorizontalAlignment(DT_RIGHT)
-         .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.tWeb,pDispUnits->ComponentDim.UnitOfMeasure))
-            );
-
-	   SetStyleRange(CGXRange(row,col++), CGXStyle()
-         .SetHorizontalAlignment(DT_RIGHT)
-         .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.wTopFlange,pDispUnits->ComponentDim.UnitOfMeasure))
-            );
-
-	   SetStyleRange(CGXRange(row,col++), CGXStyle()
-         .SetHorizontalAlignment(DT_RIGHT)
-         .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.tTopFlange,pDispUnits->ComponentDim.UnitOfMeasure))
-            );
-
-	   SetStyleRange(CGXRange(row,col++), CGXStyle()
-         .SetHorizontalAlignment(DT_RIGHT)
-         .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.wBotFlange,pDispUnits->ComponentDim.UnitOfMeasure))
-            );
-
-	   SetStyleRange(CGXRange(row,col++), CGXStyle()
-         .SetHorizontalAlignment(DT_RIGHT)
-         .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.tBotFlange,pDispUnits->ComponentDim.UnitOfMeasure))
-            );
-   }
-
-   // Slab
-   SetStyleRange(CGXRange(row,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.wSlab,pDispUnits->ComponentDim.UnitOfMeasure))
-         );
-
-   SetStyleRange(CGXRange(row,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.tSlab,pDispUnits->ComponentDim.UnitOfMeasure))
-         );
-
-   SetStyleRange(CGXRange(row,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(WBFL::Units::ConvertFromSysUnits(dimensions.G,pDispUnits->ComponentDim.UnitOfMeasure))
-         );
-
-   SetStyleRange(CGXRange(row,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(dimensions.N1)
-         );
-
-   SetStyleRange(CGXRange(row,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(dimensions.N2)
-         );
-
-   SetStyleRange(CGXRange(row,col++), CGXStyle()
-      .SetHorizontalAlignment(DT_RIGHT)
-      .SetValue(dimensions.N3)
-         );
-}
-
-CString CGirCompDimensionGrid::GetRolledSections(const GIRCOMPDIMENSIONS& dimensions,long& idx)
-{
-   CGirCompDoc* pDoc = (CGirCompDoc*)EAFGetDocument();
-   const std::vector<ROLLEDSECTION>& rolledSections = pDoc->GetRolledSections();
-   CString str;
-   long index = 0;
-   std::vector<ROLLEDSECTION>::const_iterator iter(rolledSections.begin());
-   std::vector<ROLLEDSECTION>::const_iterator end(rolledSections.end());
-   for ( ; iter != end; iter++, index++ )
-   {
-      const ROLLEDSECTION& rolledSection = *iter;
-      if ( rolledSection.Name == dimensions.RolledSectionName )
-         idx = index;
-
-      if ( index == 0 )
-         str = rolledSection.Name.c_str();
+      CGXStyle style;
+      if (GirCompGrid::Columns[column].pGetValue == nullptr)
+         style.SetControl(GX_IDS_CTRL_ZEROBASED_EX).SetChoiceList(GirCompGrid::GetChoices(column).c_str());
       else
-         str += _T("\n") + CString(rolledSection.Name.c_str());
+         style.SetHorizontalAlignment(DT_RIGHT).SetValueType(GX_VT_NUMERIC);
+
+      SetStyleRange(CGXRange(nRow, GetGridCol(column)), style.SetValue(GirCompGrid::GetText(girder, column, units).c_str()));
    }
 
-   return str;
-}
+   UpdateCells(nRow);
 
-void CGirCompDimensionGrid::InsertRow(const GIRCOMPDIMENSIONS& dimensions)
-{
-   GetParam()->EnableUndo(FALSE);
-	ROWCOL nRow = GetRowCount()+1;
-
-	InsertRows(nRow, 1);
-
-   SetProblemData(nRow,dimensions);
-
-   OnUpdateCells(nRow);
-
-   SetCurrentCell(nRow, GetLeftCol(), GX_SCROLLINVIEW|GX_DISPLAYEDITWND);
-	Invalidate();
-
-   GetParam()->EnableUndo(TRUE);
+   SetCurrentCell(nRow, GetLeftCol(), GX_SCROLLINVIEW | GX_DISPLAYEDITWND);
+   Invalidate();
 }
 
 CString CGirCompDimensionGrid::GetCellValue(ROWCOL nRow, ROWCOL nCol)
@@ -423,6 +289,21 @@ CString CGirCompDimensionGrid::GetCellValue(ROWCOL nRow, ROWCOL nCol)
 // validate input
 BOOL CGirCompDimensionGrid::OnValidateCell(ROWCOL nRow, ROWCOL nCol)
 {
+   // the lists only accept their own choices
+   if (FirstRow <= nRow && 0 < nCol && GirCompGrid::Columns[nCol - 1].pGetValue != nullptr)
+   {
+      CString s;
+      GetControl(nRow, nCol)->GetCurrentText(s);
+
+      CompositeGirder girder; // only to check the text
+      std::_tstring error;
+      if (!GirCompGrid::SetText(girder, nCol - 1, s, *EAFGetApp()->GetDisplayUnits(), &error))
+      {
+         SetWarningText(error.c_str());
+         return FALSE;
+      }
+   }
+
 	return CGXGridWnd::OnValidateCell(nRow, nCol);
 }
    
@@ -434,7 +315,7 @@ void CGirCompDimensionGrid::OnModifyCell(ROWCOL nRow,ROWCOL nCol)
    // resizing cells here can cause Objective Grid to destroy and recreate the edit control
    // while Windows is still using it, which causes a crash. The type and section cells also
    // use edit controls, so update the row after this notification is finished.
-   if ( nCol == 1 || nCol == 2 )
+   if ( nCol == GetGridCol(GirCompGrid::TypeColumn) || nCol == GetGridCol(GirCompGrid::ShapeColumn) )
    {
       PostMessage(WM_GIRCOMP_SECTION_CHANGED,(WPARAM)nRow);
    }
@@ -442,347 +323,106 @@ void CGirCompDimensionGrid::OnModifyCell(ROWCOL nRow,ROWCOL nCol)
 
 BOOL CGirCompDimensionGrid::OnEndEditing(ROWCOL nRow,ROWCOL nCol)
 {
-   GetParam()->EnableUndo(FALSE);
-   {
-      AFX_MANAGE_STATE(AfxGetStaticModuleState()); // needed for the fonts used in ResizeColWidthsToFit (see OnUpdateCells)
-      ResizeColWidthsToFit(CGXRange(0,0,GetRowCount(),GetColCount()));
-   }
-   GetParam()->EnableUndo(TRUE);
-
+   ResizeColumns();
    return CGXGridWnd::OnEndEditing(nRow,nCol);
+}
+
+void CGirCompDimensionGrid::ResizeColumns()
+{
+   CNoUndo noUndo(GetParam());
+   AFX_MANAGE_STATE(AfxGetStaticModuleState()); // needed for the fonts used in ResizeColWidthsToFit
+   ResizeColWidthsToFit(CGXRange(0,0,GetRowCount(),GetColCount()));
 }
 
 LRESULT CGirCompDimensionGrid::OnSectionChanged(WPARAM wParam,LPARAM lParam)
 {
    ROWCOL nRow = (ROWCOL)wParam;
-   if ( nRow < 2 || GetRowCount() < nRow )
-   {
-      return 0; // the row was removed before this message was processed (rows 0 and 1 are headings)
-   }
-
-   GIRCOMPDIMENSIONS dimensions;
-   GetProblemData(nRow,dimensions);
-
-   if ( dimensions.Type == GIRCOMPDIMENSIONS::Rolled )
-   {
-      CGirCompDoc* pDoc = (CGirCompDoc*)EAFGetDocument();
-      const std::vector<ROLLEDSECTION>& rolledSections = pDoc->GetRolledSections();
-
-      IndexType idx = _tstoi(GetCellValue(nRow,2));
-      const ROLLEDSECTION& rolledSection = rolledSections[idx];
-      dimensions.RolledSectionName = rolledSection.Name;
-      dimensions.Area              = rolledSection.Area;
-      dimensions.D                 = rolledSection.D;
-      dimensions.MomentOfInertia   = rolledSection.I;
-      dimensions.wTopFlange        = rolledSection.wFlange;
-
-      SetProblemData(nRow,dimensions);
-   }
-
-   OnUpdateCells(nRow);
+   if ( FirstRow <= nRow && nRow <= GetRowCount() ) // otherwise the row was removed before this message was processed
+      UpdateCells(nRow);
 
    return 0;
 }
 
-void CGirCompDimensionGrid::OnUpdateCells(ROWCOL row)
+void CGirCompDimensionGrid::UpdateCells(ROWCOL nRow)
 {
-   GetParam()->EnableUndo(FALSE);
+   const auto& units = *EAFGetApp()->GetDisplayUnits();
 
-   ROWCOL col = 1;
-   GIRCOMPDIMENSIONS::BeamType type = (GIRCOMPDIMENSIONS::BeamType)_tstoi(GetCellValue(row,col++));
+   CompositeGirder girder;
+   std::_tstring error;
+   if (!GirCompGrid::SetText(girder, GirCompGrid::TypeColumn, GetCellValue(nRow, GetGridCol(GirCompGrid::TypeColumn)), units, &error))
+      return; // the user is told when the grid is read
 
-   COLORREF disabled = ::GetSysColor(COLOR_BTNFACE);
-   COLORREF enabled  = ::GetSysColor(COLOR_WINDOW);
+   const bool bShape = girder.Type == CompositeGirder::BeamType::Rolled
+      && GirCompGrid::SetText(girder, GirCompGrid::ShapeColumn, GetCellValue(nRow, GetGridCol(GirCompGrid::ShapeColumn)), units, &error);
 
-   if ( type == GIRCOMPDIMENSIONS::Rolled )
    {
-      EnableCell(row,col++,true); // Shape
-      EnableCell(row,col++,false,false); // Ax
-      EnableCell(row,col++,false,false); // D
-      EnableCell(row,col++,false,false); // Ix
-      EnableCell(row,col++,false); // D
-      EnableCell(row,col++,false); // t web
-      EnableCell(row,col++,false,false); // w top flange
-      EnableCell(row,col++,false); // t top flange
-      EnableCell(row,col++,false); // w bottom flange
-      EnableCell(row,col++,false); // t bottom flange
-   }
-   else if ( type == GIRCOMPDIMENSIONS::General )
-   {
-      EnableCell(row,col++,false); // Shape
-      EnableCell(row,col++,true); // Ax
-      EnableCell(row,col++,true); // D
-      EnableCell(row,col++,true); // Ix
-      EnableCell(row,col++,false); // D
-      EnableCell(row,col++,false); // t web
-      EnableCell(row,col++,true); // w top flange
-      EnableCell(row,col++,false); // t top flange
-      EnableCell(row,col++,false); // w bottom flange
-      EnableCell(row,col++,false); // t bottom flange
-   }
-   else if ( type == GIRCOMPDIMENSIONS::BuiltUp )
-   {
-      EnableCell(row,col++,false); // Shape
-      EnableCell(row,col++,false); // Ax
-      EnableCell(row,col++,false); // D
-      EnableCell(row,col++,false); // Ix
-      EnableCell(row,col++,true); // D
-      EnableCell(row,col++,true); // t web
-      EnableCell(row,col++,true); // w top flange
-      EnableCell(row,col++,true); // t top flange
-      EnableCell(row,col++,true); // w bottom flange
-      EnableCell(row,col++,true); // t bottom flange
-   }
-   else
-   {
-      ATLASSERT(false); // is there a new type?
+      CNoUndo noUndo(GetParam());
+      for (std::size_t column = GirCompGrid::ShapeColumn; column < GirCompGrid::Columns.size(); column++)
+      {
+         const ROWCOL nCol = GetGridCol(column);
+         if (IsCurrentCell(nRow, nCol) && IsActiveCurrentCell())
+            continue; // changing the style would end the user's edit
+
+         const auto use = GirCompGrid::GetUse(girder.Type, column);
+         EnableCell(nRow, nCol, use);
+         if (use == GirCompGrid::Use::Shown && bShape)
+            SetStyleRange(CGXRange(nRow, nCol), CGXStyle().SetValue(GirCompGrid::GetText(girder, column, units).c_str()));
+      }
    }
 
-   // These never change
-   //EnableCell(row,col++,true); // w slab
-   //EnableCell(row,col++,true); // t slab
-   //EnableCell(row,col++,true); // G
-   //EnableCell(row,col++,true); // N1
-   //EnableCell(row,col++,true); // N2
-   //EnableCell(row,col++,true); // N3
-
-   AFX_MANAGE_STATE(AfxGetStaticModuleState()); // not sure why, but need this or there will be font handle errors deep in the next function call
-   ResizeColWidthsToFit(CGXRange(0,0,GetRowCount(),GetColCount()));
-
-   GetParam()->EnableUndo(TRUE);
+   ResizeColumns();
 }
 
-void CGirCompDimensionGrid::EnableCell(ROWCOL nRow, ROWCOL nCol, BOOL bEnable,BOOL bHideValue)
+void CGirCompDimensionGrid::EnableCell(ROWCOL nRow, ROWCOL nCol, GirCompGrid::Use use)
 {
+   const bool bEnable = (use == GirCompGrid::Use::Entered);
+   CGXStyle style;
+   style.SetEnabled(bEnable)
+      .SetFormat(use == GirCompGrid::Use::Hidden ? GX_FMT_HIDDEN : GX_FMT_GEN)
+      .SetInterior(::GetSysColor(bEnable ? COLOR_WINDOW : COLOR_BTNFACE));
    if (bEnable)
-   {
-      SetStyleRange(CGXRange(nRow,nCol), CGXStyle()
-         .SetEnabled(TRUE)
-         .SetFormat(GX_FMT_GEN)
-         .SetReadOnly(FALSE)
-         .SetInterior(::GetSysColor(COLOR_WINDOW))
-         );
-   }
-   else
-   {
-      SetStyleRange(CGXRange(nRow,nCol), CGXStyle()
-         .SetEnabled(FALSE)
-         .SetFormat(bHideValue ? GX_FMT_HIDDEN : GX_FMT_GEN)
-         .SetInterior(::GetSysColor(COLOR_BTNFACE))
-         );
-   }
+      style.SetReadOnly(FALSE);
+   SetStyleRange(CGXRange(nRow, nCol), style);
 }
 
 void CGirCompDimensionGrid::OnUnitsModeChanged()
 {
-   ROWCOL nRows = GetRowCount();
-   if ( 1 < nRows )
-   {
-      CGXRange range(2, 0, GetRowCount(), 0);
-      RemoveRows(range.top, range.bottom);
-   }
-
-   UpdateColumnHeaders();
-   UpdateData(FALSE);
+   Fill();
 }
 
 void CGirCompDimensionGrid::UpdateColumnHeaders()
 {
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
+   const auto& units = *EAFGetApp()->GetDisplayUnits();
 
-   // set text along top row
-   ROWCOL col = 0;
-   SetCoveredCellsRowCol(0,col,1,col);
-   SetStyleRange(CGXRange(0,col++), CGXStyle()
-         .SetWrapText(TRUE)
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-		   .SetEnabled(FALSE)          // disables usage as current cell
-		   .SetValue(_T("Prob"))
-	   );
+   const auto heading = CGXStyle()
+      .SetWrapText(TRUE)
+      .SetEnabled(FALSE)          // disables usage as current cell
+      .SetHorizontalAlignment(DT_CENTER)
+      .SetVerticalAlignment(DT_VCENTER);
 
-   SetCoveredCellsRowCol(0,col,1,col);
-   SetStyleRange(CGXRange(0,col++), CGXStyle()
-         .SetWrapText(TRUE)
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-		   .SetEnabled(FALSE)          // disables usage as current cell
-		   .SetValue(_T("Type"))
-	   );
+   SetCoveredCellsRowCol(0, 0, 1, 0);
+   SetStyleRange(CGXRange(0, 0), CGXStyle(heading).SetValue(_T("Prob")));
 
-   SetCoveredCellsRowCol(0,col,1,col);
-   SetStyleRange(CGXRange(0,col++), CGXStyle()
-         .SetWrapText(TRUE)
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-		   .SetEnabled(FALSE)          // disables usage as current cell
-		   .SetValue(_T("Shape"))
-	   );
+   const auto& columns = GirCompGrid::Columns;
+   for (std::size_t column = 0; column < columns.size(); column++)
+   {
+      const ROWCOL col = GetGridCol(column);
+      if (columns[column].pGetValue == nullptr) // type and shape: one heading in both rows
+      {
+         SetCoveredCellsRowCol(0, col, 1, col);
+         SetStyleRange(CGXRange(0, col), CGXStyle(heading).SetValue(columns[column].Name));
+         continue;
+      }
 
-   SetCoveredCellsRowCol(0,col,0,col+2);
-   SetStyleRange(CGXRange(0,col), CGXStyle()
-      .SetValue(_T("General/Rolled"))
-      );
-
-   CString strDimension;
-   strDimension.Format(_T("%s (%s)"),_T("Ax"),pDispUnits->Area.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(1,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   strDimension.Format(_T("%s (%s)"),_T("D"),pDispUnits->ComponentDim.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(1,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-         );
-
-   strDimension.Format(_T("%s (%s)"),_T("Ix"),pDispUnits->MomentOfInertia.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(1,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-         );
-
-   SetCoveredCellsRowCol(0,col,0,col+1);
-   SetStyleRange(CGXRange(0,col), CGXStyle()
-      .SetValue(_T("Web"))
-      );
-
-   strDimension.Format(_T("%s (%s)"),_T("D"),pDispUnits->ComponentDim.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(1,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   strDimension.Format(_T("%s (%s)"),_T("t web"),pDispUnits->ComponentDim.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(1,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   SetCoveredCellsRowCol(0,col,0,col+1);
-   SetStyleRange(CGXRange(0,col), CGXStyle()
-      .SetValue(_T("Top Flange"))
-      );
-
-   strDimension.Format(_T("%s (%s)"),_T("width"),pDispUnits->ComponentDim.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(1,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   strDimension.Format(_T("%s (%s)"),_T("thick"),pDispUnits->ComponentDim.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(1,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-
-   SetCoveredCellsRowCol(0,col,0,col+1);
-   SetStyleRange(CGXRange(0,col), CGXStyle()
-      .SetValue(_T("Bottom Flange"))
-      );
-
-   strDimension.Format(_T("%s (%s)"),_T("width"),pDispUnits->ComponentDim.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(1,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   strDimension.Format(_T("%s (%s)"),_T("thick"),pDispUnits->ComponentDim.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(1,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   SetCoveredCellsRowCol(0,col,0,col+2);
-   SetStyleRange(CGXRange(0,col), CGXStyle()
-      .SetValue(_T("Slab"))
-      );
-
-   strDimension.Format(_T("%s (%s)"),_T("width"),pDispUnits->ComponentDim.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(1,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   strDimension.Format(_T("%s (%s)"),_T("thick"),pDispUnits->ComponentDim.UnitOfMeasure.UnitTag().c_str());
-	SetStyleRange(CGXRange(1,col++), CGXStyle()
-         .SetWrapText(TRUE)
-			.SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-			.SetValue(strDimension)
-		);
-
-   strDimension.Format(_T("%s\n(%s)"),_T("G"),pDispUnits->ComponentDim.UnitOfMeasure.UnitTag().c_str());
-   SetStyleRange(CGXRange(1,col++), CGXStyle()
-         .SetWrapText(TRUE)
-		   .SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-		   .SetValue(strDimension)
-	   );
-
-
-   SetCoveredCellsRowCol(0,col,0,col+2);
-   SetStyleRange(CGXRange(0,col), CGXStyle()
-      .SetValue(_T("Modular Ratio"))
-      );
-   SetStyleRange(CGXRange(1,col++), CGXStyle()
-         .SetWrapText(TRUE)
-		   .SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-		   .SetValue(_T("N1"))
-	   );
-
-   SetStyleRange(CGXRange(1,col++), CGXStyle()
-         .SetWrapText(TRUE)
-		   .SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-		   .SetValue(_T("N2"))
-	   );
-
-   SetStyleRange(CGXRange(1,col++), CGXStyle()
-         .SetWrapText(TRUE)
-		   .SetEnabled(FALSE)          // disables usage as current cell
-         .SetHorizontalAlignment(DT_CENTER)
-         .SetVerticalAlignment(DT_VCENTER)
-		   .SetValue(_T("N3"))
-	   );
+      if (*columns[column].Group != _T('\0'))
+      {
+         std::size_t last = column;
+         while (last + 1 < columns.size() && *columns[last + 1].Group == _T('\0')) last++;
+         SetCoveredCellsRowCol(0, col, 0, GetGridCol(last));
+         SetStyleRange(CGXRange(0, col), CGXStyle().SetValue(columns[column].Group));
+      }
+      SetStyleRange(CGXRange(1, col), CGXStyle(heading).SetValue(GirCompGrid::GetHeading(column, units).c_str()));
+   }
 }
 
 #if defined _DEBUG
