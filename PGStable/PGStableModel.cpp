@@ -148,7 +148,8 @@ CPGStableModel::CPGStableModel()
 
    initTruck(m_OneEndSeatedStabilityProblem);
 
-   m_Hgb = inches(72.0);
+   m_HaulingHgb = inches(72.0);
+   m_OneEndSeatedHgb = m_HaulingHgb;
 
    // A new document starts without tension stress limits. The user enters them or chooses project criteria.
    m_LiftingCriteria.GetTensionLimit() = CPGStableLiftingCriteria::TensionLimit();
@@ -284,10 +285,10 @@ void CPGStableModel::AddTransferPoints(Problem& problem,ModelType modelType) con
 }
 
 template <class Problem>
-void CPGStableModel::ApplyRollAxis(Problem& problem) const
+void CPGStableModel::ApplyRollAxis(Problem& problem,Float64 Hgb) const
 {
    // location of roll axis relative to the top of girder
-   problem.SetYRollAxis(-(GetFace(m_Girder[m_GirderType], 0, Section::Start).Hg + m_Hgb) + problem.GetHeightOfRollAxis());
+   problem.SetYRollAxis(-(GetFace(m_Girder[m_GirderType], 0, Section::Start).Hg + Hgb) + problem.GetHeightOfRollAxis());
 }
 
 template <class Problem>
@@ -407,7 +408,7 @@ HaulingCheckArtifact CPGStableModel::GetHaulingCheckArtifact() const
    problem.AddAnalysisPoint(std::make_unique<AnalysisPoint>(L - Lr));
    AddTransferPoints(problem, Hauling);
 
-   ApplyRollAxis(problem);
+   ApplyRollAxis(problem, m_HaulingHgb);
    ApplyStrands(problem, Hauling);
 
    const bool bUseRebar = DoUseTensileLongRebar();
@@ -455,7 +456,7 @@ OneEndSeatedCheckArtifact CPGStableModel::GetOneEndSeatedCheckArtifact() const
    problem.AddAnalysisPoint(std::make_unique<AnalysisPoint>(L - Lr));
    AddTransferPoints(problem, OneEndSeated);
 
-   ApplyRollAxis(problem);
+   ApplyRollAxis(problem, m_OneEndSeatedHgb);
    ApplyStrands(problem, OneEndSeated);
 
    const bool bUseRebar = DoUseTensileLongRebar();
@@ -763,14 +764,16 @@ bool CPGStableModel::SetOneEndSeatedMaterials(Float64 fc,bool bComputeEc,Float64
    return bChanged;
 }
 
-Float64 CPGStableModel::GetHeightOfGirderBottomAboveRoadway() const
+Float64 CPGStableModel::GetHeightOfGirderBottomAboveRoadway(ModelType modelType) const
 {
-   return m_Hgb;
+   PRECONDITION(modelType != Lifting);
+   return modelType == Hauling ? m_HaulingHgb : m_OneEndSeatedHgb;
 }
 
-bool CPGStableModel::SetHeightOfGirderBottomAboveRoadway(Float64 Hgb)
+bool CPGStableModel::SetHeightOfGirderBottomAboveRoadway(ModelType modelType,Float64 Hgb)
 {
-   return Set(m_Hgb, Hgb);
+   PRECONDITION(modelType != Lifting);
+   return Set(modelType == Hauling ? m_HaulingHgb : m_OneEndSeatedHgb, Hgb);
 }
 
 bool CPGStableModel::SetPGStableLongitudinalRebarData(const CPGStableLongitudinalRebarData& rData)
@@ -1122,7 +1125,7 @@ void CPGStableModel::Save(WBFL::System::IStructuredSave* pSave,WBFL::EAF::UnitMo
       m_Strands[m_GirderType][Hauling].Save(pSave);
       SaveCamber(pSave, problem);
       SaveBunkPoints(pSave, problem);
-      pSave->Property(_T("Hgb"), m_Hgb);
+      pSave->Property(_T("Hgb"), m_HaulingHgb);
       SaveTolerances(pSave, problem);
       SaveImpact(pSave, problem);
       pSave->Property(_T("ImpactUsage"), static_cast<Int32>(+problem.GetImpactUsage()));
@@ -1149,7 +1152,7 @@ void CPGStableModel::Save(WBFL::System::IStructuredSave* pSave,WBFL::EAF::UnitMo
       m_Strands[m_GirderType][OneEndSeated].Save(pSave);
       SaveCamber(pSave, problem);
       SaveBunkPoints(pSave, problem);
-      pSave->Property(_T("Hgb"), m_Hgb);
+      pSave->Property(_T("Hgb"), m_OneEndSeatedHgb);
       SaveTolerances(pSave, problem);
       pSave->Property(_T("YrollLiftEnd"), problem.GetYRollLiftEnd());
       pSave->Property(_T("LiftPlacementTolerance"), problem.GetLiftPlacementTolerance());
@@ -1286,7 +1289,8 @@ WBFL::EAF::UnitMode CPGStableModel::Load(WBFL::System::IStructuredLoad* pLoad)
 
       LoadCamber(pLoad, 6 < version, 2 < version, problem);
       LoadBunkPoints(pLoad, problem);
-      model.m_Hgb = ReadNumber(pLoad, _T("Hgb"));
+      model.m_HaulingHgb = ReadNumber(pLoad, _T("Hgb"));
+      model.m_OneEndSeatedHgb = model.m_HaulingHgb; // for files without one end seated
       LoadTolerances(pLoad, 4 < version, problem);
       LoadImpact(pLoad, problem);
       problem.SetImpactUsage(ReadEnum(pLoad, _T("ImpactUsage"), { HaulingImpact::NormalCrown, HaulingImpact::MaxSuper, HaulingImpact::Both }));
@@ -1316,7 +1320,7 @@ WBFL::EAF::UnitMode CPGStableModel::Load(WBFL::System::IStructuredLoad* pLoad)
       loadStrands(OneEndSeated);
       LoadCamber(pLoad, 1 < version, true, problem);
       LoadBunkPoints(pLoad, problem);
-      model.m_Hgb = ReadNumber(pLoad, _T("Hgb")); // the same value as for hauling
+      model.m_OneEndSeatedHgb = ReadNumber(pLoad, _T("Hgb"));
       LoadTolerances(pLoad, true, problem);
       problem.SetYRollLiftEnd(ReadNumber(pLoad, _T("YrollLiftEnd")));
       problem.SetLiftPlacementTolerance(ReadNumber(pLoad, _T("LiftPlacementTolerance")));

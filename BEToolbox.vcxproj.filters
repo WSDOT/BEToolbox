@@ -241,6 +241,9 @@
     <ClCompile Include=".\PGStable\PGStableTruckView.cpp">
       <Filter>PGStable\Source Files</Filter>
     </ClCompile>
+    <ClCompile Include=".\PGStable\PGStableProjectCriteria.cpp">
+      <Filter>PGStable\Source Files</Filter>
+    </ClCompile>
     <ClCompile Include=".\PGStable\PGStableModel.cpp">
       <Filter>PGStable\Source Files</Filter>
     </ClCompile>
@@ -562,6 +565,9 @@
       <Filter>PGStable\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\PGStable\PGStableChapter.h">
+      <Filter>PGStable\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include=".\PGStable\PGStableProjectCriteria.h">
       <Filter>PGStable\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\PGStable\PGStableModel.h">

@@ -121,7 +121,7 @@ void CPGStableHaulingView::DoDataExchange(CDataExchange* pDX)
    m_Numbers.UnitValue(pDX, IDC_HAULING_TENSION_WITH_REBAR_SUPER, limit.TensionCoefficientWithRebar[super], units.SqrtPressure);
    DDX_Text(pDX, IDC_HAULING_TENSION_WITH_REBAR_SUPER_UNIT, tag);
 
-   ExchangeTruck(pDX, problem); // last, because it changes the document
+   ExchangeTruck(pDX, ModelType::Hauling, problem); // last, because it changes the document
 
    if (pDX->m_bSaveAndValidate)
    {
@@ -156,7 +156,7 @@ void CPGStableHaulingView::UpdateControls()
    EnableIfChecked(IDC_CHECK_HAULING_TENSION_MAX_SUPER, IDC_HAULING_TENSION_MAX_SUPER);
 }
 
-void CPGStableHaulingView::UpdateTruckControls(const HaulTruckLibraryEntry* pTruck)
+void CPGStableHaulingView::UpdateTruckControls(const PGStableHaulTruck* pTruck)
 {
    CPGStableTruckView::UpdateTruckControls(pTruck);
 
@@ -164,9 +164,9 @@ void CPGStableHaulingView::UpdateTruckControls(const HaulTruckLibraryEntry* pTru
    if (pTruck)
    {
       const auto& units = *EAFGetApp()->GetDisplayUnits();
-      Float64 Lmax = pTruck->GetMaxDistanceBetweenBunkPoints();
-      Float64 MaxOH = pTruck->GetMaximumLeadingOverhang();
-      Float64 Wmax = pTruck->GetMaxGirderWeight();
+      Float64 Lmax = pTruck->MaxDistanceBetweenBunkPoints;
+      Float64 MaxOH = pTruck->MaxLeadingOverhang;
+      Float64 Wmax = pTruck->MaxGirderWeight;
 
       CDataExchange dx(this, FALSE);
       m_Numbers.UnitValue(&dx, IDC_MAX_BUNK, IDC_MAX_BUNK_UNIT, Lmax, units.SpanLength);

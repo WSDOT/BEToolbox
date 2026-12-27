@@ -334,6 +334,9 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClCompile Include=".\PGStable\PGStableGrid.cpp" />
     <ClCompile Include=".\PGStable\PGStableReportView.cpp" />
     <ClCompile Include=".\PGStable\PGStableTruckView.cpp" />
+    <ClCompile Include=".\PGStable\PGStableProjectCriteria.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include=".\PGStable\PGStableModel.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
@@ -498,6 +501,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\PGStable\PGStableNumbers.h" />
     <ClInclude Include=".\PGStable\PGStableChapter.h" />
     <ClInclude Include=".\PGStable\PGStableModel.h" />
+    <ClInclude Include=".\PGStable\PGStableProjectCriteria.h" />
     <ClInclude Include=".\PGStable\PGStableNonprismaticGirder.h" />
     <ClInclude Include=".\PGStable\PGStablePluginCATID.h" />
     <ClInclude Include=".\PGStable\PGStablePointLoadGrid.h" />

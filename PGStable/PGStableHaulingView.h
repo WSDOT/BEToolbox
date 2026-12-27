@@ -40,7 +40,7 @@ protected:
    virtual void LoadCriteria() override;
    virtual void UpdateControls() override;
    virtual std::initializer_list<int> GetCriteriaControls() const override;
-   virtual void UpdateTruckControls(const HaulTruckLibraryEntry* pTruck) override;
+   virtual void UpdateTruckControls(const PGStableHaulTruck* pTruck) override;
 
 	DECLARE_MESSAGE_MAP()
    afx_msg void OnClickedTensionMaxSuper();

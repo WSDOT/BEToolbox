@@ -98,7 +98,7 @@ void CPGStableOneEndSeatedView::DoDataExchange(CDataExchange* pDX)
    m_Numbers.UnitValue(pDX, IDC_HAULING_TENSION_WITH_REBAR_CROWN, limit.TensionCoefficientWithRebar, units.SqrtPressure);
    DDX_Text(pDX, IDC_HAULING_TENSION_WITH_REBAR_CROWN_UNIT, tag);
 
-   ExchangeTruck(pDX, problem); // last, because it changes the document
+   ExchangeTruck(pDX, ModelType::OneEndSeated, problem); // last, because it changes the document
 
    if (pDX->m_bSaveAndValidate)
    {
@@ -163,6 +163,7 @@ void CPGStableOneEndSeatedView::CopyInput()
 
    // copy haul truck
    pDoc->SetOneEndSeatedHaulTruck(pDoc->GetHaulTruck());
+   pDoc->SetHeightOfGirderBottomAboveRoadway(ModelType::OneEndSeated, pDoc->GetHeightOfGirderBottomAboveRoadway(ModelType::Hauling));
    problem.SetYRollAxis(hauling_problem.GetYRollAxis());
    problem.SetSupportPlacementTolerance(hauling_problem.GetSupportPlacementTolerance());
    problem.SetRotationalStiffness(hauling_problem.GetRotationalStiffness());

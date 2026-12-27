@@ -26,6 +26,7 @@
 #include "..\BEToolboxLib.h"
 #include "..\BEToolboxDoc.h"
 #include "PGStableFile.h"
+#include "PGStableProjectCriteria.h"
 #include "PGStableModel.h"
 #include "PGStablePluginCATID.h"
 
@@ -118,8 +119,8 @@ public:
    void GetOneEndSeatedMaterials(Float64* pFc, bool* pbComputeEc, Float64* pFrCoefficient) const;
    void SetOneEndSeatedMaterials(Float64 fc, bool bComputeEc, Float64 frCoefficient);
 
-   void SetHeightOfGirderBottomAboveRoadway(Float64 Hgb);
-   Float64 GetHeightOfGirderBottomAboveRoadway() const;
+   void SetHeightOfGirderBottomAboveRoadway(ModelType modelType,Float64 Hgb);
+   Float64 GetHeightOfGirderBottomAboveRoadway(ModelType modelType) const;
 
    void SetPGStableLongitudinalRebarData(const CPGStableLongitudinalRebarData& rData);
    const CPGStableLongitudinalRebarData& GetPGStableLongitudinalRebarData() const;
@@ -143,8 +144,8 @@ public:
    const SpecLibraryEntry* GetSpecLibraryEntry() const;
 
    const HaulTruckLibrary* GetHaulTruckLibrary() const;
-   const HaulTruckLibraryEntry* GetHaulTruckLibraryEntry() const;
-   const HaulTruckLibraryEntry* GetOneEndSeatedHaulTruckLibraryEntry() const;
+   /// Gets the values of a haul truck in the library. There are none if the user enters the values or the library doesn't have the truck.
+   std::optional<PGStableHaulTruck> GetHaulTruckValues(LPCTSTR lpszHaulTruck) const;
 
    const GirderLibrary* GetGirderLibrary() const;
    const GirderLibraryEntry* GetGirderLibraryEntry() const;

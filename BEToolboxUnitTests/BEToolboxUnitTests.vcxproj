@@ -65,7 +65,7 @@
       <SDLCheck>true</SDLCheck>
       <!-- The schema classes in WBFLUnits.hxx are derived from std::wstring and exported by WBFLUnits.dll. Every file must see them first, or std::wstring is defined twice and the tests don't link. -->
       <ForcedIncludeFiles>$(ARPDIR)\WBFL\Units\Schema\WBFLUnits.hxx;%(ForcedIncludeFiles)</ForcedIncludeFiles>
-      <AdditionalIncludeDirectories>..\BEToolboxXML;$(VCInstallDir)UnitTest\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\BEToolboxXML;$(ARPDIR)\PGSuper\Include;$(VCInstallDir)UnitTest\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <UseFullPaths>true</UseFullPaths>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
@@ -86,7 +86,7 @@
       <SDLCheck>true</SDLCheck>
       <!-- The schema classes in WBFLUnits.hxx are derived from std::wstring and exported by WBFLUnits.dll. Every file must see them first, or std::wstring is defined twice and the tests don't link. -->
       <ForcedIncludeFiles>$(ARPDIR)\WBFL\Units\Schema\WBFLUnits.hxx;%(ForcedIncludeFiles)</ForcedIncludeFiles>
-      <AdditionalIncludeDirectories>..\BEToolboxXML;$(VCInstallDir)UnitTest\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\BEToolboxXML;$(ARPDIR)\PGSuper\Include;$(VCInstallDir)UnitTest\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <UseFullPaths>true</UseFullPaths>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
@@ -111,6 +111,9 @@
     <ClCompile Include="TestCurvel.cpp" />
     <ClCompile Include="TestGenComp.cpp" />
     <ClCompile Include="TestGirComp.cpp" />
+    <ClCompile Include="TestPGStableProjectCriteria.cpp">
+      <PreprocessorDefinitions>BETOOLBOXLIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="TestPGStable.cpp">
       <PreprocessorDefinitions>BETOOLBOXLIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
@@ -161,6 +164,10 @@
       <PreprocessorDefinitions>BETOOLBOXLIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="..\PGStable\PGStableProjectCriteria.cpp">
+      <PreprocessorDefinitions>BETOOLBOXLIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\PGStable\PGStableModel.cpp">
       <PreprocessorDefinitions>BETOOLBOXLIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -195,6 +202,12 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\PGSuper\psgLib\psgLib.vcxproj">
+      <Project>{3d4395a4-6da8-40b5-bd41-c21104290b15}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

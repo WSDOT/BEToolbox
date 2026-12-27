@@ -281,7 +281,8 @@ namespace BEToolboxUnitTests
          model.SetLiftingMaterials(FromKSI(6), false, 500);
          model.SetHaulingMaterials(FromKSI(8), true, 600);
          model.SetOneEndSeatedMaterials(FromKSI(9), false, 700);
-         model.SetHeightOfGirderBottomAboveRoadway(1.6);
+         model.SetHeightOfGirderBottomAboveRoadway(Hauling, 1.6);
+         model.SetHeightOfGirderBottomAboveRoadway(OneEndSeated, 1.7);
 
          auto liftingCriteria = model.GetLiftingCriteria();
          liftingCriteria.MinFScr = 1.1;
@@ -634,6 +635,25 @@ namespace BEToolboxUnitTests
       }
 
       // Files that the older versions of the program wrote
+
+      TEST_METHOD(GirderBottomHeight_OnlyChangesItsOwnCase)
+      {
+         auto project = CreateFullProject(Prismatic);
+         auto& model = project.Model;
+         const auto hauling = model.GetHaulingResults().MinStress[0];
+         const auto oneEndSeated = model.GetOneEndSeatedResults().MinStress;
+
+         model.SetHeightOfGirderBottomAboveRoadway(OneEndSeated, 2.5);
+         Assert::AreEqual(1.6, model.GetHeightOfGirderBottomAboveRoadway(Hauling));
+         AreClose(hauling, model.GetHaulingResults().MinStress[0]);
+         Assert::AreNotEqual(oneEndSeated, model.GetOneEndSeatedResults().MinStress);
+
+         PGStableProject loaded;
+         LoadProject(SaveProject(project), loaded);
+         Assert::AreEqual(1.6, loaded.Model.GetHeightOfGirderBottomAboveRoadway(Hauling));
+         Assert::AreEqual(2.5, loaded.Model.GetHeightOfGirderBottomAboveRoadway(OneEndSeated));
+         ExpectThrow<XProgrammingError>([&] { (void)model.GetHeightOfGirderBottomAboveRoadway(Lifting); });
+      }
 
       TEST_METHOD(File_Version3)
       {

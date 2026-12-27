@@ -24,6 +24,7 @@
 #include <System\Logger.h>
 #include "..\resource.h"
 #include "PGStableDoc.h"
+#include "PGStableProjectCriteria.h"
 #include "..\BEToolboxStatusBar.h"
 
 #include <EAF\EAFUtilities.h>
@@ -263,8 +264,8 @@ WBFL::EAF::Broker::LoadResult CPGStableDoc::LoadTheDocument(WBFL::System::IStruc
    };
    setEntry(m_strProjectCriteria, project.ProjectCriteria, gs_strCriteria, [this] { return GetSpecLibraryEntry() != nullptr; });
    setEntry(m_strGirder, project.Girder, gs_strGirder, [this] { auto* pEntry = GetGirderLibraryEntry(); return pEntry && IsPermittedGirderEntry(pEntry); });
-   setEntry(m_strHaulTruck, project.HaulTruck, gs_strHaulTruck, [this] { return GetHaulTruckLibraryEntry() != nullptr; });
-   setEntry(m_strOneEndSeatedHaulTruck, project.OneEndSeatedHaulTruck, gs_strHaulTruck, [this] { return GetOneEndSeatedHaulTruckLibraryEntry() != nullptr; });
+   setEntry(m_strHaulTruck, project.HaulTruck, gs_strHaulTruck, [this] { return GetHaulTruckValues(m_strHaulTruck).has_value(); });
+   setEntry(m_strOneEndSeatedHaulTruck, project.OneEndSeatedHaulTruck, gs_strHaulTruck, [this] { return GetHaulTruckValues(m_strOneEndSeatedHaulTruck).has_value(); });
 
    m_Model = std::move(project.Model);
    EAFGetApp()->SetUnitsMode(unitMode);
@@ -314,115 +315,10 @@ void CPGStableDoc::SetCriteria(LPCTSTR lpszCriteria)
 
    if ( m_strProjectCriteria != gs_strCriteria )
    {
-      // update input parameters to match library
       const SpecLibraryEntry* pSpec = GetSpecLibraryEntry();
       PRECONDITION_NOT_NULL(pSpec);
-      const auto& lifting_criteria = pSpec->GetLiftingCriteria();
-      const auto& hauling_criteria = pSpec->GetHaulingCriteria();
-
-      // lifting
-      WBFL::Stability::LiftingStabilityProblem liftingProblem = GetLiftingStabilityProblem();
-      liftingProblem.SetImpact(lifting_criteria.ImpactUp,lifting_criteria.ImpactDown);
-
-      liftingProblem.SetSupportPlacementTolerance(lifting_criteria.LiftingLoopTolerance);
-      liftingProblem.SetLiftAngle(lifting_criteria.MinCableInclination);
-      liftingProblem.SetSweepTolerance(lifting_criteria.SweepTolerance);
-      liftingProblem.SetSweepGrowth(0); // no sweep growth for initial lifting problem
-      liftingProblem.SetWindLoading(lifting_criteria.WindLoadType,lifting_criteria.WindLoad);
-      liftingProblem.SetYRollAxis(lifting_criteria.PickPointHeight);
-      SetLiftingStabilityProblem(liftingProblem);
-
-      CPGStableLiftingCriteria liftingCriteria = GetLiftingCriteria();
-      liftingCriteria.MinFSf = lifting_criteria.FsFailure;
-      liftingCriteria.MinFScr = lifting_criteria.FsCracking;
-      liftingCriteria.CompressionCoefficient_GlobalStress = lifting_criteria.CompressionStressCoefficient_GlobalStress;
-      liftingCriteria.CompressionCoefficient_PeakStress = lifting_criteria.CompressionStressCoefficient_PeakStress;
-
-      auto* pLiftingTensionStressLimit = dynamic_cast<WBFL::Stability::CCLiftingTensionStressLimit*>(liftingCriteria.TensionStressLimit.get());
-
-      pLiftingTensionStressLimit->TensionCoefficient = lifting_criteria.TensionStressLimitWithoutReinforcement.Coefficient;
-      pLiftingTensionStressLimit->bMaxTension = lifting_criteria.TensionStressLimitWithoutReinforcement.bHasMaxValue;
-      pLiftingTensionStressLimit->MaxTension = lifting_criteria.TensionStressLimitWithoutReinforcement.MaxValue;
-      pLiftingTensionStressLimit->TensionCoefficientWithRebar = lifting_criteria.TensionStressLimitWithReinforcement.Coefficient;
-      SetLiftingCriteria(liftingCriteria);
-
-
-      Float64 Fc,FrCoefficient;
-      bool bComputeEc;
-      GetLiftingMaterials(&Fc,&bComputeEc,&FrCoefficient);
-      SetLiftingMaterials(Fc, bComputeEc, lifting_criteria.ModulusOfRuptureCoefficient[pgsTypes::Normal]);
-
-      // Hauling
-      WBFL::Stability::HaulingStabilityProblem haulingProblem = GetHaulingStabilityProblem();
-      haulingProblem.SetImpactUsage(hauling_criteria.WSDOT.ImpactUsage);
-      haulingProblem.SetImpact(hauling_criteria.WSDOT.ImpactUp,hauling_criteria.WSDOT.ImpactDown);
-      haulingProblem.SetSupportSlope(hauling_criteria.WSDOT.RoadwayCrownSlope);
-      haulingProblem.SetSuperelevation(hauling_criteria.WSDOT.RoadwaySuperelevation);
-
-      haulingProblem.SetSupportPlacementTolerance(hauling_criteria.WSDOT.SupportPlacementTolerance);
-      haulingProblem.SetSweepTolerance(hauling_criteria.WSDOT.SweepTolerance);
-      haulingProblem.SetSweepGrowth(hauling_criteria.WSDOT.SweepGrowth);
-      haulingProblem.SetWindLoading(hauling_criteria.WSDOT.WindLoadType, hauling_criteria.WSDOT.WindLoad);
-      haulingProblem.SetCentrifugalForceType(hauling_criteria.WSDOT.CentrifugalForceType);
-      haulingProblem.SetVelocity(hauling_criteria.WSDOT.HaulingSpeed);
-      haulingProblem.SetTurningRadius(hauling_criteria.WSDOT.TurningRadius);
-      SetHaulingStabilityProblem(haulingProblem);
-
-      CPGStableHaulingCriteria haulingCriteria = GetHaulingCriteria();
-      haulingCriteria.MinFSf = hauling_criteria.WSDOT.FsFailure;
-      haulingCriteria.MinFScr = hauling_criteria.WSDOT.FsCracking;
-      haulingCriteria.CompressionCoefficient_GlobalStress = hauling_criteria.WSDOT.CompressionStressCoefficient_GlobalStress;
-      haulingCriteria.CompressionCoefficient_PeakStress = hauling_criteria.WSDOT.CompressionStressCoefficient_PeakStress;
-      
-      auto* pHaulingTensionStressLimit = dynamic_cast<WBFL::Stability::CCHaulingTensionStressLimit*>(haulingCriteria.TensionStressLimit.get());
-
-      pHaulingTensionStressLimit->TensionCoefficient[+WBFL::Stability::HaulingSlope::CrownSlope] = hauling_criteria.WSDOT.TensionStressLimitWithoutReinforcement[+WBFL::Stability::HaulingSlope::CrownSlope].Coefficient;
-      pHaulingTensionStressLimit->bMaxTension[+WBFL::Stability::HaulingSlope::CrownSlope] = hauling_criteria.WSDOT.TensionStressLimitWithoutReinforcement[+WBFL::Stability::HaulingSlope::CrownSlope].bHasMaxValue;
-      pHaulingTensionStressLimit->MaxTension[+WBFL::Stability::HaulingSlope::CrownSlope] = hauling_criteria.WSDOT.TensionStressLimitWithoutReinforcement[+WBFL::Stability::HaulingSlope::CrownSlope].MaxValue;
-
-      pHaulingTensionStressLimit->TensionCoefficientWithRebar[+WBFL::Stability::HaulingSlope::CrownSlope] = hauling_criteria.WSDOT.TensionStressLimitWithReinforcement[+WBFL::Stability::HaulingSlope::CrownSlope].Coefficient;
-
-      pHaulingTensionStressLimit->TensionCoefficient[+WBFL::Stability::HaulingSlope::Superelevation] = hauling_criteria.WSDOT.TensionStressLimitWithoutReinforcement[+WBFL::Stability::HaulingSlope::Superelevation].Coefficient;
-      pHaulingTensionStressLimit->bMaxTension[+WBFL::Stability::HaulingSlope::Superelevation] = hauling_criteria.WSDOT.TensionStressLimitWithoutReinforcement[+WBFL::Stability::HaulingSlope::Superelevation].bHasMaxValue;
-      pHaulingTensionStressLimit->MaxTension[+WBFL::Stability::HaulingSlope::Superelevation] = hauling_criteria.WSDOT.TensionStressLimitWithoutReinforcement[+WBFL::Stability::HaulingSlope::Superelevation].MaxValue;
-
-
-      pHaulingTensionStressLimit->TensionCoefficientWithRebar[+WBFL::Stability::HaulingSlope::Superelevation] = hauling_criteria.WSDOT.TensionStressLimitWithReinforcement[+WBFL::Stability::HaulingSlope::Superelevation].Coefficient;
-
-      SetHaulingCriteria(haulingCriteria);
-
-      GetHaulingMaterials(&Fc,&bComputeEc,&FrCoefficient);
-      SetHaulingMaterials(Fc, bComputeEc, hauling_criteria.WSDOT.ModulusOfRuptureCoefficient[pgsTypes::Normal]);
-
-
-      // One end seated - PGSuper/PGSplice project spec criteria doesn't have values for one end seated analysis so we will use some of the hauling values
-      WBFL::Stability::OneEndSeatedStabilityProblem OneEndSeatedProblem = GetOneEndSeatedStabilityProblem();
-      OneEndSeatedProblem.SetImpact(0.0, 0.0);
-      OneEndSeatedProblem.SetSupportSlope(hauling_criteria.WSDOT.RoadwayCrownSlope);
-
-      OneEndSeatedProblem.SetSupportPlacementTolerance(hauling_criteria.WSDOT.SupportPlacementTolerance);
-      OneEndSeatedProblem.SetSweepTolerance(hauling_criteria.WSDOT.SweepTolerance);
-      OneEndSeatedProblem.SetSweepGrowth(hauling_criteria.WSDOT.SweepGrowth);
-      OneEndSeatedProblem.SetWindLoading(hauling_criteria.WSDOT.WindLoadType, hauling_criteria.WSDOT.WindLoad);
-      SetOneEndSeatedStabilityProblem(OneEndSeatedProblem);
-
-      CPGStableOneEndSeatedCriteria OneEndSeatedCriteria = GetOneEndSeatedCriteria();
-      OneEndSeatedCriteria.MinFSf = hauling_criteria.WSDOT.FsFailure;
-      OneEndSeatedCriteria.MinFScr = hauling_criteria.WSDOT.FsCracking;
-      OneEndSeatedCriteria.CompressionCoefficient_GlobalStress = hauling_criteria.WSDOT.CompressionStressCoefficient_GlobalStress;
-      OneEndSeatedCriteria.CompressionCoefficient_PeakStress = hauling_criteria.WSDOT.CompressionStressCoefficient_PeakStress;
-
-      auto* pOneEndSeatedTensionStressLimit = dynamic_cast<WBFL::Stability::CCOneEndSeatedTensionStressLimit*>(OneEndSeatedCriteria.TensionStressLimit.get());
-
-      pOneEndSeatedTensionStressLimit->TensionCoefficient = hauling_criteria.WSDOT.TensionStressLimitWithoutReinforcement[+WBFL::Stability::HaulingSlope::CrownSlope].Coefficient;
-      pOneEndSeatedTensionStressLimit->bMaxTension = hauling_criteria.WSDOT.TensionStressLimitWithoutReinforcement[+WBFL::Stability::HaulingSlope::CrownSlope].bHasMaxValue;
-      pOneEndSeatedTensionStressLimit->MaxTension = hauling_criteria.WSDOT.TensionStressLimitWithoutReinforcement[+WBFL::Stability::HaulingSlope::CrownSlope].MaxValue;
-
-      pOneEndSeatedTensionStressLimit->TensionCoefficientWithRebar = hauling_criteria.WSDOT.TensionStressLimitWithReinforcement[+WBFL::Stability::HaulingSlope::CrownSlope].Coefficient;
-      SetOneEndSeatedCriteria(OneEndSeatedCriteria);
-
-      GetOneEndSeatedMaterials(&Fc, &bComputeEc, &FrCoefficient);
-      SetOneEndSeatedMaterials(Fc, bComputeEc, hauling_criteria.WSDOT.ModulusOfRuptureCoefficient[pgsTypes::Normal]);
+      if (ApplyProjectCriteria(m_Model, pSpec->GetLiftingCriteria(), pSpec->GetHaulingCriteria()))
+         SetModifiedFlag();
    }
 }
 
@@ -438,6 +334,9 @@ void CPGStableDoc::SetHaulTruck(LPCTSTR lpszHaulTruck)
       m_strHaulTruck = lpszHaulTruck;
       SetModifiedFlag();
    }
+
+   if (const auto truck = GetHaulTruckValues(m_strHaulTruck); truck && ApplyHaulingTruck(m_Model, *truck))
+      SetModifiedFlag();
 }
 
 const CString& CPGStableDoc::GetOneEndSeatedHaulTruck() const
@@ -452,6 +351,29 @@ void CPGStableDoc::SetOneEndSeatedHaulTruck(LPCTSTR lpszHaulTruck)
       m_strOneEndSeatedHaulTruck = lpszHaulTruck;
       SetModifiedFlag();
    }
+
+   if (const auto truck = GetHaulTruckValues(m_strOneEndSeatedHaulTruck); truck && ApplyOneEndSeatedTruck(m_Model, *truck))
+      SetModifiedFlag();
+}
+
+std::optional<PGStableHaulTruck> CPGStableDoc::GetHaulTruckValues(LPCTSTR lpszHaulTruck) const
+{
+   if (_tcscmp(lpszHaulTruck, gs_strHaulTruck) == 0)
+      return std::nullopt;
+
+   const auto* pTruck = (const HaulTruckLibraryEntry*)(GetHaulTruckLibrary()->FindEntry(lpszHaulTruck));
+   if (pTruck == nullptr)
+      return std::nullopt;
+
+   PGStableHaulTruck truck;
+   truck.GirderBottomHeight = pTruck->GetBottomOfGirderHeight();
+   truck.RollCenterHeight = pTruck->GetRollCenterHeight();
+   truck.AxleWidth = pTruck->GetAxleWidth();
+   truck.RollStiffness = pTruck->GetRollStiffness();
+   truck.MaxDistanceBetweenBunkPoints = pTruck->GetMaxDistanceBetweenBunkPoints();
+   truck.MaxLeadingOverhang = pTruck->GetMaximumLeadingOverhang();
+   truck.MaxGirderWeight = pTruck->GetMaxGirderWeight();
+   return truck;
 }
 
 const CString& CPGStableDoc::GetGirder() const
@@ -744,9 +666,9 @@ void CPGStableDoc::SetOneEndSeatedMaterials(Float64 fc, bool bComputeEc, Float64
    }
 }
 
-Float64 CPGStableDoc::GetHeightOfGirderBottomAboveRoadway() const
+Float64 CPGStableDoc::GetHeightOfGirderBottomAboveRoadway(ModelType modelType) const
 {
-   return m_Model.GetHeightOfGirderBottomAboveRoadway();
+   return m_Model.GetHeightOfGirderBottomAboveRoadway(modelType);
 }
 
 void CPGStableDoc::SetPGStableLongitudinalRebarData(const CPGStableLongitudinalRebarData& rData)
@@ -762,9 +684,9 @@ const CPGStableLongitudinalRebarData& CPGStableDoc::GetPGStableLongitudinalRebar
    return m_Model.GetPGStableLongitudinalRebarData();
 }
 
-void CPGStableDoc::SetHeightOfGirderBottomAboveRoadway(Float64 Hgb)
+void CPGStableDoc::SetHeightOfGirderBottomAboveRoadway(ModelType modelType,Float64 Hgb)
 {
-   if ( m_Model.SetHeightOfGirderBottomAboveRoadway(Hgb) )
+   if ( m_Model.SetHeightOfGirderBottomAboveRoadway(modelType, Hgb) )
    {
       SetModifiedFlag();
    }
@@ -853,32 +775,6 @@ const SpecLibraryEntry* CPGStableDoc::GetSpecLibraryEntry() const
 const HaulTruckLibrary* CPGStableDoc::GetHaulTruckLibrary() const
 {
    return m_LibMgr.GetHaulTruckLibrary();
-}
-
-const HaulTruckLibraryEntry* CPGStableDoc::GetHaulTruckLibraryEntry() const
-{
-   if (m_strHaulTruck == gs_strHaulTruck)
-   {
-      return nullptr;
-   }
-   else
-   {
-      const HaulTruckLibrary* pLib = GetHaulTruckLibrary();
-      return (const HaulTruckLibraryEntry*)(pLib->FindEntry(m_strHaulTruck));
-   }
-}
-
-const HaulTruckLibraryEntry* CPGStableDoc::GetOneEndSeatedHaulTruckLibraryEntry() const
-{
-   if (m_strOneEndSeatedHaulTruck == gs_strHaulTruck)
-   {
-      return nullptr;
-   }
-   else
-   {
-      const HaulTruckLibrary* pLib = GetHaulTruckLibrary();
-      return (const HaulTruckLibraryEntry*)(pLib->FindEntry(m_strOneEndSeatedHaulTruck));
-   }
 }
 
 const GirderLibrary* CPGStableDoc::GetGirderLibrary() const

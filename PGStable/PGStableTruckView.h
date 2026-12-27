@@ -42,11 +42,11 @@ protected:
 
    /// Enables the controls with values that come from the haul truck, and shows the values of pTruck. pTruck is nullptr if
    /// the user enters the values.
-   virtual void UpdateTruckControls(const HaulTruckLibraryEntry* pTruck);
+   virtual void UpdateTruckControls(const PGStableHaulTruck* pTruck);
 
    /// Shows or reads the values of the truck that both views have
    template <class Problem>
-   void ExchangeTruck(CDataExchange* pDX, Problem& problem);
+   void ExchangeTruck(CDataExchange* pDX, ModelType modelType, Problem& problem);
 
 	DECLARE_MESSAGE_MAP()
    afx_msg void OnHaulTruckChanged();
@@ -57,7 +57,7 @@ private:
 };
 
 template <class Problem>
-void CPGStableTruckView::ExchangeTruck(CDataExchange* pDX, Problem& problem)
+void CPGStableTruckView::ExchangeTruck(CDataExchange* pDX, ModelType modelType, Problem& problem)
 {
    const auto& units = *EAFGetApp()->GetDisplayUnits();
 
@@ -66,7 +66,7 @@ void CPGStableTruckView::ExchangeTruck(CDataExchange* pDX, Problem& problem)
    m_Numbers.UnitValue(pDX, IDC_LEFT_BUNK, IDC_LEFT_BUNK_UNIT, Ll, units.SpanLength);
    m_Numbers.UnitValue(pDX, IDC_RIGHT_BUNK, IDC_RIGHT_BUNK_UNIT, Lr, units.SpanLength);
 
-   Float64 Hgb = GetPGStableDoc()->GetHeightOfGirderBottomAboveRoadway();
+   Float64 Hgb = GetPGStableDoc()->GetHeightOfGirderBottomAboveRoadway(modelType);
    Float64 Hrc = problem.GetHeightOfRollAxis();
    Float64 Wcc = problem.GetSupportWidth();
    Float64 Ktheta = problem.GetRotationalStiffness();
@@ -87,6 +87,6 @@ void CPGStableTruckView::ExchangeTruck(CDataExchange* pDX, Problem& problem)
       problem.SetSupportWidth(Wcc);
       problem.SetRotationalStiffness(Ktheta);
       problem.SetSupportSlope(crownSlope);
-      GetPGStableDoc()->SetHeightOfGirderBottomAboveRoadway(Hgb);
+      GetPGStableDoc()->SetHeightOfGirderBottomAboveRoadway(modelType, Hgb);
    }
 }

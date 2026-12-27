@@ -60,22 +60,20 @@ void CPGStableTruckView::UpdateTruck()
    if (curSel != CB_ERR)
       pcbHaulTruck->GetLBText(curSel, strHaulTruck);
 
-   const HaulTruckLibraryEntry* pTruck = nullptr;
-   if (strHaulTruck != gs_strHaulTruck)
-      pTruck = (const HaulTruckLibraryEntry*)(GetPGStableDoc()->GetHaulTruckLibrary()->FindEntry(strHaulTruck));
-   UpdateTruckControls(pTruck);
+   const auto truck = GetPGStableDoc()->GetHaulTruckValues(strHaulTruck);
+   UpdateTruckControls(truck ? &*truck : nullptr);
 }
 
-void CPGStableTruckView::UpdateTruckControls(const HaulTruckLibraryEntry* pTruck)
+void CPGStableTruckView::UpdateTruckControls(const PGStableHaulTruck* pTruck)
 {
    EnableControls({ IDC_HGB, IDC_HRC, IDC_KTHETA, IDC_WCC }, pTruck == nullptr);
    if (pTruck)
    {
       const auto& units = *EAFGetApp()->GetDisplayUnits();
-      Float64 Hgb = pTruck->GetBottomOfGirderHeight();
-      Float64 Hrc = pTruck->GetRollCenterHeight();
-      Float64 Wcc = pTruck->GetAxleWidth();
-      Float64 Ktheta = pTruck->GetRollStiffness();
+      Float64 Hgb = pTruck->GirderBottomHeight;
+      Float64 Hrc = pTruck->RollCenterHeight;
+      Float64 Wcc = pTruck->AxleWidth;
+      Float64 Ktheta = pTruck->RollStiffness;
 
       CDataExchange dx(this, FALSE);
       m_Numbers.UnitValue(&dx, IDC_HGB, IDC_HGB_UNIT, Hgb, units.ComponentDim);

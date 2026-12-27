@@ -137,8 +137,10 @@ public:
    void GetOneEndSeatedMaterials(Float64* pFc, bool* pbComputeEc, Float64* pFrCoefficient) const;
    bool SetOneEndSeatedMaterials(Float64 fc, bool bComputeEc, Float64 frCoefficient);
 
-   Float64 GetHeightOfGirderBottomAboveRoadway() const;
-   bool SetHeightOfGirderBottomAboveRoadway(Float64 Hgb);
+   /// The height of the girder bottom above the roadway when the girder is on the truck. modelType is Hauling or OneEndSeated.
+   /// They can use different trucks.
+   Float64 GetHeightOfGirderBottomAboveRoadway(ModelType modelType) const;
+   bool SetHeightOfGirderBottomAboveRoadway(ModelType modelType,Float64 Hgb);
 
    bool SetPGStableLongitudinalRebarData(const CPGStableLongitudinalRebarData& rData);
    const CPGStableLongitudinalRebarData& GetPGStableLongitudinalRebarData() const;
@@ -179,7 +181,9 @@ private:
    bool m_bComputeEc = true;
    bool m_bComputeEcOneEndSeated = true;
 
-   Float64 m_Hgb; // height of the girder bottom above the roadway
+   // height of the girder bottom above the roadway
+   Float64 m_HaulingHgb;
+   Float64 m_OneEndSeatedHgb;
 
    CPGStableLongitudinalRebarData m_LongitudinalRebarData;
 
@@ -201,7 +205,7 @@ private:
    template <class Problem> void AddAnalysisPoints(Problem& problem) const;
    template <class Problem> void AddTransferPoints(Problem& problem,ModelType modelType) const;
    template <class Problem> void ApplyStrands(Problem& problem,ModelType modelType) const;
-   template <class Problem> void ApplyRollAxis(Problem& problem) const;
+   template <class Problem> void ApplyRollAxis(Problem& problem,Float64 Hgb) const;
 
    // Return true if UI input shows longitudinal rebar input
    bool DoUseTensileLongRebar() const;

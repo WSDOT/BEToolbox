@@ -19,7 +19,8 @@ One end seated
 --------------
 This case is the girder on the truck with one end lifted off. It uses the parameters for hauling on purpose:
 - The input is copied from hauling every time a file is opened, and when the user presses Copy. The lifted end is supported at the lift point for lifting. Values that the user entered in this tab are saved, but the next time the file is opened they are replaced.
-- The project criteria for hauling at the normal crown slope are used, including the maximum tension stress.
+- The project criteria for hauling at the normal crown slope are used, including the maximum tension stress. `ApplyProjectCriteria` in `PGStableProjectCriteria.h` does this for all three cases, and `ApplyHaulingTruck` and `ApplyOneEndSeatedTruck` do it for the haul trucks. The document only finds the library entry.
+- The haul truck and all its values are its own, also the height of the girder bottom above the roadway. Copying brings them over from hauling.
 - Hauling's choice to compute Ec is used. The check box in the One End Seated tab doesn't change the analysis.
 
 Input that can't be analyzed
