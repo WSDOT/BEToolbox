@@ -9,7 +9,7 @@ A tool is used in more than one way: in BridgeLink's windows, from the command l
 | `CBEToolboxDoc` | Makes a session the document of a window. Call `UseSession` in the constructor. |
 | `IHeadlessTool` | Describes the tool, and creates sessions for whoever doesn't have a window |
 | `RunBEToolboxCommand` | The command line, except for the start of the program. It is in BEToolbox.dll, so the unit tests can run it. |
-| `BEToolboxCmd.exe` | Loads the tools and passes the command line on |
+| `BEToolboxCmd.exe` | Loads the tools and passes the command line on. `WBFL::EAF::ConsoleProgram` starts it and its log. |
 
 Most sessions derive from `CModelSession<Model>`, which has the data in `m_Model` and creates it for a new document. The session of the example tool, `CExampleToolSession`, is the shortest one.
 
@@ -38,7 +38,7 @@ Errors
 | A file doesn't exist, or can't be opened | `XToolFile` | The document in BridgeLink, `RunToolRequest` everywhere else |
 | Something in a file isn't right | `XStructuredLoad` | The same |
 | A file can't be written | `XStructuredSave` | The same |
-| A report can't be written | `WBFL::ReportMgr::XReportFile` | The same. `GetReportFileErrorMessage` has the text. |
+| A report can't be written | `WBFL::ReportMgr::XReportFile` | The same. `WBFL::EAF::GetReportFileErrorMessage` has the text. |
 | The results can't be computed | Nothing. `Check` returns the reasons. | The report, or the command `check` |
 | A fault in the program | Anything else | BridgeLink's crash report, or exit code 4 and the log |
 

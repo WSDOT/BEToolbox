@@ -28,6 +28,7 @@
 
 #include "BEToolboxLib.h"
 #include "BEToolboxSession.h"
+#include <EAF\HeadlessDocument.h>
 #include <ReportManager\ReportFile.h>
 #include <functional>
 #include <iosfwd>
@@ -61,11 +62,7 @@ inline namespace HeadlessToolV1
 }
 
 /// Why something that was asked of a tool wasn't done
-struct ToolRequestError
-{
-   std::_tstring UserMessage; ///< for the user
-   std::_tstring Details;     ///< for the developer. They are in the log too.
-};
+using ToolRequestError = WBFL::EAF::RequestError;
 
 /// Runs a request, such as opening a file, and turns the errors that users can do something about into text. They are logged as
 /// warnings. This is the one place where that is done for tools without windows. Anything else that is thrown is a fault in the program and isn't caught.
@@ -74,9 +71,6 @@ struct ToolRequestError
 /// \param request Does the work
 /// \return nothing if the request was done
 std::optional<ToolRequestError> BETFUNC RunToolRequest(const std::_tstring& operation, const std::filesystem::path& file, const std::function<void()>& request);
-
-/// Returns the text users see if a report can't be written
-std::_tstring BETFUNC GetReportFileErrorMessage(const WBFL::ReportMgr::XReportFile& e);
 
 /// A tool for the command line
 struct LoadedTool

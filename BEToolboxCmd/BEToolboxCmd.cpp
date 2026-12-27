@@ -24,23 +24,12 @@
 
 #include <afxwin.h>
 #include "ToolLoader.h"
-#include <fcntl.h>
-#include <io.h>
+#include <EAF\ConsoleProgram.h>
 #include <iostream>
 
 int wmain(int argc, wchar_t* argv[])
 {
-   // UTF-8, so any character can be shown or sent to a file
-   _setmode(_fileno(stdout), _O_U8TEXT);
-   _setmode(_fileno(stderr), _O_U8TEXT);
-
-   // for the tools: MFC and COM
    AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(), 0);
-   const HRESULT hr = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-
-   const auto result = RunBEToolboxCommand({ argv + 1, argv + argc }, std::wcout, std::wcerr, [] { return LoadTools(GetToolFolders()); });
-
-   UnloadTools();
-   if (SUCCEEDED(hr)) ::CoUninitialize();
-   return static_cast<int>(result);
+   WBFL::EAF::ConsoleProgram program(L"BEToolboxCmd", argc, argv); // unloads the components at the end
+   return static_cast<int>(RunBEToolboxCommand(program.GetArguments(), std::wcout, std::wcerr, [] { return LoadTools(GetToolFolders()); }));
 }

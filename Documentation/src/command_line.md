@@ -50,3 +50,5 @@ Number | Meaning
 2 | A file can't be read or written
 3 | The command isn't right
 4 | A fault in the program
+
+If something goes wrong in the program, the log has more information. Logs are in `%APPDATA%\BridgeLink\Logs\CommandLine`, and their names start with BEToolboxCmd.

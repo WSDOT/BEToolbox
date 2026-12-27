@@ -26,8 +26,6 @@
 #include <System\Checks.h>
 #include <System\CommandLine.h>
 #include <System\Logger.h>
-#include <System\XStructuredLoad.h>
-#include <System\XStructuredSave.h>
 #include <WBFLVersion.h>
 #include <algorithm>
 #include <format>
@@ -54,13 +52,6 @@ namespace
       }
       CHECK(false); // a reason without a text
       return cantOpen(Error::Unknown);
-   }
-
-   template <class Exception>
-   ToolRequestError LogRejection(const TCHAR* category, const Exception& e, const std::_tstring& message)
-   {
-      WBFL::System::Logger::Exception(category, e, WBFL::System::LogSeverity::Warning);
-      return ToolRequestError{ message, e.GetErrorMessage() };
    }
 
    const CommandLine& GetCommands()
@@ -244,48 +235,21 @@ namespace
 
 std::optional<ToolRequestError> RunToolRequest(const std::_tstring& operation, const std::filesystem::path& file, const std::function<void()>& request)
 {
-   WBFL::System::LogScope scope(operation);
-   try
+   // WBFL does it for the errors that every program has
+   std::optional<ToolRequestError> rejected;
+   auto error = WBFL::EAF::RunFileRequest(_T("BEToolbox.File"), operation, file, [&]
    {
-      request();
-      return std::nullopt;
-   }
-   catch (const XToolFile& e)
-   {
-      return LogRejection(_T("BEToolbox.File"), e, GetMessage(e, file));
-   }
-   catch (const WBFL::System::XStructuredLoad& e)
-   {
-      return LogRejection(_T("BEToolbox.File"), e, std::format(_T("An error occurred while opening {} ({})"), file.wstring(), CEAFDocument::GetPersistenceErrorText(CEAFDocument::GetPersistenceError(e))));
-   }
-   catch (const WBFL::System::XStructuredSave& e)
-   {
-      return LogRejection(_T("BEToolbox.File"), e, std::format(_T("An error occurred while saving {} ({})"), file.wstring(), CEAFDocument::GetPersistenceErrorText(CEAFDocument::GetPersistenceError(e))));
-   }
-   catch (const WBFL::ReportMgr::XReportFile& e)
-   {
-      return LogRejection(_T("BEToolbox.Report"), e, std::format(_T("{} can't be written. {}"), file.wstring(), GetReportFileErrorMessage(e)));
-   }
-}
-
-std::_tstring GetReportFileErrorMessage(const WBFL::ReportMgr::XReportFile& e)
-{
-   using Reason = WBFL::ReportMgr::XReportFile::Reason;
-   switch (e.GetReasonCode())
-   {
-   case Reason::CantWrite:
-      return _T("It may be open in another program, the disk may be full, or you may not have permission to write to this location.");
-   case Reason::NoBrowser:
-      return _T("A PDF file needs the Microsoft Edge WebView2 Runtime, which isn't installed on this computer. Install it from Microsoft's web site, or write an HTML file.");
-   case Reason::BrowserFailed:
-      return _T("The Microsoft Edge WebView2 Runtime, which makes PDF files, doesn't work on this computer. Repair or update it, or write an HTML file.");
-   case Reason::EquationsNotShown:
-      return _T("The report has equations. They are drawn with MathJax, which is read from the internet (cdn.jsdelivr.net), and it couldn't be read. Check the internet connection and that a firewall doesn't block that address, or write an HTML file.");
-   case Reason::TimedOut:
-      return _T("The PDF file wasn't ready in time. The computer or the internet connection may be busy. Try it again, or write an HTML file.");
-   }
-   CHECK(false); // a reason without a text
-   return _T("The log has more information.");
+      try
+      {
+         request();
+      }
+      catch (const XToolFile& e)
+      {
+         WBFL::System::Logger::Exception(_T("BEToolbox.File"), e, WBFL::System::LogSeverity::Warning);
+         rejected = ToolRequestError{ GetMessage(e, file), e.GetErrorMessage() };
+      }
+   });
+   return rejected ? rejected : error;
 }
 
 ToolExitCode RunBEToolboxCommand(const std::vector<std::wstring>& arguments, std::wostream& output, std::wostream& errors, const std::function<LoadedTools()>& loadTools) noexcept
