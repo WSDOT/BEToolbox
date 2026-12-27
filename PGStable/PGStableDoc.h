@@ -26,6 +26,7 @@
 #include "..\BEToolboxLib.h"
 #include "..\BEToolboxDoc.h"
 #include "PGStableFile.h"
+#include "PGStableSession.h"
 #include "PGStableProjectCriteria.h"
 #include "PGStableModel.h"
 #include "PGStablePluginCATID.h"
@@ -185,12 +186,8 @@ protected:
    CString m_strOneEndSeatedHaulTruck;
    CString m_strGirder;
 
-   CString m_strEngineer;
-   CString m_strCompany;
-   CString m_strJob;
-   CString m_strComments;
-
-   CPGStableModel m_Model;
+   CPGStableSession m_Session;
+   CPGStableModel& m_Model = m_Session.GetProject().Model;
 
    psgLibraryManager m_LibMgr;
 

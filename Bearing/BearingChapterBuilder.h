@@ -22,13 +22,13 @@
 
 #pragma once
 #include <ReportManager\ChapterBuilder.h>
-#include "BearingDoc.h"
+#include "BearingSession.h"
 
 class CBearingChapterBuilder :
    public WBFL::ReportMgr::ChapterBuilder
 {
 public:
-   CBearingChapterBuilder(CBearingDoc* pDoc);
+   explicit CBearingChapterBuilder(const CBearingSession& session);
    ~CBearingChapterBuilder(void);
 
    virtual LPCTSTR GetName() const override;
@@ -37,5 +37,5 @@ public:
    virtual bool Select() const override { return true; }
 
 private:
-   CBearingDoc* m_pDoc;
+   const CBearingSession& m_Session;
 };

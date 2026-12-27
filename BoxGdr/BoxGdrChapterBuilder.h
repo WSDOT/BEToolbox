@@ -22,13 +22,13 @@
 
 #pragma once
 #include <ReportManager\ChapterBuilder.h>
-#include "BoxGdrDoc.h"
+#include "BoxGdrSession.h"
 
 class CBoxGdrChapterBuilder :
    public WBFL::ReportMgr::ChapterBuilder
 {
 public:
-   CBoxGdrChapterBuilder(CBoxGdrDoc* pDoc);
+   explicit CBoxGdrChapterBuilder(const CBoxGdrSession& session);
    ~CBoxGdrChapterBuilder(void);
 
    virtual LPCTSTR GetName() const override;
@@ -37,7 +37,7 @@ public:
    virtual bool Select() const  override { return true; }
 
 private:
-   CBoxGdrDoc* m_pDoc;
+   const CBoxGdrSession& m_Session;
 
    mutable WBFL::Units::IndirectMeasureDataT<WBFL::Units::Length2> m_Area;
    mutable WBFL::Units::IndirectMeasureDataT<WBFL::Units::Length3> m_SectionModulus;

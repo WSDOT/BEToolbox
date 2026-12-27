@@ -8,4 +8,6 @@ The Bridge Engineer's Toolbox (BEToolbox) application is a collection of useful 
 
 @ref tools
 
+@subpage command_line
+
 @subpage installing_spectra

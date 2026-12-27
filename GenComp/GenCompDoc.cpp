@@ -26,17 +26,12 @@
 #include "stdafx.h"
 #include "..\resource.h"
 #include "GenCompDoc.h"
-#include "GenCompFile.h"
-#include "GenCompTitlePageBuilder.h"
-#include "GenCompChapterBuilder.h"
 #include "GenCompChildFrame.h"
 #include "..\BEToolboxStatusBar.h"
 
 #include <EAF\EAFUtilities.h>
 #include <EAF\EAFApp.h>
 #include <System\Logger.h>
-#include <System\XStructuredLoad.h>
-#include <System\XStructuredSave.h>
 
 static const TCHAR* const LogCategory = _T("BEToolbox.GenComp");
 
@@ -46,14 +41,7 @@ IMPLEMENT_DYNCREATE(CGenCompDoc, CBEToolboxDoc)
 
 CGenCompDoc::CGenCompDoc() : CBEToolboxDoc()
 {
-   std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pRptBuilder(std::make_shared<WBFL::ReportMgr::ReportBuilder>(_T("GenComp")));
-   GetReportManager()->AddReportBuilder(pRptBuilder);
-
-   std::shared_ptr<WBFL::ReportMgr::TitlePageBuilder> pTitlePageBuilder(std::make_shared<CGenCompTitlePageBuilder>());
-   pRptBuilder->SetTitlePageBuilder( pTitlePageBuilder );
-
-   std::shared_ptr<WBFL::ReportMgr::ChapterBuilder> pChBuilder(std::make_shared<CGenCompChapterBuilder>(this) );
-   pRptBuilder->AddChapterBuilder(pChBuilder);
+   UseSession(m_Session);
 
    EnableUIHints(FALSE); // not using UIHints feature
 }
@@ -94,49 +82,6 @@ CString CGenCompDoc::GetToolbarSectionName()
    return _T("GenComp");
 }
 
-BOOL CGenCompDoc::OnNewDocument()
-{
-   if ( !CBEToolboxDoc::OnNewDocument() )
-      return FALSE;
-
-   m_Model = GenCompModel();
-
-   return TRUE;
-}
-
-BOOL CGenCompDoc::OpenTheDocument(LPCTSTR lpszPathName)
-{
-   try
-   {
-      // The units change only when the whole file was read
-      const auto unitMode = LoadGenCompFile(lpszPathName, m_Model);
-      EAFGetApp()->SetUnitsMode(unitMode);
-      return TRUE;
-   }
-   catch (const WBFL::System::XStructuredLoad& e)
-   {
-      // a file that isn't right is rejected input
-      WBFL::System::Logger::Exception(LogCategory, e, WBFL::System::LogSeverity::Warning);
-      HandleOpenDocumentError(GetPersistenceError(e), lpszPathName);
-      return FALSE;
-   }
-}
-
-BOOL CGenCompDoc::SaveTheDocument(LPCTSTR lpszPathName)
-{
-   try
-   {
-      SaveGenCompFile(lpszPathName, m_Model, EAFGetApp()->GetUnitsMode());
-      return TRUE;
-   }
-   catch (const WBFL::System::XStructuredSave& e)
-   {
-      WBFL::System::Logger::Exception(LogCategory, e, WBFL::System::LogSeverity::Warning);
-      HandleSaveDocumentError(GetPersistenceError(e), GetSavePathName(lpszPathName));
-      return FALSE;
-   }
-}
-
 void CGenCompDoc::LoadDocumentSettings()
 {
    AFX_MANAGE_STATE(AfxGetStaticModuleState());
@@ -162,11 +107,11 @@ void CGenCompDoc::OnOldFormat(LPCTSTR lpszPathName)
 
 void CGenCompDoc::SetModel(const GenCompModel& model)
 {
-   if (m_Model == model)
+   if (GetModel() == model)
       return;
 
-   m_Model = model;
-   WBFL_LOG(LogCategory, Debug, _T("Section changed: n = {}, {} points in the basic section, {} in the composite piece"), m_Model.ModularRatio, m_Model.BasicSection.size(), m_Model.CompositePiece.size());
+   m_Session.SetModel(model);
+   WBFL_LOG(LogCategory, Debug, _T("Section changed: n = {}, {} points in the basic section, {} in the composite piece"), model.ModularRatio, model.BasicSection.size(), model.CompositePiece.size());
 
    SetModifiedFlag();
    UpdateAllViews(nullptr);

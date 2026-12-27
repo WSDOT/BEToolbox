@@ -23,13 +23,13 @@
 #include "stdafx.h"
 #include "SpectraChapterBuilder.h"
 #include <Reporter\Reporter.h>
+#include <Reporter\PngImage.h>
 #include <Graphing/GraphXY.h>
 
 using namespace WBFL::Reporter;
 
-CSpectraChapterBuilder::CSpectraChapterBuilder(CSpectraDoc* pDoc)
+CSpectraChapterBuilder::CSpectraChapterBuilder(const CSpectraSession& session) : m_Session(session)
 {
-   m_pDoc = pDoc;
 }
 
 CSpectraChapterBuilder::~CSpectraChapterBuilder(void)
@@ -48,7 +48,7 @@ Uint16 CSpectraChapterBuilder::GetMaxLevel() const
 
 Chapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
 {
-   const auto& model = m_pDoc->GetModel();
+   const auto& model = m_Session.GetModel();
    const Float64 lat = model.Latitude;
    const Float64 lng = model.Longitude;
    const SiteClass siteClass = model.Class;
@@ -71,7 +71,7 @@ Chapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
    (*pChapter) << pPara;
 
    CResponseSpectra spectra;
-   const auto result = m_pDoc->ComputeSpectra(&spectra);
+   const auto result = m_Session.ComputeSpectra(&spectra);
    if ( result != CSpectraModel::Result::OK )
    {
       (*pPara) << _T("Response spectra could not be computed. ") << CSpectraModel::GetDescription(result) << rptNewLine;
@@ -267,7 +267,7 @@ Chapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
    (*pPara) << Sub2(_T("S"),_T("DS")) << _T(" = ") << Sub2(_T("F"),_T("a")) << _T(" ") << Sub2(_T("S"),_T("s")) << _T(" = (") << scalar.SetValue(spectra.GetFa()) << _T(")(") << scalar.SetValue(spectra.GetSs()) << _T("g) = ") << scalar.SetValue(spectra.GetSds()) << _T("g") << rptNewLine;
    (*pPara) << Sub2(_T("S"),_T("D1")) << _T(" = ") << Sub2(_T("F"),_T("v")) << _T(" ") << Sub2(_T("S"),_T("1")) << _T(" = (") << scalar.SetValue(spectra.GetFv()) << _T(")(") << scalar.SetValue(spectra.GetS1()) << _T("g) = ") << scalar.SetValue(spectra.GetSd1()) << _T("g") << rptNewLine;
    (*pPara) << Sub2(_T("T"),_T("o")) << _T(" = ") << _T("0.2") << Sub2(_T("T"),_T("s")) << _T(" = ") << _T("(0.2)(") << scalar.SetValue(spectra.GetTs()) << _T(") = ") << scalar.SetValue(spectra.GetTo()) << _T(" sec") << rptNewLine;
-   (*pPara) << Sub2(_T("T"),_T("s")) << _T(" = ") << Sub2(_T("S"),_T("D1")) << _T("/") << Sub2(_T("S"),_T("DS")) << _T(" = (") << scalar.SetValue(spectra.GetSd1()) << _T(")/(") << scalar.SetValue(spectra.GetSds()) << _T(") = ") << scalar.SetValue(spectra.GetTs()) << _T(" sec") << rptNewLine;
+   (*pPara) << Sub2(_T("T"),_T("s")) << _T(" = ") << Sub2(_T("S"),_T("D1")) << _T("/") << Sub2(_T("S"),_T("DS")) << _T(" = (") << scalar.SetValue(spectra.GetSd1()) << _T(")/(") << scalar.SetValue(spectra.GetSds()) << _T(") = ") << scalar.SetValue(spectra.GetTs()) << _T(" sec");
 
    (*pPara) << rptNewPage;
    pPara = new Paragraph; // create a new paragraph after a page break.
@@ -387,13 +387,13 @@ Chapter* CSpectraChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
    }
 
    pPara = &(*pLayoutTable)(0,1);
-   if (auto* pImage = CreateImage(values))
-      (*pPara) << pImage;
+   if (auto pImage = CreateImage(values))
+      (*pPara) << pImage.release();
 
    return pChapter;
 }
 
-Image* CSpectraChapterBuilder::CreateImage(const std::vector<std::pair<Float64,Float64>>& values) const
+std::unique_ptr<Image> CSpectraChapterBuilder::CreateImage(const std::vector<std::pair<Float64,Float64>>& values) const
 {
    CImage image;
    image.Create(500,500,32);
@@ -407,8 +407,7 @@ Image* CSpectraChapterBuilder::CreateImage(const std::vector<std::pair<Float64,F
    pDC->Rectangle(rect);
    pDC->SelectObject(pOldBrush);
 
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
+   const WBFL::Units::IndirectMeasure* pDispUnits = &m_Session.GetDisplayUnits();
    WBFL::Units::TimeTool   TimeTool(pDispUnits->Time3);
    WBFL::Units::ScalarTool SaTool(pDispUnits->Scalar);
    WBFL::Graphing::GraphXY graph(&TimeTool,&SaTool);
@@ -451,10 +450,5 @@ Image* CSpectraChapterBuilder::CreateImage(const std::vector<std::pair<Float64,F
    image.ReleaseDC();
 
 
-   const auto file = m_TemporaryFiles.CreateName(_T("spectra_"), _T("png"));
-   if (!file || FAILED(image.Save(file->c_str(), Gdiplus::ImageFormatPNG)))
-      return nullptr;
-
-   Image* pImage = new Image(file->c_str(),Image::Baseline,Image::Left);
-   return pImage;
+   return CreatePngImage(image, Image::Baseline, Image::Left);
 }

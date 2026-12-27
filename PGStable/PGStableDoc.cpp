@@ -42,13 +42,6 @@
 
 #include <memory>
 
-#include "PGStableTitlePageBuilder.h"
-#include "PGStableLiftingSummaryChapterBuilder.h"
-#include "PGStableLiftingDetailsChapterBuilder.h"
-#include "PGStableHaulingSummaryChapterBuilder.h"
-#include "PGStableHaulingDetailsChapterBuilder.h"
-#include "PGStableOneEndSeatedSummaryChapterBuilder.h"
-#include "PGStableOneEndSeatedDetailsChapterBuilder.h"
 
 #include <psgLib/LiftingCriteria.h>
 #include <psgLib/HaulingCriteria.h>
@@ -60,31 +53,7 @@ IMPLEMENT_DYNCREATE(CPGStableDoc, CBEToolboxDoc)
 
 CPGStableDoc::CPGStableDoc() : CBEToolboxDoc()
 {
-   std::shared_ptr<WBFL::ReportMgr::TitlePageBuilder> pLiftingTitlePageBuilder(std::make_shared<CPGStableTitlePageBuilder>());
-
-   std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pLiftingReportBuilder(std::make_shared<WBFL::ReportMgr::ReportBuilder>(_T("Lifting")));
-   pLiftingReportBuilder->SetTitlePageBuilder(pLiftingTitlePageBuilder);
-   pLiftingReportBuilder->AddChapterBuilder(std::dynamic_pointer_cast<WBFL::ReportMgr::ChapterBuilder>(std::make_shared<CPGStableLiftingSummaryChapterBuilder>(this)));
-   pLiftingReportBuilder->AddChapterBuilder(std::dynamic_pointer_cast<WBFL::ReportMgr::ChapterBuilder>(std::make_shared<CPGStableLiftingDetailsChapterBuilder>(this)));
-   GetReportManager()->AddReportBuilder(pLiftingReportBuilder);
-
-   std::shared_ptr<WBFL::ReportMgr::TitlePageBuilder> pHaulingTitlePageBuilder(std::make_shared<CPGStableTitlePageBuilder>());
-
-   std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pHaulingReportBuilder(std::make_shared<WBFL::ReportMgr::ReportBuilder>(_T("Hauling")));
-   pHaulingReportBuilder->SetTitlePageBuilder(pHaulingTitlePageBuilder);
-   pHaulingReportBuilder->AddChapterBuilder(std::dynamic_pointer_cast<WBFL::ReportMgr::ChapterBuilder>(std::make_shared<CPGStableHaulingSummaryChapterBuilder>(this)));
-   pHaulingReportBuilder->AddChapterBuilder(std::dynamic_pointer_cast<WBFL::ReportMgr::ChapterBuilder>(std::make_shared<CPGStableHaulingDetailsChapterBuilder>(this)));
-
-   GetReportManager()->AddReportBuilder(pHaulingReportBuilder);
-
-   std::shared_ptr<WBFL::ReportMgr::TitlePageBuilder> pOneEndSeatedTitlePageBuilder(std::make_shared<CPGStableTitlePageBuilder>());
-
-   std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pOneEndSeatedReportBuilder(std::make_shared<WBFL::ReportMgr::ReportBuilder>(_T("OneEndSeated")));
-   pOneEndSeatedReportBuilder->SetTitlePageBuilder(pOneEndSeatedTitlePageBuilder);
-   pOneEndSeatedReportBuilder->AddChapterBuilder(std::dynamic_pointer_cast<WBFL::ReportMgr::ChapterBuilder>(std::make_shared<CPGStableOneEndSeatedSummaryChapterBuilder>(this)));
-   pOneEndSeatedReportBuilder->AddChapterBuilder(std::dynamic_pointer_cast<WBFL::ReportMgr::ChapterBuilder>(std::make_shared<CPGStableOneEndSeatedDetailsChapterBuilder>(this)));
-
-   GetReportManager()->AddReportBuilder(pOneEndSeatedReportBuilder);
+   UseSession(m_Session);
 
    m_strProjectCriteria = gs_strCriteria;
    m_strHaulTruck = gs_strHaulTruck;
@@ -137,8 +106,8 @@ BOOL CPGStableDoc::Init()
    // this should be updated in the future so that BridgeLink can just return the values
    CEAFApp* pApp = EAFGetApp();
    CAutoRegistry autoReg(_T("BridgeLink"),pApp);
-   m_strEngineer = pApp->GetProfileString(_T("Options"),_T("EngineerName"), _T("Your Name"));
-   m_strCompany  = pApp->GetProfileString(_T("Options"),_T("CompanyName"), _T("Your Company"));
+   m_Session.GetProject().Engineer = pApp->GetProfileString(_T("Options"),_T("EngineerName"), _T("Your Name"));
+   m_Session.GetProject().Company = pApp->GetProfileString(_T("Options"),_T("CompanyName"), _T("Your Company"));
 
    // we only load this information as default, but never update the common data
    // this data is stored in our file
@@ -225,31 +194,19 @@ bool CPGStableDoc::WriteTheDocument(WBFL::System::IStructuredSave* pStrSave)
 
    auto entryName = [](const CString& strEntry, const CString& strNone) { return std::_tstring(strEntry == strNone ? _T("") : strEntry.GetString()); };
 
-   PGStableProject project;
-   project.Engineer = m_strEngineer;
-   project.Company = m_strCompany;
-   project.Job = m_strJob;
-   project.Comments = m_strComments;
+   auto& project = m_Session.GetProject();
    project.ProjectCriteria = entryName(m_strProjectCriteria, gs_strCriteria);
    project.Girder = entryName(m_strGirder, gs_strGirder);
    project.HaulTruck = entryName(m_strHaulTruck, gs_strHaulTruck);
    project.OneEndSeatedHaulTruck = entryName(m_strOneEndSeatedHaulTruck, gs_strHaulTruck);
-   project.Model = m_Model;
-   project.Save(pStrSave, EAFGetApp()->GetUnitsMode());
+   m_Session.Save(pStrSave);
    return true;
 }
 
 WBFL::EAF::Broker::LoadResult CPGStableDoc::LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad)
 {
-   // The framework catches XStructuredLoad, logs it, and tells the user that the file can't be opened.
-   // The units change only when the whole file was read.
-   PGStableProject project;
-   const auto unitMode = project.Load(pStrLoad);
-
-   m_strEngineer = project.Engineer.c_str();
-   m_strCompany = project.Company.c_str();
-   m_strJob = project.Job.c_str();
-   m_strComments = project.Comments.c_str();
+   const auto result = CBEToolboxDoc::LoadTheDocument(pStrLoad);
+   const auto& project = m_Session.GetProject();
 
    // The file can have names that aren't in this computer's library. The values that came from the library are in the file,
    // so the user can go on with them.
@@ -267,9 +224,7 @@ WBFL::EAF::Broker::LoadResult CPGStableDoc::LoadTheDocument(WBFL::System::IStruc
    setEntry(m_strHaulTruck, project.HaulTruck, gs_strHaulTruck, [this] { return GetHaulTruckValues(m_strHaulTruck).has_value(); });
    setEntry(m_strOneEndSeatedHaulTruck, project.OneEndSeatedHaulTruck, gs_strHaulTruck, [this] { return GetHaulTruckValues(m_strOneEndSeatedHaulTruck).has_value(); });
 
-   m_Model = std::move(project.Model);
-   EAFGetApp()->SetUnitsMode(unitMode);
-   return WBFL::EAF::Broker::LoadResult::Success;
+   return result;
 }
 
 CString CPGStableDoc::GetToolbarSectionName()
@@ -393,28 +348,29 @@ void CPGStableDoc::SetGirder(LPCTSTR lpszGirder)
 
 void CPGStableDoc::SetProjectProperties(const CString& strEngineer,const CString& strCompany,const CString& strJob,const CString& strComments)
 {
+   auto& project = m_Session.GetProject();
    bool bModified = false;
-   if ( m_strEngineer != strEngineer )
+   if ( project.Engineer != strEngineer.GetString() )
    {
-      m_strEngineer = strEngineer;
+      project.Engineer = strEngineer;
       bModified = true;
    }
 
-   if ( m_strCompany != strCompany )
+   if ( project.Company != strCompany.GetString() )
    {
-      m_strCompany = strCompany;
+      project.Company = strCompany;
       bModified = true;
    }
 
-   if ( m_strJob != strJob )
+   if ( project.Job != strJob.GetString() )
    {
-      m_strJob = strJob;
+      project.Job = strJob;
       bModified = true;
    }
 
-   if ( m_strComments != strComments )
+   if ( project.Comments != strComments.GetString() )
    {
-      m_strComments = strComments;
+      project.Comments = strComments;
       bModified = true;
    }
 
@@ -426,10 +382,10 @@ void CPGStableDoc::SetProjectProperties(const CString& strEngineer,const CString
 
 void CPGStableDoc::GetProjectProperties(CString* pstrEngineer,CString* pstrCompany,CString* pstrJob,CString* pstrComments) const
 {
-   *pstrEngineer = m_strEngineer;
-   *pstrCompany = m_strCompany;
-   *pstrJob = m_strJob;
-   *pstrComments = m_strComments;
+   *pstrEngineer = m_Session.GetModel().Engineer.c_str();
+   *pstrCompany = m_Session.GetModel().Company.c_str();
+   *pstrJob = m_Session.GetModel().Job.c_str();
+   *pstrComments = m_Session.GetModel().Comments.c_str();
 }
 
 void CPGStableDoc::SetGirderType(GirderType girderType)

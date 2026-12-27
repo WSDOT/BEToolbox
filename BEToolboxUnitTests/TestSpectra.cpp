@@ -23,7 +23,7 @@
 #include "pch.h"
 #include <CppUnitTest.h>
 #include "..\Spectra\SpectraModel.h"
-#include "..\TemporaryFiles.h"
+#include "TemporaryFiles.h"
 #include <System\Exception.h>
 #include <System\Checks.h>
 #include <System\ExpectThrow.h>

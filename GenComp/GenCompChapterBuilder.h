@@ -22,14 +22,13 @@
 
 #pragma once
 #include <ReportManager\ChapterBuilder.h>
-#include "GenCompDoc.h"
-#include "..\TemporaryFiles.h"
+#include "GenCompSession.h"
 
 class CGenCompChapterBuilder :
    public WBFL::ReportMgr::ChapterBuilder
 {
 public:
-   CGenCompChapterBuilder(CGenCompDoc* pDoc);
+   explicit CGenCompChapterBuilder(const CGenCompSession& session);
 
    virtual LPCTSTR GetName() const override;
    virtual Uint16 GetMaxLevel() const override;
@@ -40,9 +39,7 @@ private:
    void WriteSectionProperties(WBFL::Reporter::Paragraph& para, const WBFL::Geometry::ShapeProperties& shapeProps) const;
 
    /// Draws the shapes. Returns nullptr if the image can't be saved.
-   WBFL::Reporter::Image* CreateImage() const;
+   std::unique_ptr<WBFL::Reporter::Image> CreateImage() const;
 
-   mutable CTemporaryFiles m_TemporaryFiles; ///< the images in the reports. Build is a const function.
-
-   CGenCompDoc* m_pDoc;
+   const CGenCompSession& m_Session;
 };

@@ -24,7 +24,7 @@
 
 // CBearingDoc document
 #include "..\BEToolboxDoc.h"
-#include "BearingModel.h"
+#include "BearingSession.h"
 
 
 class CBearingDoc : public CBEToolboxDoc
@@ -45,13 +45,6 @@ public:
 #endif
 
 protected:
-   /// called when a document is created (New or Open)
-   virtual BOOL Init(); 
-
-   // Called by the framework when the document is to be loaded and saved
-   virtual bool WriteTheDocument(WBFL::System::IStructuredSave* pStrSave) override;
-   virtual WBFL::EAF::Broker::LoadResult LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad) override;
-
    virtual void LoadDocumentSettings() override;
    virtual void SaveDocumentSettings() override;
 
@@ -65,8 +58,8 @@ public:
 
    /// Changes the bearing and updates the report
    void SetModel(const CBearingModel& model);
-   const CBearingModel& GetModel() const { return m_Model; }
+   const CBearingModel& GetModel() const { return m_Session.GetModel(); }
 
 private:
-   CBearingModel m_Model;
+   CBearingSession m_Session;
 };

@@ -24,7 +24,7 @@
 
 // CCurvelDoc document
 #include "..\BEToolboxDoc.h"
-#include "CurvelModel.h"
+#include "CurvelSession.h"
 #include <ReportManager\ReportManager.h>
 
 class CCurvelDoc : public CBEToolboxDoc
@@ -40,7 +40,7 @@ public:
    const std::shared_ptr<WBFL::ReportMgr::ReportSpecificationBuilder>& GetReportSpecificationBuilder() const;
    const std::shared_ptr<WBFL::ReportMgr::ReportSpecification>& GetDefaultReportSpecification() const;
 
-   const CurvelModel& GetModel() const { return m_Model; }
+   const CurvelModel& GetModel() const { return m_Session.GetModel(); }
 
    /// Changes the input. Does nothing if it is the same. The caller updates the report.
    void SetModel(const CurvelModel& model);
@@ -52,11 +52,8 @@ public:
 #endif
 #endif
 
-	virtual BOOL OnNewDocument() override;
 
 protected:
-   virtual BOOL OpenTheDocument(LPCTSTR lpszPathName) override;
-   virtual BOOL SaveTheDocument(LPCTSTR lpszPathName) override;
 
    virtual void LoadDocumentSettings() override;
    virtual void SaveDocumentSettings() override;
@@ -69,7 +66,7 @@ protected:
    DECLARE_MESSAGE_MAP()
 
 private:
-   CurvelModel m_Model;
+   CCurvelSession m_Session;
 
    std::shared_ptr<WBFL::ReportMgr::ReportSpecificationBuilder> m_pRptSpecBuilder;
    std::shared_ptr<WBFL::ReportMgr::ReportSpecification> m_pDefaultRptSpec; // this is the default spec that is

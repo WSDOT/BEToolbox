@@ -229,7 +229,7 @@ namespace
    }
 }
 
-CCurvelChapterBuilder::CCurvelChapterBuilder(CCurvelDoc* pDoc) : m_pDoc(pDoc)
+CCurvelChapterBuilder::CCurvelChapterBuilder(const CCurvelSession& session) : m_Session(session)
 {
 }
 
@@ -245,8 +245,8 @@ Uint16 CCurvelChapterBuilder::GetMaxLevel() const
 
 Chapter* CCurvelChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
 {
-   const auto& model = m_pDoc->GetModel();
-   CReportWriter writer(*EAFGetApp()->GetDisplayUnits());
+   const auto& model = m_Session.GetModel();
+   CReportWriter writer(m_Session.GetDisplayUnits());
 
    Chapter* pChapter = new Chapter;
    writer.ReportVerticalCurveData(pChapter, model);

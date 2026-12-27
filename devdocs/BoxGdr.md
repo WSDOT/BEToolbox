@@ -8,7 +8,8 @@ The BoxGdr tool (`*.BoxGdr`) computes the section properties of box girders. The
 | `BoxGirderGrid` | The grid's list of columns, and the text in its cells. No MFC. |
 | `CBoxGirderModel` | The girders in a document and the file format. No MFC. |
 | `CBoxGdrDimensionGrid` | The grid window. |
-| `CBoxGdrDoc` | Owns the model. `SetGirders` changes it and updates the report. |
+| `CBoxGdrSession` | The model, its files and the report, without a window. See \ref BEToolbox_Sessions. |
+| `CBoxGdrDoc` | The document of the window. It has a session. `SetGirders` changes it and updates the report. |
 | `CBoxGdrChapterBuilder` | Writes the report. |
 
 The grid

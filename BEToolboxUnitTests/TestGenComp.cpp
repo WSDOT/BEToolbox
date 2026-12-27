@@ -23,7 +23,7 @@
 #include "pch.h"
 #include <CppUnitTest.h>
 #include "..\GenComp\GenCompFile.h"
-#include "..\TemporaryFiles.h"
+#include "TemporaryFiles.h"
 #include <System\Checks.h>
 #include <System\ExpectThrow.h>
 #include <System\XStructuredLoad.h>

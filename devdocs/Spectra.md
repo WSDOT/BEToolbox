@@ -8,7 +8,8 @@ The Spectra tool (`*.Spectra`) computes the design response spectrum for a locat
 | `CSeismicHazardMap` | The accelerations from the USGS hazard map. No MFC. |
 | `SiteFactors` | The specifications' tables of site factors. The report shows the same tables. No MFC. |
 | `CResponseSpectra` | The spectrum: accelerations, periods and the seismic design category. No MFC. |
-| `CSpectraDoc` | Owns the model and the map. `SetModel` changes the model and updates the report. |
+| `CSpectraSession` | The model and the map, its files and the report, without a window. See \ref BEToolbox_Sessions. |
+| `CSpectraDoc` | The document of the window. It has a session. `SetModel` changes the model and updates the report. |
 | `CSpectraDialogBar` | The input panel. |
 | `CSpectraChapterBuilder` | Writes the report. |
 

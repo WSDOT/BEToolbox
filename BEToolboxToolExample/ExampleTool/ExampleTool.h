@@ -23,6 +23,7 @@
 #pragma once
 
 #include "resource.h"
+#include <BEToolboxCommand.h>
 #include <ToolImpl.h>
 
 #include "ExampleToolDocTemplate.h"
@@ -30,8 +31,12 @@
 #include "ExampleToolView.h"
 #include "ExampleToolChildFrame.h"
 
-class CExampleTool : public CToolImpl<CExampleToolDoc, CExampleToolChildFrame, CExampleToolView, CExampleToolDocTemplate, IDR_EXAMPLE>
+class CExampleTool : public CToolImpl<CExampleToolDoc, CExampleToolChildFrame, CExampleToolView, CExampleToolDocTemplate, IDR_EXAMPLE>, public IHeadlessTool
 {
 public:
    virtual CString GetName() const override { return _T("ExampleTool"); }
+
+   // IHeadlessTool: for BEToolboxCmd.exe. The name, what the tool does, more help (or nothing), and the extension of its files.
+   ToolDescription GetDescription() const override { return { L"ExampleTool", L"Analyze a simple span beam with a uniform load", L"", L".bet" }; }
+   std::unique_ptr<CToolSession> CreateSession() const override { return std::make_unique<CExampleToolSession>(); }
 };

@@ -23,14 +23,15 @@
 #pragma once
 
 #include <ReportManager\ChapterBuilder.h>
-#include "SimpleBeam.h"
+
+class CExampleToolSession;
 
 /// Writes the report chapter. It only reports: the calculations are in CSimpleBeam.
 class CExampleToolChapterBuilder : public WBFL::ReportMgr::ChapterBuilder
 {
 public:
-   /// \param beam the document's beam, which must exist as long as this object
-   explicit CExampleToolChapterBuilder(const CSimpleBeam& beam);
+   /// \param session has the beam and the display units. It owns this object.
+   explicit CExampleToolChapterBuilder(const CExampleToolSession& session);
 
    virtual LPCTSTR GetName() const override;
    virtual Uint16 GetMaxLevel() const override;
@@ -38,5 +39,5 @@ public:
    virtual WBFL::Reporter::Chapter* Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec, Uint16 level) const override;
 
 private:
-   const CSimpleBeam& m_Beam;
+   const CExampleToolSession& m_Session;
 };

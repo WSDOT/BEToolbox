@@ -30,7 +30,11 @@
 #include "BEToolboxStatusBar.h"
 #include "BEToolboxPluginApp.h"
 #include "AboutDlg.h"
+#include "BEToolboxCommand.h"
 #include "BEToolboxFile.h"
+#include <System\Logger.h>
+#include <System\XStructuredLoad.h>
+#include <System\XStructuredSave.h>
 #include <filesystem>
 #include <fstream>
 
@@ -95,7 +99,84 @@ BOOL CBEToolboxDoc::Init()
    WBFL::ReportMgr::ReportBrowser::Type browserType = (strBrowserType.CompareNoCase(_T("IE")) == 0 ? WBFL::ReportMgr::ReportBrowser::Type::IE : WBFL::ReportMgr::ReportBrowser::Type::Edge);
    m_pRptMgr->SetReportBrowserType(browserType);
 
+   // The data for a new document. If a file is being opened, it is read next.
+   if (m_pSession)
+   {
+      if (const auto error = RunToolRequest(_T("New"), std::filesystem::path(), [this] { m_pSession->New(); }))
+      {
+         pApp->GetNotificationService().Notify(WBFL::EAF::NotificationSeverity::Error, error->UserMessage);
+         return FALSE;
+      }
+   }
+
    return TRUE;
+}
+
+void CBEToolboxDoc::UseSession(CToolSession& session)
+{
+   m_pSession = &session;
+   m_pSession->SetUnitModeSource([] { return EAFGetApp()->GetUnitsMode(); });
+   m_pRptMgr = m_pSession->GetReportManager();
+   m_pConstRptMgr = m_pRptMgr;
+}
+
+bool CBEToolboxDoc::WriteTheDocument(WBFL::System::IStructuredSave* pStrSave)
+{
+   if (!m_pSession)
+      return CEAFDocument::WriteTheDocument(pStrSave);
+
+   m_pSession->Save(pStrSave);
+   return true;
+}
+
+WBFL::EAF::Broker::LoadResult CBEToolboxDoc::LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad)
+{
+   if (!m_pSession)
+      return CEAFDocument::LoadTheDocument(pStrLoad);
+
+   // The framework catches XStructuredLoad, logs it, and tells the user that the file can't be opened.
+   // The units change only when the whole file was read.
+   if (const auto unitMode = m_pSession->Load(pStrLoad))
+      EAFGetApp()->SetUnitsMode(*unitMode);
+   return WBFL::EAF::Broker::LoadResult::Success;
+}
+
+BOOL CBEToolboxDoc::OpenTheDocument(LPCTSTR lpszPathName)
+{
+   if (!m_pSession || !m_pSession->HasOwnFormat())
+      return CEAFDocument::OpenTheDocument(lpszPathName);
+
+   try
+   {
+      if (const auto unitMode = m_pSession->ReadFile(lpszPathName))
+         EAFGetApp()->SetUnitsMode(*unitMode);
+      return TRUE;
+   }
+   catch (const WBFL::System::XStructuredLoad& e)
+   {
+      // a file that isn't right is rejected input
+      WBFL::System::Logger::Exception(_T("BEToolbox.File"), e, WBFL::System::LogSeverity::Warning);
+      HandleOpenDocumentError(GetPersistenceError(e), lpszPathName);
+      return FALSE;
+   }
+}
+
+BOOL CBEToolboxDoc::SaveTheDocument(LPCTSTR lpszPathName)
+{
+   if (!m_pSession || !m_pSession->HasOwnFormat())
+      return CEAFDocument::SaveTheDocument(lpszPathName);
+
+   try
+   {
+      m_pSession->WriteFile(lpszPathName);
+      return TRUE;
+   }
+   catch (const WBFL::System::XStructuredSave& e)
+   {
+      WBFL::System::Logger::Exception(_T("BEToolbox.File"), e, WBFL::System::LogSeverity::Warning);
+      HandleSaveDocumentError(GetPersistenceError(e), GetSavePathName(lpszPathName));
+      return FALSE;
+   }
 }
 
 CString CBEToolboxDoc::GetRootNodeName()

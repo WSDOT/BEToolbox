@@ -27,18 +27,17 @@
 using namespace WBFL::Reporter;
 
 
-CGirCompChapterBuilder::CGirCompChapterBuilder(CGirCompDoc* pDoc) :
-m_Length(WBFL::Units::Measure::Inch,0.001,6,2),
-m_Area(WBFL::Units::Measure::Feet2,0.001,6,2),
-m_SectionModulus(WBFL::Units::Measure::Feet3,0.001,10,2),
-m_MomentOfInertia(WBFL::Units::Measure::Feet4,0.001,10,2)
+CGirCompChapterBuilder::CGirCompChapterBuilder(const CGirCompSession& session) :
+m_Session(session),
+m_Length(WBFL::Units::Measure::Inch,0.001,12,2),
+m_Area(WBFL::Units::Measure::Feet2,0.001,12,2),
+m_SectionModulus(WBFL::Units::Measure::Feet3,0.001,16,2),
+m_MomentOfInertia(WBFL::Units::Measure::Feet4,0.001,16,2)
 {
    m_Length.Format          = WBFL::System::NumericFormatTool::Format::Fixed;
    m_Area.Format            = WBFL::System::NumericFormatTool::Format::Fixed;
    m_SectionModulus.Format  = WBFL::System::NumericFormatTool::Format::Fixed;
    m_MomentOfInertia.Format = WBFL::System::NumericFormatTool::Format::Fixed;
-
-   m_pDoc = pDoc;
 }
 
 CGirCompChapterBuilder::~CGirCompChapterBuilder(void)
@@ -60,7 +59,7 @@ Chapter* CGirCompChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
    Chapter* pChapter = new Chapter;
    Paragraph* pPara;
 
-   const auto& girders = m_pDoc->GetGirders();
+   const auto& girders = m_Session.GetModel().Girders;
    if (girders.empty())
    {
       pPara = new Paragraph;
@@ -69,7 +68,7 @@ Chapter* CGirCompChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
       return pChapter;
    }
 
-   const bool bUS = (EAFGetApp()->GetUnitsMode() == WBFL::EAF::UnitMode::US);
+   const bool bUS = (m_Session.GetUnitMode() == WBFL::EAF::UnitMode::US);
    m_Length.UnitOfMeasure          = (bUS ? WBFL::Units::Measure::Inch  : WBFL::Units::Measure::Millimeter);
    m_Area.UnitOfMeasure            = (bUS ? WBFL::Units::Measure::Inch2 : WBFL::Units::Measure::Millimeter2);
    m_SectionModulus.UnitOfMeasure  = (bUS ? WBFL::Units::Measure::Inch3 : WBFL::Units::Measure::Millimeter3);
@@ -78,15 +77,18 @@ Chapter* CGirCompChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
    IndexType problem = 1;
    for (const auto& girder : girders)
    {
+      if (1 < problem) // each one starts on a new page
+      {
+         pPara = new Paragraph;
+         (*pChapter) << pPara;
+         *pPara << rptNewPage;
+      }
+
       pPara = new Paragraph(StyleManager::GetHeadingStyle());
       (*pChapter) << pPara;
       *pPara << _T("Problem No. ") << problem++ << rptNewLine;
 
       ReportGirder(pChapter, girder);
-
-      pPara = new Paragraph;
-      (*pChapter) << pPara;
-      *pPara << rptNewPage;
    }
 
    return pChapter;

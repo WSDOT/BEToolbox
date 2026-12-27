@@ -22,13 +22,13 @@
 
 #include "stdafx.h"
 #include "ExampleToolChapterBuilder.h"
-#include <EAF\EAFApp.h>
+#include "ExampleToolSession.h"
 #include <Reporter\Reporter.h>
 
 using namespace WBFL::Reporter;
 
-CExampleToolChapterBuilder::CExampleToolChapterBuilder(const CSimpleBeam& beam) :
-   m_Beam(beam)
+CExampleToolChapterBuilder::CExampleToolChapterBuilder(const CExampleToolSession& session) :
+   m_Session(session)
 {
 }
 
@@ -44,10 +44,13 @@ Uint16 CExampleToolChapterBuilder::GetMaxLevel() const
 
 Chapter* CExampleToolChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec, Uint16 level) const
 {
+   // Take the data and the units from the session, never from the document or the application: there may not be one
+   const auto& beam = m_Session.GetModel();
+
    Chapter* pChapter = new Chapter;
 
    // These objects convert values from system units to the user's units
-   const WBFL::Units::IndirectMeasure* pDisplayUnits = EAFGetApp()->GetDisplayUnits();
+   const WBFL::Units::IndirectMeasure* pDisplayUnits = &m_Session.GetDisplayUnits();
    INIT_UV_PROTOTYPE(LengthUnitValue, length, pDisplayUnits->SpanLength, true);
    INIT_UV_PROTOTYPE(ForcePerLengthUnitValue, load, pDisplayUnits->ForcePerLength, true);
    INIT_UV_PROTOTYPE(ForceUnitValue, force, pDisplayUnits->GeneralForce, true);
@@ -59,14 +62,14 @@ Chapter* CExampleToolChapterBuilder::Build(const std::shared_ptr<const WBFL::Rep
 
    Paragraph* pPara = new Paragraph;
    *pChapter << pPara;
-   *pPara << _T("Span Length, L = ") << length.SetValue(m_Beam.GetSpanLength()) << rptNewLine;
-   *pPara << _T("Uniform Load, w = ") << load.SetValue(m_Beam.GetUniformLoad()) << rptNewLine;
+   *pPara << _T("Span Length, L = ") << length.SetValue(beam.GetSpanLength()) << rptNewLine;
+   *pPara << _T("Uniform Load, w = ") << load.SetValue(beam.GetUniformLoad()) << rptNewLine;
 
    pHeading = new Paragraph(StyleManager::GetHeadingStyle());
    *pChapter << pHeading;
    *pHeading << _T("Results") << rptNewLine;
 
-   auto results = m_Beam.Analyze();
+   auto results = beam.Analyze(); // a report only reports: the beam calculates
 
    pPara = new Paragraph;
    *pChapter << pPara;

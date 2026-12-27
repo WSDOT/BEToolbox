@@ -22,14 +22,13 @@
 
 #pragma once
 #include <ReportManager\ChapterBuilder.h>
-#include "SpectraDoc.h"
-#include "..\TemporaryFiles.h"
+#include "SpectraSession.h"
 
 class CSpectraChapterBuilder :
    public WBFL::ReportMgr::ChapterBuilder
 {
 public:
-   CSpectraChapterBuilder(CSpectraDoc* pDoc);
+   explicit CSpectraChapterBuilder(const CSpectraSession& session);
    ~CSpectraChapterBuilder(void);
 
    virtual LPCTSTR GetName() const override;
@@ -38,8 +37,7 @@ public:
    virtual bool Select() const override { return true; }
 
 private:
-   CSpectraDoc* m_pDoc;
+   const CSpectraSession& m_Session;
 
-   mutable CTemporaryFiles m_TemporaryFiles; // the graphs
-   WBFL::Reporter::Image* CreateImage(const std::vector<std::pair<Float64,Float64>>& values) const;
+   std::unique_ptr<WBFL::Reporter::Image> CreateImage(const std::vector<std::pair<Float64,Float64>>& values) const;
 };

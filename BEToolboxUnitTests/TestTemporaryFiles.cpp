@@ -22,7 +22,7 @@
 
 #include "pch.h"
 #include <CppUnitTest.h>
-#include "..\TemporaryFiles.h"
+#include "TemporaryFiles.h"
 #include <filesystem>
 #include <fstream>
 #include <set>

@@ -27,7 +27,8 @@
 using namespace WBFL::Reporter;
 
 
-CBoxGdrChapterBuilder::CBoxGdrChapterBuilder(CBoxGdrDoc* pDoc) :
+CBoxGdrChapterBuilder::CBoxGdrChapterBuilder(const CBoxGdrSession& session) :
+m_Session(session),
 m_Area(WBFL::Units::Measure::Feet2,0.001,6,2),
 m_SectionModulus(WBFL::Units::Measure::Feet3,0.001,10,2),
 m_MomentOfInertia(WBFL::Units::Measure::Feet4,0.001,10,2)
@@ -35,8 +36,6 @@ m_MomentOfInertia(WBFL::Units::Measure::Feet4,0.001,10,2)
    m_Area.Format = WBFL::System::NumericFormatTool::Format::Fixed;
    m_SectionModulus.Format = WBFL::System::NumericFormatTool::Format::Fixed;
    m_MomentOfInertia.Format = WBFL::System::NumericFormatTool::Format::Fixed;
-
-   m_pDoc = pDoc;
 }
 
 CBoxGdrChapterBuilder::~CBoxGdrChapterBuilder(void)
@@ -58,7 +57,7 @@ Chapter* CBoxGdrChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMg
    Chapter* pChapter = new Chapter;
    Paragraph* pPara;
 
-   const auto& girders = m_pDoc->GetGirders();
+   const auto& girders = m_Session.GetModel().Girders;
    if (girders.empty())
    {
       pPara = new Paragraph;
@@ -73,12 +72,11 @@ Chapter* CBoxGdrChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMg
    Table* pTable = StyleManager::CreateDefaultTable(22);
    *pPara << pTable << rptNewLine;
 
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
+   const WBFL::Units::IndirectMeasure* pDispUnits = &m_Session.GetDisplayUnits();
 
-   m_Area.UnitOfMeasure = (pApp->GetUnitsMode() == WBFL::EAF::UnitMode::US ? WBFL::Units::Measure::Feet2 : WBFL::Units::Measure::Meter2);
-   m_SectionModulus.UnitOfMeasure = (pApp->GetUnitsMode() == WBFL::EAF::UnitMode::US ? WBFL::Units::Measure::Feet3 : WBFL::Units::Measure::Meter3);
-   m_MomentOfInertia.UnitOfMeasure = (pApp->GetUnitsMode() == WBFL::EAF::UnitMode::US ? WBFL::Units::Measure::Feet4 : WBFL::Units::Measure::Meter4);
+   m_Area.UnitOfMeasure = (m_Session.GetUnitMode() == WBFL::EAF::UnitMode::US ? WBFL::Units::Measure::Feet2 : WBFL::Units::Measure::Meter2);
+   m_SectionModulus.UnitOfMeasure = (m_Session.GetUnitMode() == WBFL::EAF::UnitMode::US ? WBFL::Units::Measure::Feet3 : WBFL::Units::Measure::Meter3);
+   m_MomentOfInertia.UnitOfMeasure = (m_Session.GetUnitMode() == WBFL::EAF::UnitMode::US ? WBFL::Units::Measure::Feet4 : WBFL::Units::Measure::Meter4);
 
    INIT_UV_PROTOTYPE( LengthUnitValue,  longLength,  pDispUnits->SpanLength, false);
    INIT_UV_PROTOTYPE( LengthUnitValue,  shortLength, pDispUnits->ComponentDim, false);

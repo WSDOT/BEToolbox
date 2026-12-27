@@ -26,8 +26,6 @@
 #include "stdafx.h"
 #include "..\resource.h"
 #include "BoxGdrDoc.h"
-#include "BoxGdrTitlePageBuilder.h"
-#include "BoxGdrChapterBuilder.h"
 #include "BoxGdrChildFrame.h"
 #include "..\BEToolboxStatusBar.h"
 
@@ -42,14 +40,7 @@ IMPLEMENT_DYNCREATE(CBoxGdrDoc, CBEToolboxDoc)
 
 CBoxGdrDoc::CBoxGdrDoc() : CBEToolboxDoc()
 {
-   std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pRptBuilder(std::make_shared<WBFL::ReportMgr::ReportBuilder>(_T("BoxGdr")));
-   GetReportManager()->AddReportBuilder(pRptBuilder);
-
-   std::shared_ptr<WBFL::ReportMgr::TitlePageBuilder> pTitlePageBuilder(std::make_shared<CBoxGdrTitlePageBuilder>());
-   pRptBuilder->SetTitlePageBuilder( pTitlePageBuilder );
-
-   std::shared_ptr<WBFL::ReportMgr::ChapterBuilder> pChBuilder(std::make_shared<CBoxGdrChapterBuilder>(this) );
-   pRptBuilder->AddChapterBuilder(pChBuilder);
+   UseSession(m_Session);
 
    EnableUIHints(FALSE); // not using UIHints feature
 }
@@ -85,37 +76,11 @@ void CBoxGdrDoc::Dump(CDumpContext& dc) const
 #endif
 #endif //_DEBUG
 
-BOOL CBoxGdrDoc::Init()
-{
-   if ( !CBEToolboxDoc::Init() )
-      return FALSE;
-
-   // The data for a new document. If a file is being opened, LoadTheDocument is called next.
-   m_Model = CBoxGirderModel();
-
-   return TRUE;
-}
-
 void CBoxGdrDoc::OnCloseDocument()
 {
    EAFGetApp()->SetUnitsMode(WBFL::EAF::UnitMode::US);
 
    CBEToolboxDoc::OnCloseDocument();
-}
-
-bool CBoxGdrDoc::WriteTheDocument(WBFL::System::IStructuredSave* pStrSave)
-{
-   m_Model.Save(pStrSave, EAFGetApp()->GetUnitsMode());
-   return true;
-}
-
-WBFL::EAF::Broker::LoadResult CBoxGdrDoc::LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad)
-{
-   // The framework catches XStructuredLoad, logs it, and tells the user that the file can't be opened.
-   // The units change only when the whole file was read.
-   auto unitMode = m_Model.Load(pStrLoad);
-   EAFGetApp()->SetUnitsMode(unitMode);
-   return WBFL::EAF::Broker::LoadResult::Success;
 }
 
 void CBoxGdrDoc::LoadDocumentSettings()
@@ -148,10 +113,12 @@ void CBoxGdrDoc::OnOldFormat(LPCTSTR lpszPathName)
 
 void CBoxGdrDoc::SetGirders(const std::vector<BoxGirderDimensions>& girders)
 {
-   if (m_Model.Girders == girders)
+   if (GetGirders() == girders)
       return;
 
-   m_Model.Girders = girders;
+   CBoxGirderModel model;
+   model.Girders = girders;
+   m_Session.SetModel(model);
    WBFL_LOG(_T("BEToolbox.BoxGdr"), Debug, _T("Girders changed: {} girders"), girders.size());
 
    SetModifiedFlag();

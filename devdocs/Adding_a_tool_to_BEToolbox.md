@@ -18,7 +18,8 @@ The `BEToolboxToolExample` project is a small, complete extension. It analyzes a
 | `dllmain.cpp` | The object map: which tools are in the DLL |
 | `ExampleTool/ExampleTool.h` | The tool class. It names the document, window, view and template classes |
 | `ExampleTool/SimpleBeam.h`, `.cpp` | The data, the rules for the input, the calculation and the file format, without MFC |
-| `ExampleTool/ExampleToolDoc` | The document. It owns the beam, and passes loading and saving on to it |
+| `ExampleTool/ExampleToolSession` | The tool without its windows: the beam, its file, its units and its report |
+| `ExampleTool/ExampleToolDoc` | The document. It has a session, and only adds what windows need |
 | `ExampleTool/ExampleToolChildFrame`, `ExampleToolDlgBar` | The window and its input panel, with checked input and US/SI units |
 | `ExampleTool/ExampleToolChapterBuilder` | The report. It shows results and calculates nothing |
 | `ExampleTool/ExampleToolView` | The view that shows the report |
@@ -31,8 +32,9 @@ Making your own tool from the example
 2. **Make new GUIDs** with Create GUID on the Visual Studio Tools menu: one for the tool in `CLSID.h`, and one for each project file. Never reuse the GUID of another tool.
 3. In the resource file, change the `IDR_EXAMPLE` string to your tool's name and file extension. Pick an extension no other tool uses. Replace the icon and the toolbar bitmap.
 4. Replace `CSimpleBeam` with your own engineering class, and write its tests.
-5. Change the input panel, the report and the documentation addresses in the document class.
-6. Register the tool (see below).
+5. Change the session, the input panel, the report and the documentation addresses in the document class.
+6. Change the name, description and file extension in `ExampleTool.h`. The command line shows them.
+7. Register the tool (see below).
 
 Registering the tool
 --------------------
@@ -75,6 +77,8 @@ Practices to follow
 
 **Reports only report.** Calculate in the engineering class, and give the results to the report.
 
+**Make the tool work without its windows.** Files, units, reports and checks belong in the session. The windows, the command line and the tests then do the same. \ref BEToolbox_Sessions has the rules.
+
 **Use system units inside the program** (kg, m, s). Convert only for display and input, with `DDX_UnitValueAndTag` and the report's unit value objects.
 
 **Write each input rule once.** The input panel, the setters and the file loader of the example all use the same limits. The three handle a bad value differently:
@@ -102,6 +106,9 @@ Write the unit tests with the engineering class, before the windows. The example
 - the limits of each input
 - saving and loading, and loading an older version
 - damaged files: each one loads or is rejected, and nothing else may happen
+- the session: a file saved and opened, and a report in both units
 - a memory leak report in Debug builds
 
 Then start BridgeLink. The tool is under BEToolbox in the New Project window. If it isn't there, check that the DLL and the manifest are in the same folder as BridgeLink.exe, that both GUIDs match, and that the tool is turned on in File > Manage > BEToolbox Tools. BridgeLink's log says which manifests it read.
+
+Try the command line too: `BEToolboxCmd tools` must list the tool with the extension of its files, and `BEToolboxCmd report` must write its report.

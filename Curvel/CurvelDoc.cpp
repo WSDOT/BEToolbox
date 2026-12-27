@@ -28,12 +28,7 @@
 
 
 #include "CurvelDoc.h"
-#include "CurvelFile.h"
 #include <System\Logger.h>
-#include <System\XStructuredLoad.h>
-#include <System\XStructuredSave.h>
-#include "CurvelTitlePageBuilder.h"
-#include "CurvelChapterBuilder.h"
 #include "CurvelChildFrame.h"
 #include "CurvelReportSpecificationBuilder.h"
 #include "CurvelRptView.h"
@@ -50,19 +45,12 @@ IMPLEMENT_DYNCREATE(CCurvelDoc, CBEToolboxDoc)
 
 CCurvelDoc::CCurvelDoc() : CBEToolboxDoc()
 {
-   // Setup the reporting mechanism
-   std::shared_ptr<WBFL::ReportMgr::ReportSpecificationBuilder> pRptSpecBuilder( std::make_shared<CCurvelReportSpecificationBuilder>() );
-   m_pRptSpecBuilder = pRptSpecBuilder;
+   UseSession(m_Session);
 
-   std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pRptBuilder(std::make_shared<WBFL::ReportMgr::ReportBuilder>(_T("Curvel")));
-   pRptBuilder->SetReportSpecificationBuilder(pRptSpecBuilder);
-   GetReportManager()->AddReportBuilder(pRptBuilder);
-
-   std::shared_ptr<WBFL::ReportMgr::TitlePageBuilder> pTitlePageBuilder(std::make_shared<CCurvelTitlePageBuilder>());
-   pRptBuilder->SetTitlePageBuilder( pTitlePageBuilder );
-
-   std::shared_ptr<WBFL::ReportMgr::ChapterBuilder> pChBuilder(std::make_shared<CCurvelChapterBuilder>(this) );
-   pRptBuilder->AddChapterBuilder(pChBuilder);
+   // In the window, a wizard for the input comes before the report
+   m_pRptSpecBuilder = std::make_shared<CCurvelReportSpecificationBuilder>();
+   auto pRptBuilder = GetReportManager()->FindReportBuilder(_T("Curvel"));
+   pRptBuilder->SetReportSpecificationBuilder(m_pRptSpecBuilder);
 
    WBFL::ReportMgr::ReportDescription rptDesc = pRptBuilder->GetReportDescription();
    auto pRptSpec(std::make_shared<WBFL::ReportMgr::ReportSpecification>(rptDesc.GetReportName()));
@@ -109,47 +97,6 @@ CString CCurvelDoc::GetToolbarSectionName()
    return _T("Curvel");
 }
 
-BOOL CCurvelDoc::OnNewDocument()
-{
-   if ( !CBEToolboxDoc::OnNewDocument() )
-      return FALSE;
-
-   m_Model = CurvelModel();
-
-   return TRUE;
-}
-
-BOOL CCurvelDoc::OpenTheDocument(LPCTSTR lpszPathName)
-{
-   try
-   {
-      LoadCurvelFile(lpszPathName, m_Model);
-      return TRUE;
-   }
-   catch (const WBFL::System::XStructuredLoad& e)
-   {
-      // a file that isn't right is rejected input
-      WBFL::System::Logger::Exception(LogCategory, e, WBFL::System::LogSeverity::Warning);
-      HandleOpenDocumentError(GetPersistenceError(e), lpszPathName);
-      return FALSE;
-   }
-}
-
-BOOL CCurvelDoc::SaveTheDocument(LPCTSTR lpszPathName)
-{
-   try
-   {
-      SaveCurvelFile(lpszPathName, m_Model);
-      return TRUE;
-   }
-   catch (const WBFL::System::XStructuredSave& e)
-   {
-      WBFL::System::Logger::Exception(LogCategory, e, WBFL::System::LogSeverity::Warning);
-      HandleSaveDocumentError(GetPersistenceError(e), GetSavePathName(lpszPathName));
-      return FALSE;
-   }
-}
-
 void CCurvelDoc::LoadDocumentSettings()
 {
    AFX_MANAGE_STATE(AfxGetStaticModuleState());
@@ -186,11 +133,11 @@ const std::shared_ptr<WBFL::ReportMgr::ReportSpecification>& CCurvelDoc::GetDefa
 
 void CCurvelDoc::SetModel(const CurvelModel& model)
 {
-   if (m_Model == model)
+   if (GetModel() == model)
       return;
 
-   m_Model = model;
-   WBFL_LOG(LogCategory, Debug, _T("Input changed: {} individual stations, {} station ranges, {} skew lines"), m_Model.IndividualStations.size(), m_Model.StationRanges.size(), m_Model.SkewLines.size());
+   m_Session.SetModel(model);
+   WBFL_LOG(LogCategory, Debug, _T("Input changed: {} individual stations, {} station ranges, {} skew lines"), model.IndividualStations.size(), model.StationRanges.size(), model.SkewLines.size());
 
    SetModifiedFlag();
 }

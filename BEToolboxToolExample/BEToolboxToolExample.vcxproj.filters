@@ -52,6 +52,9 @@
     <ClCompile Include="ExampleTool\ExampleToolDoc.cpp">
       <Filter>ExampleTool\Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="ExampleTool\ExampleToolSession.cpp">
+      <Filter>ExampleTool\Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="ExampleTool\ExampleToolDocTemplate.cpp">
       <Filter>ExampleTool\Source Files</Filter>
     </ClCompile>
@@ -88,6 +91,9 @@
       <Filter>ExampleTool\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ExampleTool\ExampleToolDoc.h">
+      <Filter>ExampleTool\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ExampleTool\ExampleToolSession.h">
       <Filter>ExampleTool\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ExampleTool\ExampleToolDocTemplate.h">

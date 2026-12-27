@@ -6,14 +6,24 @@ MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "BEToolbox", "BEToolbox.vcxproj", "{3282AC39-1BEB-4C8E-8FA0-2E3F4CC1BB45}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "BEToolboxToolExtensions", "..\BEToolboxExtensions\BEToolboxToolExtensions.vcxproj", "{20A164A7-E901-4138-BD72-CB98F27ED4CF}"
+	ProjectSection(ProjectDependencies) = postProject
+		{3282AC39-1BEB-4C8E-8FA0-2E3F4CC1BB45} = {3282AC39-1BEB-4C8E-8FA0-2E3F4CC1BB45}
+	EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "BEToolboxXML", "BEToolboxXML\BEToolboxXML.vcxproj", "{3004A4E6-3542-40B1-9B15-331862819988}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "BEToolboxToolExample", "BEToolboxToolExample\BEToolboxToolExample.vcxproj", "{B0EB0F8C-DDAC-4310-B4AB-94B800A204C7}"
+	ProjectSection(ProjectDependencies) = postProject
+		{3282AC39-1BEB-4C8E-8FA0-2E3F4CC1BB45} = {3282AC39-1BEB-4C8E-8FA0-2E3F4CC1BB45}
+	EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ExampleToolUnitTests", "BEToolboxToolExample\ExampleToolUnitTests\ExampleToolUnitTests.vcxproj", "{5D0C9F27-61B4-4E83-9A35-C7E2F1806B4D}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "BEToolboxUnitTests", "BEToolboxUnitTests\BEToolboxUnitTests.vcxproj", "{8B7E21D4-3C5A-4F0E-9A6D-52C1E07F94B3}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "BEToolboxCmdUnitTests", "BEToolboxCmdUnitTests\BEToolboxCmdUnitTests.vcxproj", "{C67FF52E-714E-4C61-8121-B4A48D8A2071}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "BEToolboxCmd", "BEToolboxCmd\BEToolboxCmd.vcxproj", "{65301CDE-C0A1-476E-A240-2DB78B493425}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -28,6 +38,12 @@ Global
 		{3282AC39-1BEB-4C8E-8FA0-2E3F4CC1BB45}.Profile|x64.Build.0 = Profile|x64
 		{3282AC39-1BEB-4C8E-8FA0-2E3F4CC1BB45}.Release|x64.ActiveCfg = Release|x64
 		{3282AC39-1BEB-4C8E-8FA0-2E3F4CC1BB45}.Release|x64.Build.0 = Release|x64
+		{65301CDE-C0A1-476E-A240-2DB78B493425}.Debug|x64.ActiveCfg = Debug|x64
+		{65301CDE-C0A1-476E-A240-2DB78B493425}.Debug|x64.Build.0 = Debug|x64
+		{65301CDE-C0A1-476E-A240-2DB78B493425}.Profile|x64.ActiveCfg = Profile|x64
+		{65301CDE-C0A1-476E-A240-2DB78B493425}.Profile|x64.Build.0 = Profile|x64
+		{65301CDE-C0A1-476E-A240-2DB78B493425}.Release|x64.ActiveCfg = Release|x64
+		{65301CDE-C0A1-476E-A240-2DB78B493425}.Release|x64.Build.0 = Release|x64
 		{20A164A7-E901-4138-BD72-CB98F27ED4CF}.Debug|x64.ActiveCfg = Debug|x64
 		{20A164A7-E901-4138-BD72-CB98F27ED4CF}.Debug|x64.Build.0 = Debug|x64
 		{20A164A7-E901-4138-BD72-CB98F27ED4CF}.Profile|x64.ActiveCfg = Release|x64
@@ -58,6 +74,12 @@ Global
 		{8B7E21D4-3C5A-4F0E-9A6D-52C1E07F94B3}.Profile|x64.Build.0 = Release|x64
 		{8B7E21D4-3C5A-4F0E-9A6D-52C1E07F94B3}.Release|x64.ActiveCfg = Release|x64
 		{8B7E21D4-3C5A-4F0E-9A6D-52C1E07F94B3}.Release|x64.Build.0 = Release|x64
+		{C67FF52E-714E-4C61-8121-B4A48D8A2071}.Debug|x64.ActiveCfg = Debug|x64
+		{C67FF52E-714E-4C61-8121-B4A48D8A2071}.Debug|x64.Build.0 = Debug|x64
+		{C67FF52E-714E-4C61-8121-B4A48D8A2071}.Profile|x64.ActiveCfg = Release|x64
+		{C67FF52E-714E-4C61-8121-B4A48D8A2071}.Profile|x64.Build.0 = Release|x64
+		{C67FF52E-714E-4C61-8121-B4A48D8A2071}.Release|x64.ActiveCfg = Release|x64
+		{C67FF52E-714E-4C61-8121-B4A48D8A2071}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

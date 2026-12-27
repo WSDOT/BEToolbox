@@ -21,103 +21,35 @@
 ///////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
-#include <System\DateTime.h>
 #include "PGStableTitlePageBuilder.h"
+#include "PGStableSession.h"
 #include <Reporter\Reporter.h>
-#include <MFCTools\VersionInfo.h>
-#include "PGStableDoc.h"
 
 using namespace WBFL::Reporter;
 
-CPGStableTitlePageBuilder::CPGStableTitlePageBuilder()
-{
-}
-
-CPGStableTitlePageBuilder::CPGStableTitlePageBuilder(const CPGStableTitlePageBuilder& other) :
-WBFL::ReportMgr::TitlePageBuilder(other)
-{
-}
-
-CPGStableTitlePageBuilder::~CPGStableTitlePageBuilder(void)
+CPGStableTitlePageBuilder::CPGStableTitlePageBuilder(const CPGStableSession& session) :
+   CToolTitlePageBuilder(_T("PGStable"), _T("Prestressed Girder Stability Analysis")), m_Session(session)
 {
 }
 
 Chapter* CPGStableTitlePageBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec) const
 {
-   AFX_MANAGE_STATE(AfxGetStaticModuleState());
+   auto* pTitlePage = CToolTitlePageBuilder::Build(pRptSpec);
 
-   Chapter* pTitlePage = new Chapter;
-
-   Paragraph* pPara = new Paragraph(_T("BEToolboxReportTitle"));
-   (*pTitlePage) << pPara;
-   (*pPara) << _T("PGStable") << Super(symbol(TRADEMARK)) << rptNewLine;
-
-   pPara = new Paragraph(_T("BEToolboxReportSubtitle"));
-   *pTitlePage << pPara;
-   (*pPara) << _T("Prestressed Girder Stability Analysis") << rptNewLine;
-
-   pPara = new Paragraph(_T("BEToolboxCopyright"));
-   *pTitlePage << pPara;
-   *pPara << _T("Copyright ") << symbol(COPYRIGHT) << _T(" ") << WBFL::System::GetCurrentYear() << _T(", WSDOT, All Rights Reserved") << rptNewLine;
-
-   pPara = new Paragraph(_T("BEToolboxReportSubtitle"));
+   auto* pPara = new Paragraph(_T("BEToolboxPrintOnly"));
    *pTitlePage << pPara;
 
-   CVersionInfo verInfo;
-   CString strAppName = AfxGetAppName();
-   strAppName += _T(".dll");
-   verInfo.Load(strAppName);
+   Table* pTable = StyleManager::CreateTableNoHeading(2, _T("Project Properties"));
+   *pPara << pTable << rptNewLine;
 
-   bool bIncludeBuildNumber = false;
-#if defined _DEBUG || defined _BETA_VERSION
-   bIncludeBuildNumber = true;
-#endif
-   CString strVersion = verInfo.GetProductVersionAsString(bIncludeBuildNumber);
-
-   CString str(_T("Version "));
-   str += strVersion;
-#if defined _BETA_VERSION
-   str += CString(_T(" BETA"));
-#endif
-
-   str += CString(_T(" - Built on "));
-   str += CString(__DATE__);
-
-   *pPara << str << rptNewLine;
-
-   *pPara << rptNewLine;
-
-   // Not doing a report cover image, but if we wanted to, here is the code
-   //CString strImage;
-   //strImage.Format(_T("%s%s"),StyleManager::GetImagePath(),m_Type == LIFTING_REPORT ? _T("PGStableLifting.png") : _T("PGStableHauling.png"));
-   //*pPara << Image(strImage.GetBuffer()) << rptNewLine;
-
-   pPara = new Paragraph(_T("BEToolboxPrintOnly"));
-   *pTitlePage << pPara;
-
-   Table* pPropertiesTable = StyleManager::CreateTableNoHeading(2,_T("Project Properties"));
-   *pPara << pPropertiesTable << rptNewLine;
-
-   CPGStableDoc* pDoc = (CPGStableDoc*)EAFGetDocument();
-   CString strEngineer, strCompany, strJob, strComments;
-   pDoc->GetProjectProperties(&strEngineer,&strCompany,&strJob,&strComments);
+   const auto& project = m_Session.GetModel();
    RowIndexType row = 0;
-   (*pPropertiesTable)(row,0) << _T("Engineer");
-   (*pPropertiesTable)(row,1) << strEngineer;
-   row++;
-
-   (*pPropertiesTable)(row,0) << _T("Company");
-   (*pPropertiesTable)(row,1) << strCompany;
-   row++;
-
-   (*pPropertiesTable)(row,0) << _T("Job");
-   (*pPropertiesTable)(row,1) << strJob;
-   row++;
-
-   (*pPropertiesTable)(row,0) << _T("Comments");
-   (*pPropertiesTable)(row,1) << strComments;
-   row++;
-
+   for (const auto& [name, value] : { std::pair{ _T("Engineer"), &project.Engineer }, std::pair{ _T("Company"), &project.Company }, std::pair{ _T("Job"), &project.Job }, std::pair{ _T("Comments"), &project.Comments } })
+   {
+      (*pTable)(row, 0) << name;
+      (*pTable)(row, 1) << value->c_str();
+      row++;
+   }
    return pTitlePage;
 }
 

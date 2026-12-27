@@ -10,6 +10,7 @@ The Curvel tool (`*.Curvel`) computes the elevations, grades and crown slopes of
 | `CCurvelDoc` | Owns the model. |
 | `CCurvelReportWizard` | The input wizard. It works with a copy of the model, and the report specification builder gives that copy to the document when the user is finished. |
 | `CCurvelLocationGrid` | A grid in the wizard. `CCurvelGrid` is its base. |
+| `CCurvelSession` | The model, its files and the report, without a window. See \ref BEToolbox_Sessions. |
 | `CCurvelChapterBuilder` | Writes the report. |
 | `CCurvelImporter`, `CCurvelExporter` | The plug-ins for PGSuper and PGSplice. |
 

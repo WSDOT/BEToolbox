@@ -22,13 +22,13 @@
 
 #pragma once
 #include <ReportManager\ChapterBuilder.h>
-#include "CurvelDoc.h"
+#include "CurvelSession.h"
 
 class CCurvelChapterBuilder :
    public WBFL::ReportMgr::ChapterBuilder
 {
 public:
-   CCurvelChapterBuilder(CCurvelDoc* pDoc);
+   explicit CCurvelChapterBuilder(const CCurvelSession& session);
 
    virtual LPCTSTR GetName() const override;
    virtual Uint16 GetMaxLevel() const override;
@@ -36,5 +36,5 @@ public:
    virtual bool Select() const override { return true; }
 
 private:
-   CCurvelDoc* m_pDoc;
+   const CCurvelSession& m_Session;
 };

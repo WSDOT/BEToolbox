@@ -26,8 +26,6 @@
 #include "stdafx.h"
 #include "..\resource.h"
 #include "GirCompDoc.h"
-#include "GirCompTitlePageBuilder.h"
-#include "GirCompChapterBuilder.h"
 #include "GirCompChildFrame.h"
 #include "..\BEToolboxStatusBar.h"
 
@@ -42,14 +40,7 @@ IMPLEMENT_DYNCREATE(CGirCompDoc, CBEToolboxDoc)
 
 CGirCompDoc::CGirCompDoc() : CBEToolboxDoc()
 {
-   std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pRptBuilder(std::make_shared<WBFL::ReportMgr::ReportBuilder>(_T("GirComp")));
-   GetReportManager()->AddReportBuilder(pRptBuilder);
-
-   std::shared_ptr<WBFL::ReportMgr::TitlePageBuilder> pTitlePageBuilder(std::make_shared<CGirCompTitlePageBuilder>());
-   pRptBuilder->SetTitlePageBuilder( pTitlePageBuilder );
-
-   std::shared_ptr<WBFL::ReportMgr::ChapterBuilder> pChBuilder(std::make_shared<CGirCompChapterBuilder>(this) );
-   pRptBuilder->AddChapterBuilder(pChBuilder);
+   UseSession(m_Session);
 
    EnableUIHints(FALSE); // not using UIHints feature
 }
@@ -85,17 +76,6 @@ void CGirCompDoc::Dump(CDumpContext& dc) const
 #endif
 #endif //_DEBUG
 
-BOOL CGirCompDoc::Init()
-{
-   if ( !CBEToolboxDoc::Init() )
-      return FALSE;
-
-   // The data for a new document. If a file is being opened, LoadTheDocument is called next.
-   m_Model = CGirCompModel();
-
-   return TRUE;
-}
-
 void CGirCompDoc::OnCloseDocument()
 {
    EAFGetApp()->SetUnitsMode(WBFL::EAF::UnitMode::US);
@@ -121,21 +101,6 @@ CString CGirCompDoc::GetDocumentationRootLocation()
    return pApp->GetDocumentationRootLocation();
 }
 
-bool CGirCompDoc::WriteTheDocument(WBFL::System::IStructuredSave* pStrSave)
-{
-   m_Model.Save(pStrSave, EAFGetApp()->GetUnitsMode());
-   return true;
-}
-
-WBFL::EAF::Broker::LoadResult CGirCompDoc::LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad)
-{
-   // The framework catches XStructuredLoad, logs it, and tells the user that the file can't be opened.
-   // The units change only when the whole file was read.
-   auto unitMode = m_Model.Load(pStrLoad);
-   EAFGetApp()->SetUnitsMode(unitMode);
-   return WBFL::EAF::Broker::LoadResult::Success;
-}
-
 CString CGirCompDoc::GetToolbarSectionName()
 {
    return _T("GirComp");
@@ -148,10 +113,12 @@ void CGirCompDoc::OnOldFormat(LPCTSTR lpszPathName)
 
 void CGirCompDoc::SetGirders(const std::vector<CompositeGirder>& girders)
 {
-   if (m_Model.Girders == girders)
+   if (GetGirders() == girders)
       return;
 
-   m_Model.Girders = girders;
+   CGirCompModel model;
+   model.Girders = girders;
+   m_Session.SetModel(model);
    WBFL_LOG(_T("BEToolbox.GirComp"), Debug, _T("Girders changed: {} girders"), girders.size());
 
    SetModifiedFlag();

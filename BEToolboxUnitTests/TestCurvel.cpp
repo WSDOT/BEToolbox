@@ -24,7 +24,7 @@
 #include <CppUnitTest.h>
 #include "..\Curvel\CurvelFile.h"
 #include "..\Curvel\CurvelText.h"
-#include "..\TemporaryFiles.h"
+#include "TemporaryFiles.h"
 #include <CoordGeom\Angle.h>
 #include <System\Checks.h>
 #include <System\ExpectThrow.h>

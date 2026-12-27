@@ -22,14 +22,13 @@
 
 #pragma once
 #include <ReportManager\ChapterBuilder.h>
-#include "UltColDoc.h"
-#include "..\TemporaryFiles.h"
+#include "UltColSession.h"
 
 class CUltColChapterBuilder :
    public WBFL::ReportMgr::ChapterBuilder
 {
 public:
-   CUltColChapterBuilder(CUltColDoc* pDoc);
+   explicit CUltColChapterBuilder(const CUltColSession& session);
 
    virtual LPCTSTR GetName() const override;
    virtual Uint16 GetMaxLevel() const override;
@@ -37,10 +36,8 @@ public:
    virtual bool Select() const override { return true; }
 
 private:
-   CUltColDoc* m_pDoc;
-
-   mutable CTemporaryFiles m_TemporaryFiles; ///< the graphs in the reports. Build is a const function.
+   const CUltColSession& m_Session;
 
    /// Draws the interaction diagram. Returns nullptr if the image can't be saved.
-   WBFL::Reporter::Image* CreateImage(const std::vector<UltColPoint>& points) const;
+   std::unique_ptr<WBFL::Reporter::Image> CreateImage(const std::vector<UltColPoint>& points) const;
 };

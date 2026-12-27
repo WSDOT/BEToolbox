@@ -27,9 +27,8 @@
 
 using namespace WBFL::Reporter;
 
-CBearingChapterBuilder::CBearingChapterBuilder(CBearingDoc* pDoc)
+CBearingChapterBuilder::CBearingChapterBuilder(const CBearingSession& session) : m_Session(session)
 {
-   m_pDoc = pDoc;
 }
 
 CBearingChapterBuilder::~CBearingChapterBuilder(void)
@@ -49,13 +48,13 @@ Uint16 CBearingChapterBuilder::GetMaxLevel() const
 
 Chapter* CBearingChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec,Uint16 level) const
 {
-   const WBFL::Units::IndirectMeasure* pDispUnits = EAFGetApp()->GetDisplayUnits();
+   const WBFL::Units::IndirectMeasure* pDispUnits = &m_Session.GetDisplayUnits();
 
    Chapter* pChapter = new Chapter;
    Paragraph* pPara = new Paragraph;
    (*pChapter) << pPara;
 
-   auto artifact = m_pDoc->GetModel().Check();
+   auto artifact = m_Session.GetModel().Check();
 
    WBFL::EngTools::BearingReporter reporter;
    reporter.BuildSpecCheckChapter(pDispUnits, pChapter, pPara, artifact);

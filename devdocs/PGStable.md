@@ -13,6 +13,7 @@ The PGStable tool (`*.PGStable`) analyzes the stability of a precast girder when
 | `CPGStableReportView` | The base of the three tabs with a report. `CPGStableTruckView` adds the haul truck. |
 | `CPGStableNumbers` | Shows and reads the numbers in the windows. |
 | `CPGStableGrid` | The base of the five grids. |
+| `CPGStableSession` | The model, its files and the reports, without a window. See \ref BEToolbox_Sessions. |
 | `BuildPGStableChapter` | Makes a chapter, or says why the girder can't be analyzed. |
 
 One end seated

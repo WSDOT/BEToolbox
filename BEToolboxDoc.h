@@ -24,6 +24,7 @@
 
 // CBEToolboxDoc document
 #include "BEToolboxLib.h"
+#include "BEToolboxSession.h"
 #include <EAF\EAFDocument.h>
 #include <ReportManager\ReportBuilderManager.h>
 
@@ -50,8 +51,18 @@ public:
 #endif
 
 protected:
+   /// Makes this the document of a session. A document that has one in a member calls this in its constructor. The document then creates,
+   /// opens and saves the session's data, shows its reports, and gives it the application's display units. A document without a session
+   /// overrides Init, WriteTheDocument and LoadTheDocument.
+   void UseSession(CToolSession& session);
+
    /// called when a document is created (New or Open)
-   virtual BOOL Init(); 
+   virtual BOOL Init();
+
+   virtual bool WriteTheDocument(WBFL::System::IStructuredSave* pStrSave) override;
+   virtual WBFL::EAF::Broker::LoadResult LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad) override;
+   virtual BOOL OpenTheDocument(LPCTSTR lpszPathName) override;
+   virtual BOOL SaveTheDocument(LPCTSTR lpszPathName) override;
 
    virtual void LoadToolbarState() override;
    virtual void SaveToolbarState() override;
@@ -79,6 +90,7 @@ protected:
    HICON m_hMainFrameSmallIcon;
 
 private:
+   CToolSession* m_pSession = nullptr;
    std::shared_ptr<WBFL::ReportMgr::ReportBuilderManager> m_pRptMgr{ WBFL::ReportMgr::ReportBuilderManager::Create() };
    std::shared_ptr<const WBFL::ReportMgr::ReportBuilderManager> m_pConstRptMgr{ m_pRptMgr };
 };

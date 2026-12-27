@@ -27,14 +27,12 @@
 #include "..\resource.h"
 #include "ExampleToolDoc.h"
 #include "ExampleToolChildFrame.h"
-#include "ExampleToolChapterBuilder.h"
 #include "BEToolboxStatusBar.h"
 #include "ExampleTool.hh"
 
 #include <EAF\EAFUtilities.h>
 #include <EAF\EAFApp.h>
 #include <EAF\Help.h>
-#include <ReportManager\ReportManager.h>
 #include <System\Logger.h>
 
 
@@ -45,10 +43,7 @@ IMPLEMENT_DYNCREATE(CExampleToolDoc, CBEToolboxDoc)
 
 CExampleToolDoc::CExampleToolDoc()
 {
-   // The tool has one report with one chapter
-   auto pReportBuilder = std::make_shared<WBFL::ReportMgr::ReportBuilder>(_T("Example Tool"));
-   pReportBuilder->AddChapterBuilder(std::make_shared<CExampleToolChapterBuilder>(m_Beam));
-   GetReportManager()->AddReportBuilder(pReportBuilder);
+   UseSession(m_Session); // CBEToolboxDoc creates, loads and saves the data, and shows the reports, with the session
 
    EnableUIHints(FALSE); // not using UIHints feature
 }
@@ -84,18 +79,6 @@ void CExampleToolDoc::Dump(CDumpContext& dc) const
 #endif
 #endif //_DEBUG
 
-BOOL CExampleToolDoc::Init()
-{
-   if (!CBEToolboxDoc::Init())
-   {
-      return FALSE;
-   }
-
-   // The data for a new document. If a file is being opened, LoadTheDocument is called next.
-   m_Beam = CSimpleBeam();
-   return TRUE;
-}
-
 void CExampleToolDoc::OnCloseDocument()
 {
    CBEToolboxDoc::OnCloseDocument();
@@ -103,30 +86,16 @@ void CExampleToolDoc::OnCloseDocument()
 
 void CExampleToolDoc::SetBeam(const CSimpleBeam& beam)
 {
-   if (m_Beam == beam)
+   if (GetBeam() == beam)
       return;
 
-   m_Beam = beam;
+   m_Session.SetModel(beam);
 
    // Log with a category for your tool. Debug messages are off unless the user turns the category on.
    WBFL_LOG(_T("BEToolbox.ExampleTool"), Debug, _T("Beam changed: L = {} m, w = {} N/m"), beam.GetSpanLength(), beam.GetUniformLoad());
 
    SetModifiedFlag();
    UpdateAllViews(nullptr);
-}
-
-bool CExampleToolDoc::WriteTheDocument(WBFL::System::IStructuredSave* pStrSave)
-{
-   m_Beam.Save(pStrSave);
-   return true;
-}
-
-WBFL::EAF::Broker::LoadResult CExampleToolDoc::LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad)
-{
-   // Don't catch XStructuredLoad here. The framework catches it, logs where in the file the problem is,
-   // tells the user that the file can't be opened, and discards this document.
-   m_Beam.Load(pStrLoad);
-   return WBFL::EAF::Broker::LoadResult::Success;
 }
 
 void CExampleToolDoc::LoadDocumentSettings()

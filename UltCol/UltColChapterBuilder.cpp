@@ -24,13 +24,13 @@
 #include "UltColChapterBuilder.h"
 #include "..\BEToolboxColors.h"
 #include <Reporter\Reporter.h>
+#include <Reporter\PngImage.h>
 #include <Graphing/GraphXY.h>
 
 using namespace WBFL::Reporter;
 
-CUltColChapterBuilder::CUltColChapterBuilder(CUltColDoc* pDoc)
+CUltColChapterBuilder::CUltColChapterBuilder(const CUltColSession& session) : m_Session(session)
 {
-   m_pDoc = pDoc;
 }
 
 LPCTSTR CUltColChapterBuilder::GetName() const
@@ -57,15 +57,14 @@ Chapter* CUltColChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMg
    //
    // Echo Input
    //
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
+   const WBFL::Units::IndirectMeasure* pDispUnits = &m_Session.GetDisplayUnits();
 
    INIT_UV_PROTOTYPE( LengthUnitValue,  length, pDispUnits->ComponentDim, true);
    INIT_UV_PROTOTYPE( AreaUnitValue,    area,   pDispUnits->Area,         true);
    INIT_UV_PROTOTYPE( StressUnitValue,  stress, pDispUnits->Stress,       true);
    INIT_UV_PROTOTYPE( StressUnitValue,  modE,   pDispUnits->ModE,         true);
 
-   const auto& model = m_pDoc->GetModel();
+   const auto& model = m_Session.GetModel();
    const auto& column = model.Column;
    const Float64 ecl = model.CompressionStrainLimit;
    const Float64 etl = model.TensionStrainLimit;
@@ -97,8 +96,8 @@ Chapter* CUltColChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMg
 
    const auto points = model.ComputeInteraction();
 
-   if (Image* pImage = CreateImage(points))
-      (*pLayoutTable)(0,1) << pImage;
+   if (auto pImage = CreateImage(points))
+      (*pLayoutTable)(0,1) << pImage.release();
    else
       (*pLayoutTable)(0,1) << _T("The interaction diagram could not be created") << rptNewLine;
 
@@ -134,10 +133,9 @@ Chapter* CUltColChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportMg
    return pChapter;
 }
 
-Image* CUltColChapterBuilder::CreateImage(const std::vector<UltColPoint>& points) const
+std::unique_ptr<Image> CUltColChapterBuilder::CreateImage(const std::vector<UltColPoint>& points) const
 {
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
+   const WBFL::Units::IndirectMeasure* pDispUnits = &m_Session.GetDisplayUnits();
 
    CImage image;
    image.Create(500,500,32);
@@ -196,10 +194,5 @@ Image* CUltColChapterBuilder::CreateImage(const std::vector<UltColPoint>& points
 
    image.ReleaseDC();
 
-   const auto file = m_TemporaryFiles.CreateName(_T("ultcol_"), _T("png"));
-   if (!file || FAILED(image.Save(file->c_str(), Gdiplus::ImageFormatPNG)))
-      return nullptr;
-
-   Image* pImage = new Image(file->c_str(),Image::Baseline,Image::Right);
-   return pImage;
+   return CreatePngImage(image, Image::Baseline, Image::Right);
 }

@@ -4,10 +4,9 @@
     <ClCompile Include="AboutDlg.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="BEToolboxSession.cpp" />
+    <ClCompile Include="BEToolboxCommand.cpp" />
     <ClCompile Include="BEToolboxFile.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="TemporaryFiles.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="BEToolbox.cpp">
@@ -55,7 +54,7 @@
     <ClCompile Include=".\BoxGdr\BoxGdrRptView.cpp">
       <Filter>BoxGdr\Source Files</Filter>
     </ClCompile>
-    <ClCompile Include=".\BoxGdr\BoxGdrTitlePageBuilder.cpp">
+    <ClCompile Include=".\BoxGdr\BoxGdrSession.cpp">
       <Filter>BoxGdr\Source Files</Filter>
     </ClCompile>
     <ClCompile Include=".\BoxGdr\BoxGirder.cpp">
@@ -109,7 +108,7 @@
     <ClCompile Include=".\Curvel\CurvelRptView.cpp">
       <Filter>Curvel\Source Files</Filter>
     </ClCompile>
-    <ClCompile Include=".\Curvel\CurvelTitlePageBuilder.cpp">
+    <ClCompile Include=".\Curvel\CurvelSession.cpp">
       <Filter>Curvel\Source Files</Filter>
     </ClCompile>
     <ClCompile Include=".\GenComp\GenCompChapterBuilder.cpp">
@@ -136,7 +135,7 @@
     <ClCompile Include=".\GenComp\GenCompRptView.cpp">
       <Filter>GenComp\Source Files</Filter>
     </ClCompile>
-    <ClCompile Include=".\GenComp\GenCompTitlePageBuilder.cpp">
+    <ClCompile Include=".\GenComp\GenCompSession.cpp">
       <Filter>GenComp\Source Files</Filter>
     </ClCompile>
     <ClCompile Include=".\GenComp\GenCompFile.cpp">
@@ -169,7 +168,7 @@
     <ClCompile Include=".\GirComp\GirCompRptView.cpp">
       <Filter>GirComp\Source Files</Filter>
     </ClCompile>
-    <ClCompile Include=".\GirComp\GirCompTitlePageBuilder.cpp">
+    <ClCompile Include=".\GirComp\GirCompSession.cpp">
       <Filter>GirComp\Source Files</Filter>
     </ClCompile>
     <ClCompile Include=".\PGStable\PGStableChildFrame.cpp">
@@ -205,22 +204,16 @@
     <ClCompile Include=".\PGStable\PGStableHaulingCriteria.cpp">
       <Filter>PGStable\Source Files</Filter>
     </ClCompile>
-    <ClCompile Include=".\PGStable\PGStableHaulingDetailsChapterBuilder.cpp">
-      <Filter>PGStable\Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include=".\PGStable\PGStableHaulingSummaryChapterBuilder.cpp">
-      <Filter>PGStable\Source Files</Filter>
-    </ClCompile>
     <ClCompile Include=".\PGStable\PGStableHaulingView.cpp">
       <Filter>PGStable\Source Files</Filter>
     </ClCompile>
     <ClCompile Include=".\PGStable\PGStableLiftingCriteria.cpp">
       <Filter>PGStable\Source Files</Filter>
     </ClCompile>
-    <ClCompile Include=".\PGStable\PGStableLiftingDetailsChapterBuilder.cpp">
+    <ClCompile Include=".\PGStable\PGStableSession.cpp">
       <Filter>PGStable\Source Files</Filter>
     </ClCompile>
-    <ClCompile Include=".\PGStable\PGStableLiftingSummaryChapterBuilder.cpp">
+    <ClCompile Include=".\PGStable\PGStableChapterBuilders.cpp">
       <Filter>PGStable\Source Files</Filter>
     </ClCompile>
     <ClCompile Include=".\PGStable\PGStableLiftingView.cpp">
@@ -292,7 +285,7 @@
     <ClCompile Include=".\Spectra\SpectraRptView.cpp">
       <Filter>Spectra\Source Files</Filter>
     </ClCompile>
-    <ClCompile Include=".\Spectra\SpectraTitlePageBuilder.cpp">
+    <ClCompile Include=".\Spectra\SpectraSession.cpp">
       <Filter>Spectra\Source Files</Filter>
     </ClCompile>
     <ClCompile Include=".\SpectraBuilder\SpectraValues.cpp">
@@ -313,7 +306,7 @@
     <ClCompile Include=".\UltCol\UltColDocTemplate.cpp">
       <Filter>UltCol\Source Files</Filter>
     </ClCompile>
-    <ClCompile Include=".\UltCol\UltColTitlePageBuilder.cpp">
+    <ClCompile Include=".\UltCol\UltColSession.cpp">
       <Filter>UltCol\Source Files</Filter>
     </ClCompile>
     <ClCompile Include=".\UltCol\UltColModel.cpp">
@@ -323,12 +316,6 @@
       <Filter>UltCol\Source Files</Filter>
     </ClCompile>
     <ClCompile Include="PGStable\PGStableOneEndSeatedCriteria.cpp">
-      <Filter>PGStable\Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="PGStable\PGStableOneEndSeatedDetailsChapterBuilder.cpp">
-      <Filter>PGStable\Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="PGStable\PGStableOneEndSeatedSummaryChapterBuilder.cpp">
       <Filter>PGStable\Source Files</Filter>
     </ClCompile>
     <ClCompile Include="PGStable\PGStableOneEndSeatedView.cpp">
@@ -355,7 +342,7 @@
     <ClCompile Include="Bearing\BearingRptView.cpp">
       <Filter>Bearing\Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="Bearing\BearingTitlePageBuilder.cpp">
+    <ClCompile Include="Bearing\BearingSession.cpp">
       <Filter>Bearing\Source Files</Filter>
     </ClCompile>
     <ClCompile Include="PGStable\PgStableLongitudinalRebarData.cpp">
@@ -369,10 +356,9 @@
     <ClInclude Include="AboutDlg.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="BEToolboxSession.h" />
+    <ClInclude Include="BEToolboxCommand.h" />
     <ClInclude Include="BEToolboxFile.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="TemporaryFiles.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="BEToolboxApp.h">
@@ -447,7 +433,7 @@
     <ClInclude Include=".\UltCol\UltColDocTemplate.h">
       <Filter>UltCol\Header Files</Filter>
     </ClInclude>
-    <ClInclude Include=".\UltCol\UltColTitlePageBuilder.h">
+    <ClInclude Include=".\UltCol\UltColSession.h">
       <Filter>UltCol\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\UltCol\UltColModel.h">
@@ -483,7 +469,7 @@
     <ClInclude Include=".\Spectra\SpectraRptView.h">
       <Filter>Spectra\Header Files</Filter>
     </ClInclude>
-    <ClInclude Include=".\Spectra\SpectraTitlePageBuilder.h">
+    <ClInclude Include=".\Spectra\SpectraSession.h">
       <Filter>Spectra\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\PGStable\PGStableTitlePageBuilder.h">
@@ -522,22 +508,16 @@
     <ClInclude Include=".\PGStable\PGStableHaulingCriteria.h">
       <Filter>PGStable\Header Files</Filter>
     </ClInclude>
-    <ClInclude Include=".\PGStable\PGStableHaulingDetailsChapterBuilder.h">
-      <Filter>PGStable\Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include=".\PGStable\PGStableHaulingSummaryChapterBuilder.h">
-      <Filter>PGStable\Header Files</Filter>
-    </ClInclude>
     <ClInclude Include=".\PGStable\PGStableHaulingView.h">
       <Filter>PGStable\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\PGStable\PGStableLiftingCriteria.h">
       <Filter>PGStable\Header Files</Filter>
     </ClInclude>
-    <ClInclude Include=".\PGStable\PGStableLiftingDetailsChapterBuilder.h">
+    <ClInclude Include=".\PGStable\PGStableSession.h">
       <Filter>PGStable\Header Files</Filter>
     </ClInclude>
-    <ClInclude Include=".\PGStable\PGStableLiftingSummaryChapterBuilder.h">
+    <ClInclude Include=".\PGStable\PGStableChapterBuilders.h">
       <Filter>PGStable\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\PGStable\PGStableLiftingView.h">
@@ -562,9 +542,6 @@
       <Filter>PGStable\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\PGStable\PGStableNumbers.h">
-      <Filter>PGStable\Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include=".\PGStable\PGStableChapter.h">
       <Filter>PGStable\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\PGStable\PGStableProjectCriteria.h">
@@ -594,7 +571,7 @@
     <ClInclude Include=".\PGStable\PGStableTabView.h">
       <Filter>PGStable\Header Files</Filter>
     </ClInclude>
-    <ClInclude Include=".\GirComp\GirCompTitlePageBuilder.h">
+    <ClInclude Include=".\GirComp\GirCompSession.h">
       <Filter>GirComp\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\GirComp\GirCompChapterBuilder.h">
@@ -642,7 +619,7 @@
     <ClInclude Include=".\BoxGdr\BoxGdrRptView.h">
       <Filter>BoxGdr\Header Files</Filter>
     </ClInclude>
-    <ClInclude Include=".\BoxGdr\BoxGdrTitlePageBuilder.h">
+    <ClInclude Include=".\BoxGdr\BoxGdrSession.h">
       <Filter>BoxGdr\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\BoxGdr\BoxGirder.h">
@@ -696,7 +673,7 @@
     <ClInclude Include=".\Curvel\CurvelRptView.h">
       <Filter>Curvel\Header Files</Filter>
     </ClInclude>
-    <ClInclude Include=".\Curvel\CurvelTitlePageBuilder.h">
+    <ClInclude Include=".\Curvel\CurvelSession.h">
       <Filter>Curvel\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\GenComp\GenCompChapterBuilder.h">
@@ -723,7 +700,7 @@
     <ClInclude Include=".\GenComp\GenCompRptView.h">
       <Filter>GenComp\Header Files</Filter>
     </ClInclude>
-    <ClInclude Include=".\GenComp\GenCompTitlePageBuilder.h">
+    <ClInclude Include=".\GenComp\GenCompSession.h">
       <Filter>GenComp\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\GenComp\GenCompFile.h">
@@ -733,12 +710,6 @@
       <Filter>GenComp\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="PGStable\PGStableOneEndSeatedCriteria.h">
-      <Filter>PGStable\Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="PGStable\PGStableOneEndSeatedDetailsChapterBuilder.h">
-      <Filter>PGStable\Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="PGStable\PGStableOneEndSeatedSummaryChapterBuilder.h">
       <Filter>PGStable\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="PGStable\PGStableOneEndSeatedView.h">
@@ -765,7 +736,7 @@
     <ClInclude Include="Bearing\BearingRptView.h">
       <Filter>Bearing\Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Bearing\BearingTitlePageBuilder.h">
+    <ClInclude Include="Bearing\BearingSession.h">
       <Filter>Bearing\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="PGStable\PGStableLongitudinalRebarData.h">

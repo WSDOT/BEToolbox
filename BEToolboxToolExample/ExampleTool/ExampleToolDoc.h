@@ -23,7 +23,7 @@
 #pragma once
 
 #include "BEToolboxDoc.h"
-#include "SimpleBeam.h"
+#include "ExampleToolSession.h"
 
 class CExampleToolDoc : public CBEToolboxDoc
 {
@@ -35,7 +35,7 @@ public:
 
    virtual CString GetToolbarSectionName() override;
 
-   const CSimpleBeam& GetBeam() const { return m_Beam; }
+   const CSimpleBeam& GetBeam() const { return m_Session.GetModel(); }
 
    /// Changes the beam, marks the document as modified, and updates the report
    void SetBeam(const CSimpleBeam& beam);
@@ -48,13 +48,6 @@ public:
 #endif
 
 protected:
-   // called when a document is created (New or Open)
-   virtual BOOL Init() override; 
-
-   // Called by the framework when the document is to be loaded and saved
-   virtual bool WriteTheDocument(WBFL::System::IStructuredSave* pStrSave) override;
-   virtual WBFL::EAF::Broker::LoadResult LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad) override;
-
    virtual void LoadDocumentSettings() override;
    virtual void SaveDocumentSettings() override;
 
@@ -74,5 +67,5 @@ protected:
    virtual void LoadToolbarResource() override;
 
 private:
-   CSimpleBeam m_Beam;
+   CExampleToolSession m_Session;
 };

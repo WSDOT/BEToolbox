@@ -24,7 +24,7 @@
 
 // CUltColDoc document
 #include "..\BEToolboxDoc.h"
-#include "UltColModel.h"
+#include "UltColSession.h"
 #include <ReportManager\ReportManager.h>
 
 class CUltColDoc : public CBEToolboxDoc
@@ -39,7 +39,7 @@ public:
 
    /// Changes the column and updates the report
    void SetModel(const CUltColModel& model);
-   const CUltColModel& GetModel() const { return m_Model; }
+   const CUltColModel& GetModel() const { return m_Session.GetModel(); }
 
 #ifdef _DEBUG
 	virtual void AssertValid() const override;
@@ -49,13 +49,6 @@ public:
 #endif
 
 protected:
-   /// called when a document is created (New or Open)
-   virtual BOOL Init() override;
-
-   // Called by the framework when the document is to be loaded and saved
-   virtual bool WriteTheDocument(WBFL::System::IStructuredSave* pStrSave) override;
-   virtual WBFL::EAF::Broker::LoadResult LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad) override;
-
    virtual void LoadDocumentSettings() override;
    virtual void SaveDocumentSettings() override;
 
@@ -66,5 +59,5 @@ protected:
 	DECLARE_MESSAGE_MAP()
 
 private:
-   CUltColModel m_Model;
+   CUltColSession m_Session;
 };

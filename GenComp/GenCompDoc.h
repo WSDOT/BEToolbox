@@ -25,7 +25,7 @@
 // CGenCompDoc document
 #include "..\BEToolboxDoc.h"
 #include <ReportManager\ReportManager.h>
-#include "GenCompModel.h"
+#include "GenCompSession.h"
 
 class CGenCompDoc : public CBEToolboxDoc
 {
@@ -37,7 +37,7 @@ public:
 
    virtual CString GetToolbarSectionName() override;
 
-   const GenCompModel& GetModel() const { return m_Model; }
+   const GenCompModel& GetModel() const { return m_Session.GetModel(); }
 
    /// Changes the model and updates the report. Does nothing if it is the same.
    void SetModel(const GenCompModel& model);
@@ -49,11 +49,8 @@ public:
 #endif
 #endif
 
-	virtual BOOL OnNewDocument() override;
 
 protected:
-   virtual BOOL OpenTheDocument(LPCTSTR lpszPathName) override;
-   virtual BOOL SaveTheDocument(LPCTSTR lpszPathName) override;
 
    virtual void LoadDocumentSettings() override;
    virtual void SaveDocumentSettings() override;
@@ -62,7 +59,7 @@ protected:
 
    virtual void OnOldFormat(LPCTSTR lpszPathName) override;
 
-   GenCompModel m_Model;
+   CGenCompSession m_Session;
 
    afx_msg void OnHelpFinder();
    DECLARE_MESSAGE_MAP()

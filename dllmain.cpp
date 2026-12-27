@@ -68,7 +68,6 @@ EAF_OBJECT_ENTRY(CLSID_CurvelImporter, CCurvelImporter)
 EAF_OBJECT_ENTRY(CLSID_GenCompExporter, CGenCompExporter)
 EAF_OBJECT_ENTRY(CLSID_PGStableExporter, CPGStableExporter)
 EAF_OBJECT_ENTRY(CLSID_BEToolboxComponentInfo, CBEToolboxComponentInfo)
-EAF_OBJECT_ENTRY(CLSID_BoxGdrTool, CBoxGdrTool)
 EAF_OBJECT_ENTRY(CLSID_GenCompTool, CGenCompTool)
 EAF_OBJECT_ENTRY(CLSID_GirCompTool, CGirCompTool)
 EAF_OBJECT_ENTRY(CLSID_UltColTool, CUltColTool)
@@ -84,7 +83,16 @@ BOOL CBEToolboxApp::InitInstance()
 {
    Module_.Init(ObjectMap);
 
-   EAFGetApp()->LoadManifest(_T("Manifest.BEToolbox"));
+   // The command line and the unit tests don't have an EAF application. They load the manifests themselves.
+   {
+      CWinApp* pApp = nullptr;
+      {
+         AFX_MANAGE_STATE(AfxGetAppModuleState());
+         pApp = AfxGetApp();
+      }
+      if (pApp && pApp->IsKindOf(RUNTIME_CLASS(CEAFApp)))
+         EAFGetApp()->LoadManifest(_T("Manifest.BEToolbox"));
+   }
 
    GXInit();
 

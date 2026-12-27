@@ -8,7 +8,8 @@ The GenComp tool (`*.GenComp`) computes the section properties of a basic sectio
 | `GenCompFile.h` | Reads and writes files. No MFC. |
 | `CGenCompDimensionGrid` | A grid of points. It doesn't know the document. |
 | `CGenCompDialogBar` | The input panel. `ReadModel` gives a model only when every value is right. |
-| `CGenCompDoc` | Owns the model. `SetModel` changes it and updates the report. |
+| `CGenCompSession` | The model, its files and the report, without a window. See \ref BEToolbox_Sessions. |
+| `CGenCompDoc` | The document of the window. It has a session. `SetModel` changes it and updates the report. |
 | `CGenCompExporter` | Exports a girder section from PGSuper and PGSplice. |
 
 The rules for grids are in \ref BEToolbox_BoxGdr.

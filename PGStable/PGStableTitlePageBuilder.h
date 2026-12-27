@@ -21,17 +21,20 @@
 ///////////////////////////////////////////////////////////////////////
 
 #pragma once
-#include <ReportManager\TitlePageBuilder.h>
 
-class CPGStableTitlePageBuilder :
-   public WBFL::ReportMgr::TitlePageBuilder
+#include "..\BEToolboxSession.h"
+
+class CPGStableSession;
+
+/// BEToolbox's title page with the project's properties
+class CPGStableTitlePageBuilder : public CToolTitlePageBuilder
 {
 public:
-   CPGStableTitlePageBuilder();
-   CPGStableTitlePageBuilder(const CPGStableTitlePageBuilder& other);
-   ~CPGStableTitlePageBuilder(void);
+   explicit CPGStableTitlePageBuilder(const CPGStableSession& session);
 
-   virtual WBFL::Reporter::Chapter* Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec) const override;
+   WBFL::Reporter::Chapter* Build(const std::shared_ptr<const WBFL::ReportMgr::ReportSpecification>& pRptSpec) const override;
+   std::unique_ptr<WBFL::ReportMgr::TitlePageBuilder> Clone() const override;
 
-   virtual std::unique_ptr<WBFL::ReportMgr::TitlePageBuilder> Clone() const override;
+private:
+   const CPGStableSession& m_Session;
 };

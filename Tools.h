@@ -23,6 +23,7 @@
 #pragma once
 
 #include "ToolImpl.h"
+#include "BEToolboxCommand.h"
 
 #include ".\BoxGdr\BoxGdrDocTemplate.h"
 #include ".\BoxGdr\BoxGdrDoc.h"
@@ -65,50 +66,66 @@
 #include ".\Bearing\BearingChildFrame.h"
 
 
-class CBoxGdrTool : public CToolImpl<CBoxGdrDoc, CBoxGdrChildFrame, CBoxGdrRptView, CBoxGdrDocTemplate, IDR_BOXGDR>
+class CBoxGdrTool : public CToolImpl<CBoxGdrDoc, CBoxGdrChildFrame, CBoxGdrRptView, CBoxGdrDocTemplate, IDR_BOXGDR>, public IHeadlessTool
 {
 public:
    virtual CString GetName() const override { return _T("BoxGdr"); }
+   ToolDescription GetDescription() const override { return { L"BoxGdr", L"Compute the section properties of box girders", L"", L".BoxGdr" }; }
+   std::unique_ptr<CToolSession> CreateSession() const override { return std::make_unique<CBoxGdrSession>(); }
 };
 
-class CGenCompTool : public CToolImpl<CGenCompDoc, CGenCompChildFrame, CGenCompRptView, CGenCompDocTemplate,IDR_GENCOMP>
+class CGenCompTool : public CToolImpl<CGenCompDoc, CGenCompChildFrame, CGenCompRptView, CGenCompDocTemplate,IDR_GENCOMP>, public IHeadlessTool
 {
 public:
    virtual CString GetName() const override { return _T("GenComp"); }
+   ToolDescription GetDescription() const override { return { L"GenComp", L"Compute the section properties of composite sections of any shape", L"", L".GenComp" }; }
+   std::unique_ptr<CToolSession> CreateSession() const override { return std::make_unique<CGenCompSession>(); }
 };
 
-class CGirCompTool : public CToolImpl<CGirCompDoc, CGirCompChildFrame, CGirCompRptView, CGirCompDocTemplate, IDR_GIRCOMP>
+class CGirCompTool : public CToolImpl<CGirCompDoc, CGirCompChildFrame, CGirCompRptView, CGirCompDocTemplate, IDR_GIRCOMP>, public IHeadlessTool
 {
 public:
    virtual CString GetName() const override { return _T("GirComp"); }
+   ToolDescription GetDescription() const override { return { L"GirComp", L"Compute the section properties of composite steel girders", L"", L".GirComp" }; }
+   std::unique_ptr<CToolSession> CreateSession() const override { return std::make_unique<CGirCompSession>(); }
 };
 
-class CUltColTool : public CToolImpl<CUltColDoc, CUltColChildFrame, CUltColView, CUltColDocTemplate, IDR_ULTCOL>
+class CUltColTool : public CToolImpl<CUltColDoc, CUltColChildFrame, CUltColView, CUltColDocTemplate, IDR_ULTCOL>, public IHeadlessTool
 {
 public:
    virtual CString GetName() const override { return _T("UltCol"); }
+   ToolDescription GetDescription() const override { return { L"UltCol", L"Find the capacity of circular columns", L"", L".UltCol" }; }
+   std::unique_ptr<CToolSession> CreateSession() const override { return std::make_unique<CUltColSession>(); }
 };
 
-class CCurvelTool : public CToolImpl<CCurvelDoc, CCurvelChildFrame, CCurvelRptView, CCurvelDocTemplate, IDR_CURVEL>
+class CCurvelTool : public CToolImpl<CCurvelDoc, CCurvelChildFrame, CCurvelRptView, CCurvelDocTemplate, IDR_CURVEL>, public IHeadlessTool
 {
 public:
    virtual CString GetName() const override { return _T("Curvel"); }
+   ToolDescription GetDescription() const override { return { L"Curvel", L"Compute the elevations of a vertical curve", L"", L".Curvel" }; }
+   std::unique_ptr<CToolSession> CreateSession() const override { return std::make_unique<CCurvelSession>(); }
 };
 
-class CPGStableTool : public CToolImpl<CPGStableDoc, CPGStableChildFrame, CPGStableTabView, CPGStableDocTemplate, IDR_PGSTABLE>
+class CPGStableTool : public CToolImpl<CPGStableDoc, CPGStableChildFrame, CPGStableTabView, CPGStableDocTemplate, IDR_PGSTABLE>, public IHeadlessTool
 {
 public:
    virtual CString GetName() const override { return _T("PGStable"); }
+   ToolDescription GetDescription() const override { return { L"PGStable", L"Check the stability of prestressed girders during lifting and hauling", L"", L".PGStable" }; }
+   std::unique_ptr<CToolSession> CreateSession() const override { return std::make_unique<CPGStableSession>(); }
 };
 
-class CSpectraTool : public CToolImpl<CSpectraDoc, CSpectraChildFrame, CSpectraRptView, CSpectraDocTemplate, IDR_SPECTRA>
+class CSpectraTool : public CToolImpl<CSpectraDoc, CSpectraChildFrame, CSpectraRptView, CSpectraDocTemplate, IDR_SPECTRA>, public IHeadlessTool
 {
 public:
    virtual CString GetName() const override { return _T("Spectra"); }
+   ToolDescription GetDescription() const override { return { L"Spectra", L"Compute the design response spectrum of a location", L"", L".Spectra" }; }
+   std::unique_ptr<CToolSession> CreateSession() const override { return std::make_unique<CSpectraSession>(); }
 };
 
-class CBearingTool : public CToolImpl<CBearingDoc, CBearingChildFrame, CBearingRptView, CBearingDocTemplate, IDR_BEARING>
+class CBearingTool : public CToolImpl<CBearingDoc, CBearingChildFrame, CBearingRptView, CBearingDocTemplate, IDR_BEARING>, public IHeadlessTool
 {
 public:
    virtual CString GetName() const override { return _T("Bearing"); }
+   ToolDescription GetDescription() const override { return { L"BrgCalc", L"Check elastomeric bearings", L"", L".BrgCalc" }; }
+   std::unique_ptr<CToolSession> CreateSession() const override { return std::make_unique<CBearingSession>(); }
 };

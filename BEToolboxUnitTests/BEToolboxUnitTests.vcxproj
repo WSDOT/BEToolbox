@@ -193,7 +193,7 @@
     <ClCompile Include="..\Spectra\SpectraModel.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="..\TemporaryFiles.cpp">
+    <ClCompile Include="TemporaryFiles.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="..\UltCol\UltColModel.cpp">

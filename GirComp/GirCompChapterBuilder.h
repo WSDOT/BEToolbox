@@ -22,13 +22,13 @@
 
 #pragma once
 #include <ReportManager\ChapterBuilder.h>
-#include "GirCompDoc.h"
+#include "GirCompSession.h"
 
 class CGirCompChapterBuilder :
    public WBFL::ReportMgr::ChapterBuilder
 {
 public:
-   CGirCompChapterBuilder(CGirCompDoc* pDoc);
+   explicit CGirCompChapterBuilder(const CGirCompSession& session);
    ~CGirCompChapterBuilder(void);
 
    virtual LPCTSTR GetName() const override;
@@ -37,7 +37,7 @@ public:
    virtual bool Select() const override { return true; }
 
 private:
-   CGirCompDoc* m_pDoc;
+   const CGirCompSession& m_Session;
 
    void ReportGirder(WBFL::Reporter::Chapter* pChapter, const CompositeGirder& girder) const;
    void ReportGirderProperties(WBFL::Reporter::Chapter* pChapter, const CompositeGirder& girder) const;

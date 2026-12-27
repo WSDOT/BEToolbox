@@ -26,8 +26,6 @@
 #include "stdafx.h"
 #include "..\resource.h"
 #include "SpectraDoc.h"
-#include "SpectraTitlePageBuilder.h"
-#include "SpectraChapterBuilder.h"
 #include "SpectraChildFrame.h"
 #include "..\BEToolboxStatusBar.h"
 
@@ -43,14 +41,7 @@ IMPLEMENT_DYNCREATE(CSpectraDoc, CBEToolboxDoc)
 
 CSpectraDoc::CSpectraDoc() : CBEToolboxDoc()
 {
-   std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pRptBuilder(std::make_shared<WBFL::ReportMgr::ReportBuilder>(_T("Spectra")));
-   GetReportManager()->AddReportBuilder(pRptBuilder);
-
-   std::shared_ptr<WBFL::ReportMgr::TitlePageBuilder> pTitlePageBuilder(std::make_shared<CSpectraTitlePageBuilder>());
-   pRptBuilder->SetTitlePageBuilder( pTitlePageBuilder );
-
-   std::shared_ptr<WBFL::ReportMgr::ChapterBuilder> pChBuilder(std::make_shared<CSpectraChapterBuilder>(this) );
-   pRptBuilder->AddChapterBuilder(pChBuilder);
+   UseSession(m_Session);
 
    EnableUIHints(FALSE); // not using UIHints feature
 
@@ -91,47 +82,11 @@ void CSpectraDoc::Dump(CDumpContext& dc) const
 #endif
 #endif //_DEBUG
 
-BOOL CSpectraDoc::Init()
-{
-   if ( !CBEToolboxDoc::Init() )
-      return FALSE;
-
-   // The map is next to the program
-   TCHAR szProgram[_MAX_PATH];
-   ::GetModuleFileName(nullptr, szProgram, _MAX_PATH);
-   const auto file = std::filesystem::path(szProgram).replace_filename(_T("us_hazard_7pc75.2014.bin"));
-   m_Map = CSeismicHazardMap::Load(file);
-   if (!m_Map)
-   {
-      WBFL_LOG(LogCategory, Warning, _T("The seismic hazard map can't be read: {}"), file.wstring());
-      EAFGetApp()->GetNotificationService().Notify(WBFL::EAF::NotificationSeverity::Error, _T("Failed to load seismic hazard map data."));
-      return FALSE;
-   }
-
-   // The data for a new document. If a file is being opened, LoadTheDocument is called next.
-   m_Model = CSpectraModel();
-
-   return TRUE;
-}
-
 void CSpectraDoc::OnCloseDocument()
 {
    EAFGetApp()->SetUnitsMode(WBFL::EAF::UnitMode::US);
 
    CBEToolboxDoc::OnCloseDocument();
-}
-
-bool CSpectraDoc::WriteTheDocument(WBFL::System::IStructuredSave* pStrSave)
-{
-   m_Model.Save(pStrSave);
-   return true;
-}
-
-WBFL::EAF::Broker::LoadResult CSpectraDoc::LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad)
-{
-   // The framework catches XStructuredLoad, logs it, and tells the user that the file can't be opened
-   m_Model.Load(pStrLoad);
-   return WBFL::EAF::Broker::LoadResult::Success;
 }
 
 void CSpectraDoc::LoadDocumentSettings()
@@ -154,18 +109,13 @@ CString CSpectraDoc::GetDocumentationRootLocation()
 
 void CSpectraDoc::SetModel(const CSpectraModel& model)
 {
-   if (m_Model == model)
+   if (GetModel() == model)
       return;
 
-   m_Model = model;
+   m_Session.SetModel(model);
    WBFL_LOG(LogCategory, Debug, _T("Input changed: latitude = {}, longitude = {}, site class {}"), model.Latitude, model.Longitude, CSpectraModel::GetName(model.Class));
 
    SetModifiedFlag();
    UpdateAllViews(nullptr);
 }
 
-CSpectraModel::Result CSpectraDoc::ComputeSpectra(CResponseSpectra* pSpectra) const
-{
-   PRECONDITION(m_Map.has_value());
-   return m_Model.ComputeSpectra(*m_Map, pSpectra);
-}

@@ -24,7 +24,7 @@
 
 // CSpectraDoc document
 #include "..\BEToolboxDoc.h"
-#include "SpectraModel.h"
+#include "SpectraSession.h"
 #include <ReportManager\ReportManager.h>
 
 class CSpectraDoc : public CBEToolboxDoc
@@ -45,13 +45,6 @@ public:
 #endif
 
 protected:
-   /// called when a document is created (New or Open)
-   virtual BOOL Init(); 
-
-   // Called by the framework when the document is to be loaded and saved
-   virtual bool WriteTheDocument(WBFL::System::IStructuredSave* pStrSave) override;
-   virtual WBFL::EAF::Broker::LoadResult LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad) override;
-
    virtual void LoadDocumentSettings() override;
    virtual void SaveDocumentSettings() override;
 
@@ -61,16 +54,15 @@ protected:
    afx_msg void OnHelpFinder();
 	DECLARE_MESSAGE_MAP()
 
-   CSpectraModel m_Model;
-   std::optional<CSeismicHazardMap> m_Map; ///< read in Init
+   CSpectraSession m_Session;
 
 public:
-   const CSpectraModel& GetModel() const { return m_Model; }
+   const CSpectraModel& GetModel() const { return m_Session.GetModel(); }
 
    /// Changes the input and updates the report. Does nothing if it is the same.
    void SetModel(const CSpectraModel& model);
 
-   [[nodiscard]] CSpectraModel::Result ComputeSpectra(CResponseSpectra* pSpectra) const;
+   [[nodiscard]] CSpectraModel::Result ComputeSpectra(CResponseSpectra* pSpectra) const { return m_Session.ComputeSpectra(pSpectra); }
 
    virtual void OnCloseDocument() override;
 };

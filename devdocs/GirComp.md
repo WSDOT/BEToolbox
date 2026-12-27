@@ -9,7 +9,8 @@ The GirComp tool (`*.GirComp`) computes the section properties of steel girders 
 | `GirCompGrid` | The grid's list of columns, and the text in its cells. No MFC. |
 | `CGirCompModel` | The girders in a document and the file format. No MFC. |
 | `CGirCompDimensionGrid` | The grid window. |
-| `CGirCompDoc` | Owns the model. `SetGirders` changes it and updates the report. |
+| `CGirCompSession` | The model, its files and the report, without a window. See \ref BEToolbox_Sessions. |
+| `CGirCompDoc` | The document of the window. It has a session. `SetGirders` changes it and updates the report. |
 | `CGirCompChapterBuilder` | Writes the report. |
 
 What the results mean

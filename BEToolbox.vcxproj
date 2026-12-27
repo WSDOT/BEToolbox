@@ -213,9 +213,8 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="AboutDlg.cpp" />
-    <ClCompile Include="TemporaryFiles.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
+    <ClCompile Include="BEToolboxSession.cpp" />
+    <ClCompile Include="BEToolboxCommand.cpp" />
     <ClCompile Include="BEToolboxFile.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
@@ -228,7 +227,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="Bearing\BearingRptView.cpp" />
-    <ClCompile Include="Bearing\BearingTitlePageBuilder.cpp" />
+    <ClCompile Include="Bearing\BearingSession.cpp" />
     <ClCompile Include="BEToolbox.cpp" />
     <ClCompile Include="BEToolboxComponentInfo.cpp" />
     <ClCompile Include="BEToolboxDoc.cpp" />
@@ -242,7 +241,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClCompile Include=".\BoxGdr\BoxGdrDoc.cpp" />
     <ClCompile Include=".\BoxGdr\BoxGdrDocTemplate.cpp" />
     <ClCompile Include=".\BoxGdr\BoxGdrRptView.cpp" />
-    <ClCompile Include=".\BoxGdr\BoxGdrTitlePageBuilder.cpp" />
+    <ClCompile Include=".\BoxGdr\BoxGdrSession.cpp" />
     <ClCompile Include=".\BoxGdr\BoxGirder.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
@@ -268,7 +267,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include=".\Curvel\CurvelRptView.cpp" />
-    <ClCompile Include=".\Curvel\CurvelTitlePageBuilder.cpp" />
+    <ClCompile Include=".\Curvel\CurvelSession.cpp" />
     <ClCompile Include="dllmain.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
       </PrecompiledHeader>
@@ -285,7 +284,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClCompile Include=".\GenComp\GenCompDocTemplate.cpp" />
     <ClCompile Include=".\GenComp\GenCompExporter.cpp" />
     <ClCompile Include=".\GenComp\GenCompRptView.cpp" />
-    <ClCompile Include=".\GenComp\GenCompTitlePageBuilder.cpp" />
+    <ClCompile Include=".\GenComp\GenCompSession.cpp" />
     <ClCompile Include=".\GenComp\GenCompFile.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
@@ -302,7 +301,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include=".\GirComp\GirCompRptView.cpp" />
-    <ClCompile Include=".\GirComp\GirCompTitlePageBuilder.cpp" />
+    <ClCompile Include=".\GirComp\GirCompSession.cpp" />
     <ClCompile Include=".\PGStable\PGStableChildFrame.cpp" />
     <ClCompile Include=".\PGStable\PGStableDoc.cpp" />
     <ClCompile Include=".\PGStable\PGStableDocTemplate.cpp" />
@@ -316,14 +315,12 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClCompile Include=".\PGStable\PGStableHaulingCriteria.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include=".\PGStable\PGStableHaulingDetailsChapterBuilder.cpp" />
-    <ClCompile Include=".\PGStable\PGStableHaulingSummaryChapterBuilder.cpp" />
     <ClCompile Include=".\PGStable\PGStableHaulingView.cpp" />
     <ClCompile Include=".\PGStable\PGStableLiftingCriteria.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include=".\PGStable\PGStableLiftingDetailsChapterBuilder.cpp" />
-    <ClCompile Include=".\PGStable\PGStableLiftingSummaryChapterBuilder.cpp" />
+    <ClCompile Include=".\PGStable\PGStableSession.cpp" />
+    <ClCompile Include=".\PGStable\PGStableChapterBuilders.cpp" />
     <ClCompile Include=".\PGStable\PGStableLiftingView.cpp" />
     <ClCompile Include=".\PGStable\PGStableFile.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -364,7 +361,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClCompile Include=".\Spectra\SpectraDoc.cpp" />
     <ClCompile Include=".\Spectra\SpectraDocTemplate.cpp" />
     <ClCompile Include=".\Spectra\SpectraRptView.cpp" />
-    <ClCompile Include=".\Spectra\SpectraTitlePageBuilder.cpp" />
+    <ClCompile Include=".\Spectra\SpectraSession.cpp" />
     <ClCompile Include="PGStable\PgStableLongitudinalRebarData.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
@@ -372,8 +369,6 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClCompile Include="PGStable\PGStableOneEndSeatedCriteria.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="PGStable\PGStableOneEndSeatedDetailsChapterBuilder.cpp" />
-    <ClCompile Include="PGStable\PGStableOneEndSeatedSummaryChapterBuilder.cpp" />
     <ClCompile Include="PGStable\PGStableOneEndSeatedView.cpp" />
     <ClCompile Include="stdafx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
@@ -384,7 +379,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClCompile Include=".\UltCol\UltColDlgBar.cpp" />
     <ClCompile Include=".\UltCol\UltColDoc.cpp" />
     <ClCompile Include=".\UltCol\UltColDocTemplate.cpp" />
-    <ClCompile Include=".\UltCol\UltColTitlePageBuilder.cpp" />
+    <ClCompile Include=".\UltCol\UltColSession.cpp" />
     <ClCompile Include=".\UltCol\UltColModel.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
@@ -402,7 +397,8 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="AboutDlg.h" />
-    <ClInclude Include="TemporaryFiles.h" />
+    <ClInclude Include="BEToolboxSession.h" />
+    <ClInclude Include="BEToolboxCommand.h" />
     <ClInclude Include="BEToolboxFile.h" />
     <ClInclude Include="AutoLib.h" />
     <ClInclude Include="Bearing\BearingChapterBuilder.h" />
@@ -412,7 +408,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include="Bearing\BearingDocTemplate.h" />
     <ClInclude Include="Bearing\BearingModel.h" />
     <ClInclude Include="Bearing\BearingRptView.h" />
-    <ClInclude Include="Bearing\BearingTitlePageBuilder.h" />
+    <ClInclude Include="Bearing\BearingSession.h" />
     <ClInclude Include="BEToolboxApp.h" />
     <ClInclude Include="BEToolboxColors.h" />
     <ClInclude Include="BEToolboxComponentInfo.h" />
@@ -432,7 +428,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\BoxGdr\BoxGdrDoc.h" />
     <ClInclude Include=".\BoxGdr\BoxGdrDocTemplate.h" />
     <ClInclude Include=".\BoxGdr\BoxGdrRptView.h" />
-    <ClInclude Include=".\BoxGdr\BoxGdrTitlePageBuilder.h" />
+    <ClInclude Include=".\BoxGdr\BoxGdrSession.h" />
     <ClInclude Include=".\BoxGdr\BoxGirder.h" />
     <ClInclude Include=".\Curvel\CurvelChapterBuilder.h" />
     <ClInclude Include=".\Curvel\CurvelChildFrame.h" />
@@ -450,7 +446,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\Curvel\CurvelModel.h" />
     <ClInclude Include=".\Curvel\CurvelText.h" />
     <ClInclude Include=".\Curvel\CurvelRptView.h" />
-    <ClInclude Include=".\Curvel\CurvelTitlePageBuilder.h" />
+    <ClInclude Include=".\Curvel\CurvelSession.h" />
     <ClInclude Include="BEToolboxCLSID.h" />
     <ClInclude Include="dllmain.h" />
     <ClInclude Include="Documentation\BEToolbox.hh" />
@@ -462,7 +458,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\GenComp\GenCompDocTemplate.h" />
     <ClInclude Include=".\GenComp\GenCompExporter.h" />
     <ClInclude Include=".\GenComp\GenCompRptView.h" />
-    <ClInclude Include=".\GenComp\GenCompTitlePageBuilder.h" />
+    <ClInclude Include=".\GenComp\GenCompSession.h" />
     <ClInclude Include=".\GenComp\GenCompFile.h" />
     <ClInclude Include=".\GenComp\GenCompModel.h" />
     <ClInclude Include=".\GirComp\GirCompChapterBuilder.h" />
@@ -473,7 +469,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\GirComp\GirCompDocTemplate.h" />
     <ClInclude Include=".\GirComp\GirCompModel.h" />
     <ClInclude Include=".\GirComp\GirCompRptView.h" />
-    <ClInclude Include=".\GirComp\GirCompTitlePageBuilder.h" />
+    <ClInclude Include=".\GirComp\GirCompSession.h" />
     <ClInclude Include=".\PGStable\PGStableChildFrame.h" />
     <ClInclude Include=".\PGStable\PGStableDoc.h" />
     <ClInclude Include=".\PGStable\PGStableDocTemplate.h" />
@@ -485,12 +481,10 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\PGStable\PGStableGirderSectionGrid.h" />
     <ClInclude Include=".\PGStable\PGStableGirderView.h" />
     <ClInclude Include=".\PGStable\PGStableHaulingCriteria.h" />
-    <ClInclude Include=".\PGStable\PGStableHaulingDetailsChapterBuilder.h" />
-    <ClInclude Include=".\PGStable\PGStableHaulingSummaryChapterBuilder.h" />
     <ClInclude Include=".\PGStable\PGStableHaulingView.h" />
     <ClInclude Include=".\PGStable\PGStableLiftingCriteria.h" />
-    <ClInclude Include=".\PGStable\PGStableLiftingDetailsChapterBuilder.h" />
-    <ClInclude Include=".\PGStable\PGStableLiftingSummaryChapterBuilder.h" />
+    <ClInclude Include=".\PGStable\PGStableSession.h" />
+    <ClInclude Include=".\PGStable\PGStableChapterBuilders.h" />
     <ClInclude Include=".\PGStable\PGStableLiftingView.h" />
     <ClInclude Include=".\PGStable\PGStableFile.h" />
     <ClInclude Include=".\PGStable\PGStablePersistence.h" />
@@ -499,7 +493,6 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\PGStable\PGStableReportView.h" />
     <ClInclude Include=".\PGStable\PGStableTruckView.h" />
     <ClInclude Include=".\PGStable\PGStableNumbers.h" />
-    <ClInclude Include=".\PGStable\PGStableChapter.h" />
     <ClInclude Include=".\PGStable\PGStableModel.h" />
     <ClInclude Include=".\PGStable\PGStableProjectCriteria.h" />
     <ClInclude Include=".\PGStable\PGStableNonprismaticGirder.h" />
@@ -513,8 +506,6 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include="PGStable\PGStableLongitudinalRebarData.h" />
     <ClInclude Include="PGStable\PGStableLongRebarGrid.h" />
     <ClInclude Include="PGStable\PGStableOneEndSeatedCriteria.h" />
-    <ClInclude Include="PGStable\PGStableOneEndSeatedDetailsChapterBuilder.h" />
-    <ClInclude Include="PGStable\PGStableOneEndSeatedSummaryChapterBuilder.h" />
     <ClInclude Include="PGStable\PGStableOneEndSeatedView.h" />
     <ClInclude Include="Resource.h" />
     <ClInclude Include=".\Spectra\ResponseSpectra.h" />
@@ -526,7 +517,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\Spectra\SpectraDocTemplate.h" />
     <ClInclude Include=".\Spectra\SpectraModel.h" />
     <ClInclude Include=".\Spectra\SpectraRptView.h" />
-    <ClInclude Include=".\Spectra\SpectraTitlePageBuilder.h" />
+    <ClInclude Include=".\Spectra\SpectraSession.h" />
     <ClInclude Include="stdafx.h" />
     <ClInclude Include="ToolImpl.h" />
     <ClInclude Include="Tools.h" />
@@ -535,7 +526,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\UltCol\UltColDlgBar.h" />
     <ClInclude Include=".\UltCol\UltColDoc.h" />
     <ClInclude Include=".\UltCol\UltColDocTemplate.h" />
-    <ClInclude Include=".\UltCol\UltColTitlePageBuilder.h" />
+    <ClInclude Include=".\UltCol\UltColSession.h" />
     <ClInclude Include=".\UltCol\UltColModel.h" />
     <ClInclude Include=".\UltCol\UltColView.h" />
   </ItemGroup>

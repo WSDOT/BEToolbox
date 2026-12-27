@@ -26,8 +26,6 @@
 #include "stdafx.h"
 #include "..\resource.h"
 #include "BearingDoc.h"
-#include "BearingTitlePageBuilder.h"
-#include "BearingChapterBuilder.h"
 #include "BearingChildFrame.h"
 #include "..\BEToolboxStatusBar.h"
 
@@ -44,17 +42,7 @@ IMPLEMENT_DYNCREATE(CBearingDoc, CBEToolboxDoc)
 
 CBearingDoc::CBearingDoc() : CBEToolboxDoc()
 {
-   std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pRptBuilder(std::make_shared<WBFL::ReportMgr::ReportBuilder>(_T("Bearing")));
-
-   pRptBuilder->EnableHeadingNumbers(true);
-
-   GetReportManager()->AddReportBuilder(pRptBuilder);
-
-   std::shared_ptr<WBFL::ReportMgr::TitlePageBuilder> pTitlePageBuilder(std::make_shared<CBearingTitlePageBuilder>());
-   pRptBuilder->SetTitlePageBuilder( pTitlePageBuilder );
-
-   std::shared_ptr<WBFL::ReportMgr::ChapterBuilder> pChBuilder(std::make_shared<CBearingChapterBuilder>(this) );
-   pRptBuilder->AddChapterBuilder(pChBuilder);
+   UseSession(m_Session);
 
    EnableUIHints(FALSE); // not using UIHints feature
 }
@@ -75,9 +63,9 @@ END_MESSAGE_MAP()
 
 void CBearingDoc::SetModel(const CBearingModel& model)
 {
-   m_Model = model;
+   m_Session.SetModel(model);
 
-   const auto& bearing = m_Model.GetBearing();
+   const auto& bearing = model.GetBearing();
    WBFL_LOG(_T("BEToolbox.Bearing"), Debug, _T("Bearing changed: L = {} m, W = {} m, {} layers"), bearing.GetLength(), bearing.GetWidth(), bearing.GetNumIntLayers());
 
    SetModifiedFlag();
@@ -106,35 +94,9 @@ void CBearingDoc::Dump(CDumpContext& dc) const
 #endif
 #endif //_DEBUG
 
-BOOL CBearingDoc::Init()
-{
-   if ( !CBEToolboxDoc::Init() )
-      return FALSE;
-
-   // The data for a new document. If a file is being opened, LoadTheDocument is called next.
-   m_Model = CBearingModel();
-
-   return TRUE;
-}
-
 void CBearingDoc::OnCloseDocument()
 {
    CBEToolboxDoc::OnCloseDocument();
-}
-
-bool CBearingDoc::WriteTheDocument(WBFL::System::IStructuredSave* pStrSave)
-{
-   m_Model.Save(pStrSave, EAFGetApp()->GetUnitsMode());
-   return true;
-}
-
-WBFL::EAF::Broker::LoadResult CBearingDoc::LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad)
-{
-   // The framework catches XStructuredLoad, logs it, and tells the user that the file can't be opened.
-   // The units change only when the whole bearing was read.
-   auto unitMode = m_Model.Load(pStrLoad);
-   EAFGetApp()->SetUnitsMode(unitMode);
-   return WBFL::EAF::Broker::LoadResult::Success;
 }
 
 void CBearingDoc::LoadDocumentSettings()

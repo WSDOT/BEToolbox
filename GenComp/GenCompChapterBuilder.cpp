@@ -25,15 +25,15 @@
 #include "..\BEToolboxColors.h"
 
 #include <Reporter\Reporter.h>
+#include <Reporter\PngImage.h>
 #include <Graphing/GraphXY.h>
 
 #include <GeomModel/ShapeProperties.h>
 
 using namespace WBFL::Reporter;
 
-CGenCompChapterBuilder::CGenCompChapterBuilder(CGenCompDoc* pDoc)
+CGenCompChapterBuilder::CGenCompChapterBuilder(const CGenCompSession& session) : m_Session(session)
 {
-   m_pDoc = pDoc;
 }
 
 LPCTSTR CGenCompChapterBuilder::GetName() const
@@ -58,8 +58,7 @@ Chapter* CGenCompChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
 
    (*pPara) << pLayoutTable;
 
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
+   const WBFL::Units::IndirectMeasure* pDispUnits = &m_Session.GetDisplayUnits();
 
    INIT_UV_PROTOTYPE( LengthUnitValue,  length, pDispUnits->ComponentDim, false);
 
@@ -79,7 +78,7 @@ Chapter* CGenCompChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
    //
    // Echo Input
    //
-   const auto& model = m_pDoc->GetModel();
+   const auto& model = m_Session.GetModel();
    auto writePoints = [&length](Table& table, const std::vector<GenCompPoint>& points)
    {
       RowIndexType row = table.GetNumberOfHeaderRows();
@@ -114,8 +113,8 @@ Chapter* CGenCompChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
    *pPara << rptNewPage;
 
    // The drawing is there also when something is wrong. It can show which point it is.
-   if (Image* pImage = CreateImage())
-      *pPara << pImage << rptNewLine;
+   if (auto pImage = CreateImage())
+      *pPara << pImage.release() << rptNewLine;
    else
       *pPara << _T("The drawing could not be created") << rptNewLine;
 
@@ -125,8 +124,7 @@ Chapter* CGenCompChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
 
 void CGenCompChapterBuilder::WriteSectionProperties(Paragraph& para,const WBFL::Geometry::ShapeProperties& shapeProps) const
 {
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
+   const WBFL::Units::IndirectMeasure* pDispUnits = &m_Session.GetDisplayUnits();
 
    INIT_UV_PROTOTYPE( LengthUnitValue,  length, pDispUnits->ComponentDim, true);
    INIT_UV_PROTOTYPE( Length2UnitValue,  area, pDispUnits->Area, true);
@@ -151,10 +149,9 @@ void CGenCompChapterBuilder::WriteSectionProperties(Paragraph& para,const WBFL::
    para << _T("Ixy = ") << momentOfInertia.SetValue(Ixy) << rptNewLine;
 }
 
-Image* CGenCompChapterBuilder::CreateImage() const
+std::unique_ptr<Image> CGenCompChapterBuilder::CreateImage() const
 {
-   CEAFApp* pApp = EAFGetApp();
-   const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();
+   const WBFL::Units::IndirectMeasure* pDispUnits = &m_Session.GetDisplayUnits();
 
    CImage image;
    image.Create(500,500,32);
@@ -217,8 +214,8 @@ Image* CGenCompChapterBuilder::CreateImage() const
       if (!points.empty())
          addPoint(points.front()); // close the shape
    };
-   addShape(primarySeries, m_pDoc->GetModel().BasicSection);
-   addShape(secondarySeries, m_pDoc->GetModel().CompositePiece);
+   addShape(primarySeries, m_Session.GetModel().BasicSection);
+   addShape(secondarySeries, m_Session.GetModel().CompositePiece);
 
    // Updates the graph metrics based on "nice" axis ranges
    graph.UpdateGraphMetrics(pDC->GetSafeHdc());
@@ -226,10 +223,5 @@ Image* CGenCompChapterBuilder::CreateImage() const
 
    image.ReleaseDC();
 
-   const auto file = m_TemporaryFiles.CreateName(_T("gencomp_"), _T("png"));
-   if (!file || FAILED(image.Save(file->c_str(), Gdiplus::ImageFormatPNG)))
-      return nullptr;
-
-   Image* pImage = new Image(file->c_str(),Image::Baseline,Image::None);
-   return pImage;
+   return CreatePngImage(image, Image::Baseline, Image::None);
 }

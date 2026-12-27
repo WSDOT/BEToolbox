@@ -26,8 +26,6 @@
 #include "stdafx.h"
 #include "..\resource.h"
 #include "UltColDoc.h"
-#include "UltColTitlePageBuilder.h"
-#include "UltColChapterBuilder.h"
 #include "..\BEToolboxStatusBar.h"
 
 #include <EAF\EAFUtilities.h>
@@ -40,14 +38,7 @@ IMPLEMENT_DYNCREATE(CUltColDoc, CBEToolboxDoc)
 
 CUltColDoc::CUltColDoc() : CBEToolboxDoc()
 {
-   std::shared_ptr<WBFL::ReportMgr::ReportBuilder> pRptBuilder(std::make_shared<WBFL::ReportMgr::ReportBuilder>(_T("UltCol")));
-   GetReportManager()->AddReportBuilder(pRptBuilder);
-
-   std::shared_ptr<WBFL::ReportMgr::TitlePageBuilder> pTitlePageBuilder(std::make_shared<CUltColTitlePageBuilder>());
-   pRptBuilder->SetTitlePageBuilder( pTitlePageBuilder );
-
-   std::shared_ptr<WBFL::ReportMgr::ChapterBuilder> pChBuilder(std::make_shared<CUltColChapterBuilder>(this) );
-   pRptBuilder->AddChapterBuilder(pChBuilder);
+   UseSession(m_Session);
 
    EnableUIHints(FALSE); // not using UIHints feature
 }
@@ -84,22 +75,11 @@ void CUltColDoc::Dump(CDumpContext& dc) const
 #endif
 #endif //_DEBUG
 
-BOOL CUltColDoc::Init()
-{
-   if ( !CBEToolboxDoc::Init() )
-      return FALSE;
-
-   // The data for a new document. If a file is being opened, LoadTheDocument is called next.
-   m_Model = CUltColModel();
-
-   return TRUE;
-}
-
 void CUltColDoc::SetModel(const CUltColModel& model)
 {
-   m_Model = model;
+   m_Session.SetModel(model);
 
-   const auto& column = m_Model.Column;
+   const auto& column = model.Column;
    WBFL_LOG(_T("BEToolbox.UltCol"), Debug, _T("Column changed: diameter = {} m, As = {} m2, cover = {} m"), column.GetDiameter(), column.GetAs(), column.GetCover());
 
    SetModifiedFlag();
@@ -109,21 +89,6 @@ void CUltColDoc::SetModel(const CUltColModel& model)
 void CUltColDoc::OnRefreshReport()
 {
    UpdateAllViews(nullptr);
-}
-
-bool CUltColDoc::WriteTheDocument(WBFL::System::IStructuredSave* pStrSave)
-{
-   m_Model.Save(pStrSave, EAFGetApp()->GetUnitsMode());
-   return true;
-}
-
-WBFL::EAF::Broker::LoadResult CUltColDoc::LoadTheDocument(WBFL::System::IStructuredLoad* pStrLoad)
-{
-   // The framework catches XStructuredLoad, logs it, and tells the user that the file can't be opened.
-   // The units change only when the whole column was read.
-   const auto unitMode = m_Model.Load(pStrLoad);
-   EAFGetApp()->SetUnitsMode(unitMode);
-   return WBFL::EAF::Broker::LoadResult::Success;
 }
 
 CString CUltColDoc::GetToolbarSectionName()

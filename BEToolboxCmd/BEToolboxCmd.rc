@@ -1,0 +1,5 @@
+#include "winres.h"
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+#include "res\BEToolboxCmd.rc2"  // version resource; uses the version number in WBFLVersion.h

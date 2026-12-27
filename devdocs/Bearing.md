@@ -5,7 +5,8 @@ The Bearing tool (BrgCalc, `*.brgcalc`) checks an elastomeric bearing by AASHTO 
 | Class | What it does |
 |-------|--------------|
 | `CBearingModel` | The bearing, its loads and the criteria; the check; the file format. No MFC. |
-| `CBearingDoc` | Owns the model. `SetModel` changes it and updates the report. |
+| `CBearingSession` | The model, its files and the report, without a window. See \ref BEToolbox_Sessions. |
+| `CBearingDoc` | The document of the window. It has a session. `SetModel` changes it and updates the report. |
 | `CBearingDialogBar` | The input panel. Checks what the user enters. |
 | `CBearingChildFrame` | Handles the panel's buttons: update, method, specification and units. |
 | `CBearingChapterBuilder` | Writes the report from the result of `CBearingModel::Check`. |

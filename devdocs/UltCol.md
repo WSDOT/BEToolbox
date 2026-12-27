@@ -5,7 +5,8 @@ The UltCol tool (`*.UltCol`) computes the interaction diagram of a circular rein
 | Class | What it does |
 |-------|--------------|
 | `CUltColModel` | The column, the strain limits, `FindError`, `ComputeInteraction`, and the file format. No MFC. |
-| `CUltColDoc` | Owns the model. `SetModel` changes it and updates the report. |
+| `CUltColSession` | The model, its files and the report, without a window. See \ref BEToolbox_Sessions. |
+| `CUltColDoc` | The document of the window. It has a session. `SetModel` changes it and updates the report. |
 | `CUltColDlgBar` | The input panel. It refuses a column that can't be analyzed. |
 | `CUltColChapterBuilder` | Writes the report and draws the graph. It doesn't calculate. |
 
@@ -24,4 +25,4 @@ All values are in system units.
 
 Graphs in reports
 -----------------
-`CTemporaryFiles` gives names for the image files and deletes them when the chapter builder is destroyed. Use it in any tool that draws a graph in a report.
+The graph is drawn into a `CImage`, and `WBFL::Reporter::CreatePngImage` makes a picture for the report from it. There are no picture files. Do the same in any tool that draws a graph in a report.
