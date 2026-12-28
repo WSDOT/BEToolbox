@@ -118,6 +118,28 @@ namespace BEToolboxUnitTests
          Assert::AreEqual(I, composite.GetIxx(), 1.0e-9);
       }
 
+      TEST_METHOD(Properties_AwayFromTheOrigin)
+      {
+         // the same section somewhere else has the same properties, except for the centroid
+         const auto model = CreateSection();
+         auto moved = model;
+         for (auto* shape : { &moved.BasicSection, &moved.CompositePiece })
+         {
+            for (auto& point : *shape)
+            {
+               point.X += 30.0;
+               point.Y += 40.0;
+            }
+         }
+         const auto expected = model.ComputeCompositeProperties();
+         const auto actual = moved.ComputeCompositeProperties();
+         Assert::AreEqual(expected.GetIxx(), actual.GetIxx(), 1.0e-9);
+         Assert::AreEqual(expected.GetYtop(), actual.GetYtop(), 1.0e-9);
+         Assert::AreEqual(expected.GetYbottom(), actual.GetYbottom(), 1.0e-9);
+         Assert::AreEqual(expected.GetXleft(), actual.GetXleft(), 1.0e-9);
+         Assert::AreEqual(expected.GetXright(), actual.GetXright(), 1.0e-9);
+      }
+
       TEST_METHOD(Properties_EitherDirection)
       {
          const auto model = CreateSection();
