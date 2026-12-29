@@ -148,7 +148,8 @@ namespace BEToolboxUnitTests
       {
          auto check = [](const CBearingModel& model)
          {
-            const auto& criteria = model.Check().GetBearingDesignCriteria();
+            const auto artifact = model.Check(); // the criteria are a part of the artifact
+            const auto& criteria = artifact.GetBearingDesignCriteria();
 
             // Method A, LRFD 14.7.6.3.2: total load/(1.25 ksi) = 800 kN/8618.4466 kPa = 0.0928241 m^2
             Assert::AreEqual(0.0928241, criteria.GetMinimumAllowableArea(), 1.0e-6);
