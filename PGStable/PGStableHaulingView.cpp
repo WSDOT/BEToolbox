@@ -75,7 +75,7 @@ void CPGStableHaulingView::DoDataExchange(CDataExchange* pDX)
    Float64 radius = problem.GetTurningRadius();
    WBFL::Stability::CFType cfType = problem.GetCentrifugalForceType();
    m_Numbers.UnitValue(pDX, IDC_VELOCITY, IDC_VELOCITY_UNIT, velocity, units.Velocity);
-   m_Numbers.UnitValue(pDX, IDC_RADIUS, IDC_RADIUS_UNIT, radius, units.AlignmentLength);
+   m_Numbers.UnitValue(pDX, IDC_RADIUS, IDC_RADIUS_UNIT, radius, units.AlignmentLength, CPGStableNumbers::Limit::Positive);
    DDX_CBEnum(pDX, IDC_CF_TYPE, cfType);
 
    Float64 superelevation = problem.GetSuperelevation();

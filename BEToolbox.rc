@@ -575,7 +575,7 @@ BEGIN
     GROUPBOX        "Factors of Safety",IDC_STATIC,17,513,233,36
     LTEXT           "Cracking",IDC_STATIC,25,529,28,8
     EDITTEXT        IDC_HAULING_FS_CRACKING,57,527,40,14,ES_AUTOHSCROLL
-    LTEXT           "Failure/Rollover",IDC_STATIC,110,531,51,8
+    LTEXT           "Rollover",IDC_STATIC,110,531,51,8
     EDITTEXT        IDC_HAULING_FS_FAILURE,166,528,40,14,ES_AUTOHSCROLL
     GROUPBOX        "Allowable Concrete Stress",IDC_STATIC,18,553,233,220
     LTEXT           "Compression",IDC_STATIC_ACSCS2,24,564,41,8
@@ -718,7 +718,7 @@ BEGIN
     GROUPBOX        "Factors of Safety",IDC_STATIC,17,513,233,36
     LTEXT           "Cracking",IDC_STATIC,25,529,28,8
     EDITTEXT        IDC_HAULING_FS_CRACKING,57,527,40,14,ES_AUTOHSCROLL
-    LTEXT           "Failure/Rollover",IDC_STATIC,110,531,51,8
+    LTEXT           "Rollover",IDC_STATIC,110,531,51,8
     EDITTEXT        IDC_HAULING_FS_FAILURE,166,528,40,14,ES_AUTOHSCROLL
     GROUPBOX        "Allowable Concrete Stress",IDC_STATIC,18,553,233,136
     LTEXT           "Compression",IDC_STATIC_ACSCS2,24,564,41,8

@@ -23,7 +23,7 @@ Item | Description
 -----|-----------------
 Lift Point | Distance from the ends of the girder to the lift point
 Impact Up/Down | Dynamic load allowance (impact)
-Lift Angle from Horizontal | Inclination of lifting cables measured from horizontal.
+Lift Angle from Horizontal | Inclination of lifting cables measured from horizontal. Enter an angle that is more than 0 and not more than 90 degrees. The horizontal force of inclined cables compresses the girder. If this force, including impact, is not less than the critical load of the girder, the girder buckles laterally and is reported as unstable.
 Wind Loading | Select the wind loading type and enter the loading parameters. For Wind Speed, enter the wind velocity and wind pressure will be comptued according to LRFD 3.8.1.2. For Wind Pressure, enter a pressure loading applied to the vertical surface of the girder.
 Overhang Bracket | Deck form overhang brackets may be attached to the girder prior to lifting from the haul vehicle to facilitate construction. Enter an equivalent weight per unit length and eccentricity of the resultant overhang bracket weight from the centerline of the girder. Positive value for weight is in the direction of gravity (downwards). Positive values for eccentricity is in the direction of sweep.
 Vertical Camber | Enter the camber at the time of lift and a camber multiplier, if applicable. This value should include formed camber when applicable.

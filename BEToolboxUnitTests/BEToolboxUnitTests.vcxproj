@@ -109,6 +109,7 @@
     <ClCompile Include="TestBearingModel.cpp" />
     <ClCompile Include="TestBoxGirder.cpp" />
     <ClCompile Include="TestCurvel.cpp" />
+    <ClCompile Include="TestCurvelRoadwayData.cpp" />
     <ClCompile Include="TestGenComp.cpp" />
     <ClCompile Include="TestGirComp.cpp" />
     <ClCompile Include="TestPGStableProjectCriteria.cpp">
@@ -134,6 +135,9 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="..\Curvel\CurvelModel.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Curvel\CurvelRoadwayData.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="..\Curvel\CurvelText.cpp">

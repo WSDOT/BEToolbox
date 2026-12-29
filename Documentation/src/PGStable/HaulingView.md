@@ -31,7 +31,7 @@ Wind Loading | Select the wind loading type and enter the loading parameters. Fo
 Overhang Bracket | Deck form overhang brackets may be attached to the girder prior to transport to facilitate on site construction. Enter an equivalent weight per unit length and eccentricity of the resultant overhang bracket weight from the centerline of the girder. Positive value for weight is in the direction of gravity (downwards). Positive values for eccentricity is in the direction of sweep.
 Centrifugal Force | Select the centrifugal force type; Favorable or Adverse. Favorable forces act away from the center of the turning movement while Adverse forces act inwards.
 Speed | Enter the turning speed
-Turning Radius | Enter the turning radius
+Turning Radius | Enter the turning radius. It must be more than zero.
 Vertical Camber | Enter the camber and a camber multiplier, if applicable. This value should include formed camber when applicable.
 Lateral Camber | Asymmetric girders can have lateral deflections due to the geometry of the section. Prestressing that is not symmetric with respect to the vertical axis of the girder can also have lateral deflection. Enter the lateral camber if applicable.
 Haul Truck | Select a haul truck from the drop down list or select "Define haul truck" to input the haul truck parameters
@@ -49,7 +49,7 @@ Define the analysis criteria
 
 Item | Description
 -----|----------
-Factors of Safety | Enter the factors of safety against cracking and failure
+Factors of Safety | Enter the factors of safety against cracking and rollover. The girder is assumed to be cracked when it rolls over.
 Evaluate stresses | Select the method for computing and evaluating stresses in the girder. Stresses computed for a plumb girder do not account for the tilt of the girder into its equilibrium position. Stresses computed for a tilted girder account for the girder tilting into its equilibrium position.
 Compression | Enter the coefficients for computing allowable compression. The general compression limit is used for compression stress in the general bending condition (girder weight plus prestress). The lateral bending compression limit is used for peak stresses at the section extremities when lateral bending due to girder tilt, wind, and centrifugal force are considered.
 Tension | Enter the coefficients for computing allowable tension with and without sufficient bonded reinforcement. There are allowable tension limits for the Normal Crown Slope and Maximum Superelevation cases

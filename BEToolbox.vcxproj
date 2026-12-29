@@ -263,6 +263,9 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClCompile Include=".\Curvel\CurvelModel.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include=".\Curvel\CurvelRoadwayData.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include=".\Curvel\CurvelText.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
@@ -340,6 +343,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClCompile Include=".\PGStable\PGStableNonprismaticGirder.cpp" />
     <ClCompile Include=".\PGStable\PGStablePointLoadGrid.cpp" />
     <ClCompile Include=".\PGStable\PGStablePrismaticGirder.cpp" />
+    <ClCompile Include=".\PGStable\PGStableBondedReinforcement.cpp" />
     <ClCompile Include=".\PGStable\PGStableStrands.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
@@ -444,6 +448,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\Curvel\CurvelFile.h" />
     <ClInclude Include=".\Curvel\CurvelGrid.h" />
     <ClInclude Include=".\Curvel\CurvelModel.h" />
+    <ClInclude Include=".\Curvel\CurvelRoadwayData.h" />
     <ClInclude Include=".\Curvel\CurvelText.h" />
     <ClInclude Include=".\Curvel\CurvelRptView.h" />
     <ClInclude Include=".\Curvel\CurvelSession.h" />
@@ -494,6 +499,7 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\PGStable\PGStableTruckView.h" />
     <ClInclude Include=".\PGStable\PGStableNumbers.h" />
     <ClInclude Include=".\PGStable\PGStableModel.h" />
+    <ClInclude Include=".\PGStable\PGStableBondedReinforcement.h" />
     <ClInclude Include=".\PGStable\PGStableProjectCriteria.h" />
     <ClInclude Include=".\PGStable\PGStableNonprismaticGirder.h" />
     <ClInclude Include=".\PGStable\PGStablePluginCATID.h" />

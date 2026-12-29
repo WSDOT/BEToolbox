@@ -351,12 +351,10 @@ namespace BEToolboxUnitTests
          constexpr auto crown = +HaulingSlope::CrownSlope;
          constexpr auto super = +HaulingSlope::Superelevation;
          AreClose(1.482824679, hauling.MinFScr[crown]);
-         AreClose(4.578587595, hauling.MinFsFailure[crown]);
          AreClose(3.471284064, hauling.MinFsRollover[crown]);
          Assert::AreEqual(4143997.478, hauling.MaxStress[crown], 0.01);
          Assert::AreEqual(-27659931.21, hauling.MinStress[crown], 0.01);
          AreClose(0, hauling.MinFScr[super]);
-         AreClose(4.096631006, hauling.MinFsFailure[super]);
          AreClose(2.531723616, hauling.MinFsRollover[super]);
          Assert::AreEqual(6050344.251, hauling.MaxStress[super], 0.01);
          Assert::AreEqual(-28840050.64, hauling.MinStress[super], 0.01);
@@ -516,6 +514,8 @@ namespace BEToolboxUnitTests
          });
          check(_T("K1 and K2"), [](CPGStableModel& model) { model.SetK1(0); });
          check(_T("K1 and K2"), [](CPGStableModel& model) { model.SetDensity(0); });
+         for (Float64 angle : { 0.0, -0.5, 1.6, std::numeric_limits<Float64>::quiet_NaN() })
+            check(_T("lift angle"), [angle](CPGStableModel& model) { auto p = model.GetLiftingStabilityProblem(); p.SetLiftAngle(angle); model.SetLiftingStabilityProblem(p); });
          for (Float64 X : { -1.0, FromFeet(101) })
             check(_T("point loads"), [X](CPGStableModel& model) { auto girder = model.GetGirder(Prismatic); girder.AddPointLoad(X, -1000); model.SetGirder(Prismatic, girder); });
          for (Float64 L : { -1.0, FromFeet(101) })
@@ -528,6 +528,19 @@ namespace BEToolboxUnitTests
             s.Xh4 = 1.1;
             model.SetStrands(Nonprismatic, Lifting, s);
          });
+      }
+
+      TEST_METHOD(FindError_TurningRadius)
+      {
+         for (Float64 radius : { 0.0, -10.0 })
+         {
+            CPGStableModel model;
+            auto problem = model.GetHaulingStabilityProblem();
+            problem.SetTurningRadius(radius);
+            model.SetHaulingStabilityProblem(problem);
+            Assert::IsTrue(model.FindError(Hauling)->find(_T("turning radius")) != std::_tstring::npos);
+            Assert::IsFalse(model.FindError(OneEndSeated).has_value());
+         }
       }
 
       // An error in the input of one view doesn't stop the others

@@ -30,6 +30,7 @@
 #include <EAF\EAFDisplayUnits.h>
 
 #include "CurvelFile.h"
+#include "CurvelRoadwayData.h"
 #include <EAF\EAFApp.h>
 #include <EAF\SafeSave.h>
 #include <System\Logger.h>
@@ -121,20 +122,10 @@ HRESULT CCurvelExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
       ///////////////////////////////////////////////////////////////
       const ProfileData2& profileData = pRoadway->GetProfileData2();
 
-      if ( profileData.VertCurves.size() == 0 )
+      // A profile without vertical curves gets a curve of zero length in Curvel
+      int curveIdx = 0;
+      if ( !profileData.VertCurves.empty() )
       {
-         // No vertical curves in PGSuper/PGSplice... create a zero length
-         // curve Curvel
-         model.EntryGrade = profileData.Grade;
-         model.ExitGrade = profileData.Grade;
-         model.Length = 0.0;
-         model.PVIStation = profileData.Station;
-         model.PVIElevation = profileData.Elevation;
-      }
-      else
-      {
-         int curveIdx = 0;
-
          // Curvel supports a single vertical curve, select which vertical curve to export to Curvel
          if ( 1 < profileData.VertCurves.size() )
          {
@@ -162,25 +153,8 @@ HRESULT CCurvelExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
             AfxMessageBox(_T("Cannot export profile information. Curvel does not support unsymmetric vertical curves"),MB_OK | MB_ICONSTOP);
             return S_FALSE;
          }
-
-         model.EntryGrade = profileData.Grade;
-         model.ExitGrade = vCurve.ExitGrade;
-         model.Length = vCurve.L1 + vCurve.L2;
-
-         if ( IsEqual(profileData.Station,vCurve.PVIStation) )
-         {
-            model.PVIStation = profileData.Station;
-            model.PVIElevation = profileData.Elevation;
-         }
-         else
-         {
-            // Reference station and PVI of vertical curve are at different locations... compute
-            // the PVI elevation
-            Float64 pviElevation = profileData.Elevation + profileData.Grade*(vCurve.PVIStation - profileData.Station);
-            model.PVIStation = vCurve.PVIStation;
-            model.PVIElevation = pviElevation;
-         }
       }
+      SetVerticalCurve(model, profileData, curveIdx);
 
       ///////////////////////////////////////////////////////////////
       // Export crown slopes

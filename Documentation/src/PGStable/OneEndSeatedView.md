@@ -49,7 +49,7 @@ Define the analysis criteria
 
 Item | Description
 -----|----------
-Factors of Safety | Enter the factors of safety against cracking and failure
+Factors of Safety | Enter the factors of safety against cracking and rollover. The girder is assumed to be cracked when it rolls over.
 Evaluate stresses | Select the method for computing and evaluating stresses in the girder. Stresses computed for a plumb girder do not account for the tilt of the girder into its equilibrium position. Stresses computed for a tilted girder account for the girder tilting into its equilibrium position.
 Compression | Enter the coefficients for computing allowable compression. The general compression limit is used for compression stress in the general bending condition (girder weight plus prestress). The lateral bending compression limit is used for peak stresses at the section extremities when lateral bending due to girder tilt, wind, and centrifugal force are considered.
 Tension | Enter the coefficients for computing allowable tension with and without sufficient bonded reinforcement.

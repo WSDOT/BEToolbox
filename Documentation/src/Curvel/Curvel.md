@@ -60,3 +60,19 @@ The project definition can be revised by pressing the [Edit] button in the upper
 # Analysis Results
 The results of the elevation analysis are shown below. The results consist of a listing of the input data followed by key parameters of the vertical curve and the profile grade elevation, profile grade slope, crown slopes, and elevation at the requested locations.
 ![](curvel_results.jpg)
+
+# Exchanging Data with PGSuper and PGSplice
+The import and export commands of PGSuper and PGSplice transfer the vertical profile and the roadway sections.
+
+Importing a Curvel file:
+* The project gets one vertical curve.
+* If "Correct for superelevation or crown" is checked, the project gets three roadway sections. If there is an offset between the crown point and the profile grade line, each section has a segment between them.
+* Curvel's roadway section doesn't say where the alignment is. The alignment is put at the profile grade line. Verify the alignment and the roadway sections after importing.
+
+> Before this version, a section with an offset was imported with the crown at the wrong location. Import the file again, or correct the roadway sections, if you imported such a file.
+
+Exporting to a Curvel file:
+* Curvel has one vertical curve. If the project has more, you select one. Its entry grade is the exit grade of the curve before it.
+* Curvel has three roadway sections. If the project has more, you select three consecutive ones.
+* Only the slopes of the two outside segments are exported, and the offset between the crown point and the profile grade line isn't. Enter the offset in Curvel.
+* Each horizontal curve becomes a skew line. Spirals aren't exported.

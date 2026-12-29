@@ -13,6 +13,7 @@ The Curvel tool (`*.Curvel`) computes the elevations, grades and crown slopes of
 | `CCurvelSession` | The model, its files and the report, without a window. See \ref BEToolbox_Sessions. |
 | `CCurvelChapterBuilder` | Writes the report. |
 | `CCurvelImporter`, `CCurvelExporter` | The plug-ins for PGSuper and PGSplice. |
+| `CurvelRoadwayData.h` | The conversions between `CurvelModel` and the roadway data of PGSuper (`IFace/RoadwayData.h`), used by the plug-ins. No MFC, so they have unit tests. The tests compare the elevations of an imported section with Curvel's own. |
 
 The calculation
 ---------------

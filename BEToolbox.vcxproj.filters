@@ -102,6 +102,9 @@
     <ClCompile Include=".\Curvel\CurvelModel.cpp">
       <Filter>Curvel\Source Files</Filter>
     </ClCompile>
+    <ClCompile Include=".\Curvel\CurvelRoadwayData.cpp">
+      <Filter>Curvel\Source Files</Filter>
+    </ClCompile>
     <ClCompile Include=".\Curvel\CurvelText.cpp">
       <Filter>Curvel\Source Files</Filter>
     </ClCompile>
@@ -238,6 +241,9 @@
       <Filter>PGStable\Source Files</Filter>
     </ClCompile>
     <ClCompile Include=".\PGStable\PGStableModel.cpp">
+      <Filter>PGStable\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include=".\PGStable\PGStableBondedReinforcement.cpp">
       <Filter>PGStable\Source Files</Filter>
     </ClCompile>
     <ClCompile Include=".\PGStable\PGStableNonprismaticGirder.cpp">
@@ -550,6 +556,9 @@
     <ClInclude Include=".\PGStable\PGStableModel.h">
       <Filter>PGStable\Header Files</Filter>
     </ClInclude>
+    <ClInclude Include=".\PGStable\PGStableBondedReinforcement.h">
+      <Filter>PGStable\Header Files</Filter>
+    </ClInclude>
     <ClInclude Include=".\PGStable\PGStableNonprismaticGirder.h">
       <Filter>PGStable\Header Files</Filter>
     </ClInclude>
@@ -665,6 +674,9 @@
       <Filter>Curvel\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\Curvel\CurvelModel.h">
+      <Filter>Curvel\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include=".\Curvel\CurvelRoadwayData.h">
       <Filter>Curvel\Header Files</Filter>
     </ClInclude>
     <ClInclude Include=".\Curvel\CurvelText.h">

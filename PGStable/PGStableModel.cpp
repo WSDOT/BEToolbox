@@ -219,6 +219,12 @@ std::optional<std::_tstring> CPGStableModel::FindError(ModelType modelType) cons
    if (error)
       return error;
 
+   if (modelType == Lifting && (!IsPositive(m_LiftingStabilityProblem.GetLiftAngle()) || !::IsLE(m_LiftingStabilityProblem.GetLiftAngle(), PI_OVER_2)))
+      return _T("The lift angle must be more than 0 and not more than 90 degrees from the horizontal.");
+
+   if (modelType == Hauling && !IsPositive(m_HaulingStabilityProblem.GetTurningRadius()))
+      return _T("The turning radius must be more than zero.");
+
    const auto& strands = m_Strands[m_GirderType][modelType];
    if (!IsZeroOrMore(strands.XferLength) || L < strands.XferLength)
       return _T("The prestress transfer length must be between zero and the length of the girder.");
@@ -242,8 +248,7 @@ Float64 CPGStableModel::UpdateConcrete(Problem& problem,bool bComputeEc,Float64 
    if (bComputeEc)
    {
       Float64 Ec = WBFL::LRFD::ConcreteUtil::ModE(concrete.GetType(), fc, concrete.GetDensity(), false/*ignore LRFD range checks*/);
-      if (WBFL::LRFD::BDSManager::Edition::ThirdEditionWith2005Interims <= WBFL::LRFD::BDSManager::GetEdition())
-         Ec *= m_K1*m_K2;
+      Ec *= WBFL::LRFD::ConcreteUtil::GetEcCorrectionFactor(m_K1, m_K2);
 
       concrete.SetE(Ec);
    }
@@ -838,13 +843,7 @@ bool CPGStableModel::DoUseTensileLongRebar() const
    if (m_GirderType != Prismatic)
       return false;
 
-   auto pProvider = m_Girder[Prismatic].GetAlternateTensStressDataProvider();
-   if (!pProvider)
-      return false;
-
-   CComPtr<IShape> pShape;
-   pProvider->GetGirderShape(0.0, &pShape);
-   return pShape != nullptr;
+   return m_Girder[Prismatic].GetAlternateTensStressDataProvider() != nullptr; // there is one if the girder is from a library
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////

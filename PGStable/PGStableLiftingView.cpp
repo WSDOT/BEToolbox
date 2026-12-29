@@ -57,7 +57,8 @@ void CPGStableLiftingView::DoDataExchange(CDataExchange* pDX)
    m_Numbers.UnitValue(pDX, IDC_LIFT, IDC_LIFT_UNIT, L, units.SpanLength, CPGStableNumbers::Limit::ZeroOrMore);
 
    Float64 liftAngle = problem.GetLiftAngle();
-   m_Numbers.UnitValue(pDX, IDC_LIFT_ANGLE, IDC_LIFT_ANGLE_UNIT, liftAngle, units.Angle);
+   m_Numbers.UnitValue(pDX, IDC_LIFT_ANGLE, IDC_LIFT_ANGLE_UNIT, liftAngle, units.Angle, CPGStableNumbers::Limit::Positive);
+   m_Numbers.CheckRange(pDX, IDC_LIFT_ANGLE, liftAngle, 0.0, PI_OVER_2 + 1.0e-9, _T("The lift angle can't be more than 90 degrees from the horizontal."));
 
    Float64 Yra = problem.GetYRollAxis();
    m_Numbers.UnitValue(pDX, IDC_YRA, IDC_YRA_UNIT, Yra, units.ComponentDim);

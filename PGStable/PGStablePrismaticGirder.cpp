@@ -28,169 +28,16 @@
 #include "PGStableDoc.h"
 #include "PGStablePrismaticGirder.h"
 #include "PGStableDDX.h"
+#include "PGStableBondedReinforcement.h"
 #include <MFCTools\MFCTools.h>
 
 #include <IFace\BeamFactory.h>
-
-#include <PsgLib\UnitServer.h>
+#include <GenericBridgeModel/GirderSection.h>
+#include <GeomModel/ShapeProperties.h>
 
 #include <Stability/Stability.h>
 #include <psgLib/SpecificationCriteria.h>
 #include <psgLib/PrestressedElementCriteria.h>
-
-// inline functions to convert rebar data
-inline BarSize GetBarSize(WBFL::Materials::Rebar::Size size)
-{
-   switch (size)
-   {
-   case WBFL::Materials::Rebar::Size::bs3:  return bs3;
-   case WBFL::Materials::Rebar::Size::bs4:  return bs4;
-   case WBFL::Materials::Rebar::Size::bs5:  return bs5;
-   case WBFL::Materials::Rebar::Size::bs6:  return bs6;
-   case WBFL::Materials::Rebar::Size::bs7:  return bs7;
-   case WBFL::Materials::Rebar::Size::bs8:  return bs8;
-   case WBFL::Materials::Rebar::Size::bs9:  return bs9;
-   case WBFL::Materials::Rebar::Size::bs10: return bs10;
-   case WBFL::Materials::Rebar::Size::bs11: return bs11;
-   case WBFL::Materials::Rebar::Size::bs14: return bs14;
-   case WBFL::Materials::Rebar::Size::bs18: return bs18;
-   default:
-      ATLASSERT(false); // should not get here
-   }
-
-   ATLASSERT(false); // should not get here
-   return bs3;
-}
-
-inline RebarGrade GetRebarGrade(WBFL::Materials::Rebar::Grade grade)
-{
-   RebarGrade matGrade;
-   switch (grade)
-   {
-   case WBFL::Materials::Rebar::Grade40: matGrade = Grade40; break;
-   case WBFL::Materials::Rebar::Grade::Grade60: matGrade = Grade60; break;
-   case WBFL::Materials::Rebar::Grade75: matGrade = Grade75; break;
-   case WBFL::Materials::Rebar::Grade80: matGrade = Grade80; break;
-   case WBFL::Materials::Rebar::Grade100: matGrade = Grade100; break;
-   default:
-      ATLASSERT(false);
-   }
-
-   return matGrade;
-}
-
-inline MaterialSpec GetRebarSpecification(WBFL::Materials::Rebar::Type type)
-{
-   return (type == WBFL::Materials::Rebar::Type::A615 ? msA615 : (type == WBFL::Materials::Rebar::Type::A706 ? msA706 : msA1035));
-}
-
-
-// Utility class to implement abstract data needs for alternate tensile stress requirement for pgstable models
-class PGStableAlternateTensStressDataProvider : public WBFL::Stability::IAlternateTensStressDataProvider
-{
-public:
-   PGStableAlternateTensStressDataProvider(IShape* pShape, Float64 L, Float64 Hg, const CPGStableLongitudinalRebarData& rebarData) :
-      m_pShape(pShape),
-      m_RebarData(rebarData),
-      m_L(L),
-      m_Hg(Hg),
-      m_IsInit(false)
-   {
-   }
-
-   // IAlternateTensStressDataProvider
-   virtual HRESULT GetGirderShape(Float64 Xs, IShape** ppShape) override
-   {
-      if (m_pShape)
-      {
-         return m_pShape.CopyTo(ppShape);
-      }
-      else
-      {
-         ATLASSERT(0);
-         *ppShape = nullptr;
-         return E_FAIL;
-      }
-   }
-
-   virtual HRESULT CreateRebarSection(Float64 Xs, IRebarSection** ppSection) override
-   {
-      Init();
-
-      CComPtr<IRebarSection> pRebarSection;
-      pRebarSection.CoCreateInstance(CLSID_RebarSection);
-
-      MaterialSpec  matSpec = GetRebarSpecification(m_RebarData.BarType);
-      RebarGrade    matGrade = GetRebarGrade(m_RebarData.BarGrade);
-
-      for (const auto& barrow : m_RebarData.RebarRows)
-      {
-         BarSize       matSize = GetBarSize(barrow.BarSize);
-         CComPtr<IRebar> rebar;
-         m_RebarFactory->CreateRebar(matSpec, matGrade, matSize, m_UnitConvert, 0, &rebar);
-
-         Float64 db;
-         rebar->get_NominalDiameter(&db);
-
-         Float64 topCover = barrow.Cover;
-
-         // X location of left most bar
-         Float64 barLoc = -1.0 * ((barrow.NumberOfBars - 1) * barrow.BarSpacing) / 2.0;
-         for (int ibar = 0; ibar < barrow.NumberOfBars; ibar++)
-         {
-            CComPtr<IPoint2d> point;
-            point.CoCreateInstance(CLSID_Point2d);
-            point->Move(barLoc, m_Hg - topCover - db);
-
-            Float64 lftDist = Xs;
-            Float64 rgtDist = m_L - Xs;
-
-            CComPtr<IRebarSectionItem> sectionItem;
-            sectionItem.CoCreateInstance(CLSID_RebarSectionItem);
-            sectionItem->Init(point, 1000.0, 1000.0, htNone, htNone, rebar);
-
-            pRebarSection->Add(sectionItem);
-
-            barLoc += barrow.BarSpacing;
-         }
-      }
-
-      return pRebarSection.CopyTo(ppSection);
-   }
-
-private:
-   void Init()
-   {
-      if (!m_IsInit)
-      {
-         // Create com objects we need for all rebar calls
-         // Tebar factory. This does the work of creating rebar objects
-         m_RebarFactory.CoCreateInstance(CLSID_RebarFactory);
-
-         // Need a unit server object for units conversion in factory
-         CComPtr<IUnitServer> unitServer;
-         unitServer.CoCreateInstance(CLSID_UnitServer);
-         HRESULT hr = ConfigureUnitServer(unitServer);
-         ATLASSERT(SUCCEEDED(hr));
-
-         unitServer->get_UnitConvert(&m_UnitConvert);
-
-         m_IsInit = true;
-      }
-   }
-
-private:
-   PGStableAlternateTensStressDataProvider();
-   CComPtr<IShape> m_pShape;
-   CPGStableLongitudinalRebarData m_RebarData;
-   Float64 m_L;
-   Float64 m_Hg;
-   bool m_IsInit;
-   CComPtr<IRebarFactory> m_RebarFactory;
-   CComPtr<IUnitConvert> m_UnitConvert;
-};
-
-
 
 namespace
 {
@@ -373,22 +220,8 @@ void CPGStablePrismaticGirder::DoDataExchange(CDataExchange* pDX)
          auto pFactory = pGdrEntry->GetBeamFactory();
          GirderLibraryEntry::Dimensions dimensions = pGdrEntry->GetDimensions();
 
-         CComPtr<IGirderSection> gdrSection;
-         pFactory->CreateGirderSection(nullptr, INVALID_ID, dimensions, -1.0, -1.0, &gdrSection);
-
-         CComPtr<IShape> pShape;
-         gdrSection.QueryInterface(&pShape);
-
-         // bounding box and height
-         CComPtr<IRect2d> bbox;
-         pShape->get_BoundingBox(&bbox);
-         Float64 Hg;
-         bbox->get_Height(&Hg);
-
-         Float64 length = girder.GetGirderLength();
-
-         std::shared_ptr<WBFL::Stability::IAlternateTensStressDataProvider> pATSP(std::make_shared<PGStableAlternateTensStressDataProvider>(pShape, length, Hg, rebarData));
-         girder.SetAlternateTensStressDataProvider(pATSP);
+         const auto section = pFactory->CreateGirderSection(nullptr, dimensions, -1.0, -1.0);
+         girder.SetAlternateTensStressDataProvider(std::make_shared<CPGStableBondedReinforcement>(section->GetShape(), rebarData));
       }
       else
       {
@@ -678,31 +511,21 @@ void CPGStablePrismaticGirder::OnGirderChanged()
       auto factory = pEntry->GetBeamFactory();
 
       auto dimensions = pEntry->GetDimensions();
-      CComPtr<IGirderSection> section;
-      factory->CreateGirderSection(nullptr,INVALID_ID,dimensions,-1,-1,&section);
+      const auto section = factory->CreateGirderSection(nullptr, dimensions, -1, -1);
+      const auto properties = section->GetShape().GetProperties();
 
-      CComPtr<IShape> pShape;
-      section.QueryInterface(&pShape);
-      ATLASSERT(pShape != nullptr);
+      const auto [topLeft, topRight] = section->GetTopWidth();
+      Float64 Wtf = topLeft + topRight;
+      const auto [bottomLeft, bottomRight] = section->GetBottomWidth();
+      Float64 Wbf = bottomLeft + bottomRight;
+      Float64 Hg = section->GetOverallHeight();
 
-      CComPtr<IShapeProperties> shapeProperties;
-      pShape->get_ShapeProperties(&shapeProperties);
-
-      Float64 wleft, wright;
-      section->get_TopWidth(&wleft, &wright);
-      Float64 Wtf = wleft + wright;
-      section->get_BottomWidth(&wleft, &wright);
-      Float64 Wbf = wleft + wright;
-      Float64 Hg;
-      section->get_OverallHeight(&Hg);
-
-      Float64 Xleft,Ytop, Ag, Ixx, Iyy, Ixy;
-      shapeProperties->get_Area(&Ag);
-      shapeProperties->get_Ixx(&Ixx);
-      shapeProperties->get_Iyy(&Iyy);
-      shapeProperties->get_Ixy(&Ixy);
-      shapeProperties->get_Ytop(&Ytop);
-      shapeProperties->get_Xleft(&Xleft);
+      Float64 Ag = properties.GetArea();
+      Float64 Ixx = properties.GetIxx();
+      Float64 Iyy = properties.GetIyy();
+      Float64 Ixy = properties.GetIxy();
+      Float64 Ytop = properties.GetYtop();
+      Float64 Xleft = properties.GetXleft();
 
       CEAFApp* pApp = EAFGetApp();
       const WBFL::Units::IndirectMeasure* pDispUnits = pApp->GetDisplayUnits();

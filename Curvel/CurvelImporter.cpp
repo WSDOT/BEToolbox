@@ -29,6 +29,7 @@
 #include <IFace\Project.h>
 
 #include "CurvelFile.h"
+#include "CurvelRoadwayData.h"
 #include <EAF\EAFApp.h>
 #include <System\Logger.h>
 #include <System\XStructuredLoad.h>
@@ -87,81 +88,15 @@ HRESULT CCurvelImporter::Import(std::shared_ptr<WBFL::EAF::Broker> pBroker)
          return E_FAIL;
       }
 
-      ProfileData2 profileData;
-      profileData.Station = model.PVIStation;
-      profileData.Elevation = model.PVIElevation;
-      profileData.Grade = model.EntryGrade;
-
-      VertCurveData vcd;
-      vcd.PVIStation = profileData.Station;
-      vcd.ExitGrade = model.ExitGrade;
-      vcd.L1 = model.Length;
-      vcd.L2 = 0;
-      profileData.VertCurves.push_back(vcd);
-
-      const bool bCrossSectionData = model.bCorrectForSuperelevation;
-      RoadwaySectionData sectionData;
-      if ( bCrossSectionData )
-      {
-         Float64 cpo = model.ProfileGradeOffset;
-
-         if (IsZero(cpo))
-         {
-            sectionData.NumberOfSegmentsPerSection = 2;
-            sectionData.AlignmentPointIdx = 1;
-            sectionData.ProfileGradePointIdx = 1;
-         }
-         else if (cpo > 0.0) 
-         {
-            sectionData.NumberOfSegmentsPerSection = 3;
-            sectionData.AlignmentPointIdx = 1;
-            sectionData.ProfileGradePointIdx = 1;
-         }
-         else // (cpo < 0.0) 
-         {
-            sectionData.NumberOfSegmentsPerSection = 3;
-            sectionData.AlignmentPointIdx = 2;
-            sectionData.ProfileGradePointIdx = 2;
-         }
-
-         for ( const auto& point : model.Superelevation )
-         {
-            RoadwaySectionTemplate crown;
-            crown.Station  = point.Station;
-            crown.LeftSlope     = point.LeftSlope;
-            crown.RightSlope    = point.RightSlope;
-
-            // add extra segments for crown point offset
-            if (!IsZero(cpo))
-            {
-               RoadwaySegmentData seg;
-               if (0.0 < cpo)
-               {
-                  seg.Length = cpo;
-                  seg.Slope = crown.LeftSlope;
-               }
-               else
-               {
-                  seg.Length = -cpo;
-                  seg.Slope = crown.RightSlope;
-               }
-
-               crown.SegmentDataVec.push_back(seg);
-            }
-
-            sectionData.RoadwaySectionTemplates.push_back(crown);
-         }
-      }
-
       GET_IFACE2(pBroker,IEvents,pEvents);
       pEvents->HoldEvents();
 
       GET_IFACE2(pBroker,IRoadwayData,pRoadway);
-      pRoadway->SetProfileData2(profileData);
+      pRoadway->SetProfileData2(CreateProfileData(model));
 
-      if ( bCrossSectionData )
+      if ( model.bCorrectForSuperelevation )
       {
-         pRoadway->SetRoadwaySectionData(sectionData);
+         pRoadway->SetRoadwaySectionData(CreateRoadwaySectionData(model));
       }
 
       pEvents->FirePendingEvents();
