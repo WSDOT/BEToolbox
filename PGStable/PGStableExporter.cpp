@@ -60,9 +60,8 @@ CPGStableExporter::CPGStableExporter()
    VERIFY(m_Bitmap.LoadBitmap(IDB_PGSTABLE));
 }
 
-HRESULT CPGStableExporter::Init(UINT nCmdID)
+void CPGStableExporter::Init(UINT nCmdID)
 {
-   return S_OK;
 }
 
 CString CPGStableExporter::GetMenuText() const
@@ -80,7 +79,7 @@ CString CPGStableExporter::GetCommandHintText() const
    return CString("Export BEToolbox:PGStable model\nTool tip text");
 }
 
-HRESULT CPGStableExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
+void CPGStableExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
 {
    AFX_MANAGE_STATE(AfxGetStaticModuleState());
 
@@ -105,7 +104,7 @@ HRESULT CPGStableExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
       CGirderKey girderKey(segmentKey);
       if ( pgsSelectGirder(girderKey) == IDCANCEL )
       {
-         return S_FALSE;
+         return;
       }
 
       segmentKey = CSegmentKey(girderKey,0);
@@ -114,7 +113,7 @@ HRESULT CPGStableExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
    {
       if ( pgsSelectSegment(segmentKey) == IDCANCEL )
       {
-         return S_FALSE;
+         return;
       }
    }
 
@@ -122,7 +121,7 @@ HRESULT CPGStableExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
    if (::IsUHPC(pMaterials->GetSegmentConcreteType(segmentKey)))
    {
       EAFGetApp()->GetNotificationService().Notify(WBFL::EAF::NotificationSeverity::Error, _T("This girder can't be exported. PGStable does not support UHPC concrete."));
-      return S_FALSE;
+      return;
    }
 
    GET_IFACE2(pBroker,IEAFDocument,pDoc);
@@ -154,7 +153,7 @@ HRESULT CPGStableExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
       PGStableProject project;
       if ( !ConfigureModel(pBroker,segmentKey,project.Model) )
       {
-         return S_FALSE;
+         return;
       }
 
       GET_IFACE2(pBroker,IProjectProperties,pProjProps);
@@ -199,12 +198,11 @@ HRESULT CPGStableExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
          CString strMsg;
          strMsg.Format(_T("The model wasn't exported. %s can't be written."),strFile.GetString());
          EAFGetApp()->GetNotificationService().Notify(WBFL::EAF::NotificationSeverity::Error, strMsg.GetString());
-         return S_FALSE;
+         return;
       }
 
       AfxMessageBox(_T("Export complete"),MB_OK | MB_ICONINFORMATION);
    }
-   return S_OK;
 }
 
 bool CPGStableExporter::ConfigureModel(std::shared_ptr<WBFL::EAF::Broker> pBroker,const CSegmentKey& segmentKey,CPGStableModel& model)

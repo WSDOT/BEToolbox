@@ -314,6 +314,11 @@ BOOL CBEToolboxDoc::GetToolTipMessageString(UINT nID, CString& rMessage) const
    return __super::GetToolTipMessageString(nID,rMessage);
 }
 
+bool CBEToolboxDoc::DiscardResults()
+{
+   return true;
+}
+
 const std::shared_ptr<WBFL::ReportMgr::ReportBuilderManager>& CBEToolboxDoc::GetReportManager()
 {
    return m_pRptMgr;

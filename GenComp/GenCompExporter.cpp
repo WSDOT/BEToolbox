@@ -42,6 +42,8 @@
 #include <PsgLib\GirderLabel.h>
 #include <PsgLib\BridgeDescription2.h>
 #include <PgsExt\Prompts.h>
+#include <psgLib/PGSExceptions.h>
+#include <format>
 
 
 
@@ -51,9 +53,8 @@ CGenCompExporter::CGenCompExporter()
    VERIFY(m_Bitmap.LoadBitmap(IDB_GENCOMP));
 }
 
-HRESULT CGenCompExporter::Init(UINT nCmdID)
+void CGenCompExporter::Init(UINT nCmdID)
 {
-   return S_OK;
 }
 
 CString CGenCompExporter::GetMenuText() const
@@ -71,7 +72,7 @@ CString CGenCompExporter::GetCommandHintText() const
    return CString("BEToolbox:GenComp model\nTool tip text");
 }
 
-HRESULT CGenCompExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
+void CGenCompExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
 {
    pgsPointOfInterest poi;
    GET_IFACE2(pBroker,ISelection,pSelection);
@@ -92,7 +93,7 @@ HRESULT CGenCompExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
    IntervalIndexType intervalIdx = 0;
    if ( pgsSelectPointOfInterest(poi,intervalIdx) != IDOK )
    {
-      return S_FALSE;
+      return;
    }
 
    const CSegmentKey& segmentKey(poi.GetSegmentKey());
@@ -293,13 +294,9 @@ HRESULT CGenCompExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
       {
          AFX_MANAGE_STATE(AfxGetAppModuleState());
          AfxMessageBox(_T("Export complete"),MB_OK | MB_ICONINFORMATION);
-         return S_OK;
+         return;
       }
 
-      CString strMsg;
-      strMsg.Format(_T("The section wasn't exported. %s can't be written."), strPathName.GetString());
-      EAFGetApp()->GetNotificationService().Notify(WBFL::EAF::NotificationSeverity::Error, strMsg.GetString());
+      PGS_THROW_UNWIND(ExportFailed, std::format(_T("The section wasn't exported. {} can't be written."), strPathName.GetString()));
    }		
-
-   return S_FALSE;
 }

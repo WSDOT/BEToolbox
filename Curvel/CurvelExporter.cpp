@@ -36,6 +36,8 @@
 #include <System\Logger.h>
 #include <System\XStructuredSave.h>
 #include <MFCTools\Prompts.h>
+#include <psgLib/PGSExceptions.h>
+#include <format>
 
 class CSuperelevationValidator : public CMultiChoiceValidator
 {
@@ -88,9 +90,8 @@ CCurvelExporter::CCurvelExporter()
    VERIFY(m_Bitmap.LoadBitmap(IDB_CURVEL));
 }
 
-HRESULT CCurvelExporter::Init(UINT nCmdID)
+void CCurvelExporter::Init(UINT nCmdID)
 {
-   return S_OK;
 }
 
 CString CCurvelExporter::GetMenuText() const
@@ -108,7 +109,7 @@ CString CCurvelExporter::GetCommandHintText() const
    return CString("Export BEToolbox:Curvel model\nTool tip text");
 }
 
-HRESULT CCurvelExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
+void CCurvelExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
 {
    // write some bridge data to a text file
 	CFileDialog fileDlg(FALSE,_T("Curvel"),_T("PGSuperExport.Curvel"),OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT, _T("Curvel File (*.Curvel)|*.Curvel||"));
@@ -144,14 +145,13 @@ HRESULT CCurvelExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
             }
             curveIdx = AfxChoose(_T("Multiple Vertical Curves"),_T("Curvel is limited to a single vertical curve. Select the vertical curve to export."),strList,0,TRUE);
             if ( curveIdx == -1 )
-               return S_FALSE;
+               return;
          }
          
          const auto& vCurve(profileData.VertCurves[curveIdx]);
          if ( !IsEqual(vCurve.L1,vCurve.L2) && !IsZero(vCurve.L2) )
          {
-            AfxMessageBox(_T("Cannot export profile information. Curvel does not support unsymmetric vertical curves"),MB_OK | MB_ICONSTOP);
-            return S_FALSE;
+            PGS_THROW_UNWIND(ExportFailed, _T("The model wasn't exported. Curvel doesn't have unsymmetric vertical curves."));
          }
       }
       SetVerticalCurve(model, profileData, curveIdx);
@@ -214,7 +214,7 @@ HRESULT CCurvelExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
          choices = AfxMultiChoice(_T("Select Cross Sections"),_T("Select three consecutive cross sections to export to Curvel."),strOptions,&validator,choices,TRUE);
          if ( choices.size() == 0 )
          {
-            return S_FALSE;
+            return;
          }
 
          CHECK(choices.size() == model.Superelevation.size()); // the validator accepts nothing else
@@ -283,13 +283,9 @@ HRESULT CCurvelExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
       if (bSaved)
       {
          AfxMessageBox(_T("Export complete"),MB_OK | MB_ICONINFORMATION);
-         return S_OK;
+         return;
       }
 
-      CString strMsg;
-      strMsg.Format(_T("The model wasn't exported. %s can't be written."), strPathName.GetString());
-      EAFGetApp()->GetNotificationService().Notify(WBFL::EAF::NotificationSeverity::Error, strMsg.GetString());
+      PGS_THROW_UNWIND(ExportFailed, std::format(_T("The model wasn't exported. {} can't be written."), strPathName.GetString()));
    }
-
-   return S_FALSE;
 }

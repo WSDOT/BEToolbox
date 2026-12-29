@@ -40,6 +40,10 @@ public:
    virtual BOOL GetStatusBarMessageString(UINT nID,CString& rMessage) const override;
    virtual BOOL GetToolTipMessageString(UINT nID, CString& rMessage) const override;
 
+   /// The tools calculate when a view is drawn or a report is made. The results that a tool keeps (M3C, RCCapacity) are stored when they are
+   /// complete, so an error can't leave wrong ones. A tool that stores results in steps has to override this and discard them.
+   virtual bool DiscardResults() override;
+
    const std::shared_ptr<WBFL::ReportMgr::ReportBuilderManager>& GetReportManager();
    const std::shared_ptr<const WBFL::ReportMgr::ReportBuilderManager>& GetReportManager() const;
 

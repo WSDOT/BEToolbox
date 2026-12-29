@@ -33,6 +33,8 @@
 #include <EAF\EAFApp.h>
 #include <System\Logger.h>
 #include <System\XStructuredLoad.h>
+#include <psgLib/PGSExceptions.h>
+#include <format>
 
 CCurvelImporter::CCurvelImporter()
 {
@@ -40,9 +42,8 @@ CCurvelImporter::CCurvelImporter()
    VERIFY(m_Bitmap.LoadBitmap(IDB_CURVEL));
 }
 
-HRESULT CCurvelImporter::Init(UINT nCmdID)
+void CCurvelImporter::Init(UINT nCmdID)
 {
-   return S_OK;
 }
 
 CString CCurvelImporter::GetMenuText() const
@@ -60,7 +61,7 @@ CString CCurvelImporter::GetCommandHintText() const
    return CString("Import BEToolbox:Curvel model\nTool tip text");
 }
 
-HRESULT CCurvelImporter::Import(std::shared_ptr<WBFL::EAF::Broker> pBroker)
+void CCurvelImporter::Import(std::shared_ptr<WBFL::EAF::Broker> pBroker)
 {
 	CFileDialog  fileDlg(TRUE,_T("Curvel"),_T(""),OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT, _T("Curvel File (*.Curvel)|*.Curvel||"));
 	if (fileDlg.DoModal() == IDOK)
@@ -82,14 +83,12 @@ HRESULT CCurvelImporter::Import(std::shared_ptr<WBFL::EAF::Broker> pBroker)
 
       if (error)
       {
-         CString strMsg;
-         strMsg.Format(_T("%s wasn't imported. %s"), strFileName.GetString(), error->c_str());
-         EAFGetApp()->GetNotificationService().Notify(WBFL::EAF::NotificationSeverity::Error, strMsg.GetString());
-         return E_FAIL;
+         PGS_THROW_UNWIND(ImportFailed, std::format(_T("{} wasn't imported. {}"), strFileName.GetString(), *error));
       }
 
-      GET_IFACE2(pBroker,IEvents,pEvents);
-      pEvents->HoldEvents();
+      // The profile and the cross sections are one step in the Undo list, and if one of them is refused neither is changed
+      GET_IFACE2(pBroker,IProjectEdit,pProjectEdit);
+      auto edit = pProjectEdit->Edit(_T("Import Curvel Data"));
 
       GET_IFACE2(pBroker,IRoadwayData,pRoadway);
       pRoadway->SetProfileData2(CreateProfileData(model));
@@ -99,11 +98,10 @@ HRESULT CCurvelImporter::Import(std::shared_ptr<WBFL::EAF::Broker> pBroker)
          pRoadway->SetRoadwaySectionData(CreateRoadwaySectionData(model));
       }
 
-      pEvents->FirePendingEvents();
+      edit.Commit();
 
       CString strMsg;
       strMsg.Format(_T("Profile and Cross Section data was successfully imported from %s\n\nCurvel data does not include horizontal alignment information. Verify your alignment data is correct."),fileDlg.GetPathName());
       AfxMessageBox(strMsg,MB_OK | MB_ICONINFORMATION);
    }
-   return S_OK;
 }
