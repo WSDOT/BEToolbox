@@ -19,7 +19,7 @@ The PGStable tool (`*.PGStable`) analyzes the stability of a precast girder when
 One end seated
 --------------
 This case is the girder on the truck with one end lifted off. It uses the parameters for hauling on purpose:
-- The input is copied from hauling every time a file is opened, and when the user presses Copy. The lifted end is supported at the lift point for lifting. Values that the user entered in this tab are saved, but the next time the file is opened they are replaced.
+- The input is copied from hauling every time a file is opened, and when the user presses Copy (`CPGStableModel::CopyHaulingToOneEndSeated`). `Load` does it for older files that don't have one end seated, so the command line program gives the same results. The lifted end is supported at the lift point for lifting. Values that the user entered in this tab are saved, but the next time the file is opened they are replaced.
 - The project criteria for hauling at the normal crown slope are used, including the maximum tension stress. `ApplyProjectCriteria` in `PGStableProjectCriteria.h` does this for all three cases, and `ApplyHaulingTruck` and `ApplyOneEndSeatedTruck` do it for the haul trucks. The document only finds the library entry.
 - The haul truck and all its values are its own, also the height of the girder bottom above the roadway. Copying brings them over from hauling.
 - Hauling's choice to compute Ec is used. The check box in the One End Seated tab doesn't change the analysis.
@@ -50,8 +50,8 @@ A file has one type of girder. When it is read, the other type gets the same dat
 
 If you change the format, raise the version of the unit, keep the code that reads the older versions, and add a test to `TestPGStable.cpp`.
 
-Open questions
---------------
-The program does the following, and it isn't known if that is right. The results haven't been changed.
-- The locations of the supports are compared with the transfer length for lifting, also for hauling and one end seated. It only decides if there is another analysis point.
-- For a nonprismatic girder with simplified strands, the lateral eccentricity and the elevations of the harping points are not given to hauling and one end seated.
+One strand layout
+-----------------
+The strands don't move between lifting, hauling and one end seated, so there is one layout and one transfer length. `CPGStableModel::SetStrands` gives those of lifting to the other two cases, and `Load` does the same, because older files of nonprismatic girders can have other harping points for hauling. Each case has its own effective prestress. With detailed strands that includes the sections.
+
+With detailed strands, the entered prestress already includes the transfer. The transfer length is then only the location of an analysis point. It is saved since version 4 of the `Strands` unit; before, it was always 36 inch.

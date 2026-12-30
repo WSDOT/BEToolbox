@@ -127,84 +127,10 @@ std::initializer_list<int> CPGStableOneEndSeatedView::GetCriteriaControls() cons
 void CPGStableOneEndSeatedView::CopyInput()
 {
    CPGStableDoc* pDoc = (CPGStableDoc*)GetDocument();
-   const WBFL::Stability::LiftingStabilityProblem& lifting_problem = pDoc->GetLiftingStabilityProblem();
-   const WBFL::Stability::HaulingStabilityProblem& hauling_problem = pDoc->GetHaulingStabilityProblem();
 
-   auto problem = pDoc->GetOneEndSeatedStabilityProblem();
-
-   // copy prestressing
-   GirderType girderType = pDoc->GetGirderType();
-   const CPGStableStrands& hauling_strands = pDoc->GetStrands(girderType, ModelType::Hauling);
-   pDoc->SetStrands(girderType, ModelType::OneEndSeated, hauling_strands);
-
-   // copy materials
-   problem.SetConcrete(hauling_problem.GetConcrete());
-
-   // copy wind loading
-   WBFL::Stability::WindLoadType windType;
-   Float64 windLoad;
-   hauling_problem.GetWindLoading(&windType, &windLoad);
-   problem.SetWindLoading(windType, windLoad);
-
-   // copy overhang bracket
-   Float64 eb, Wb;
-   hauling_problem.GetAppurtenanceLoading(&eb, &Wb);
-   problem.SetAppurtenanceLoading(eb, Wb);
-
-   // copy camber
-   problem.SetCamber(hauling_problem.GetCamber());
-   problem.SetCamberMultiplier(hauling_problem.GetCamberMultiplier());
-   problem.SetLateralCamber(hauling_problem.GetLateralCamber());
-   problem.IncludeLateralRollAxisOffset(hauling_problem.IncludeLateralRollAxisOffset());
-
-   // copy lift point
-   problem.SetYRollLiftEnd(lifting_problem.GetYRollAxis());
-   problem.SetLiftPlacementTolerance(lifting_problem.GetSupportPlacementTolerance());
-
-   // copy haul truck
+   // the document looks up the truck in the library; then the values that the user entered for hauling replace those of the library
    pDoc->SetOneEndSeatedHaulTruck(pDoc->GetHaulTruck());
-   pDoc->SetHeightOfGirderBottomAboveRoadway(ModelType::OneEndSeated, pDoc->GetHeightOfGirderBottomAboveRoadway(ModelType::Hauling));
-   problem.SetYRollAxis(hauling_problem.GetYRollAxis());
-   problem.SetSupportPlacementTolerance(hauling_problem.GetSupportPlacementTolerance());
-   problem.SetRotationalStiffness(hauling_problem.GetRotationalStiffness());
-   problem.SetSupportWidth(hauling_problem.GetSupportWidth());
-   problem.SetHeightOfRollAxis(hauling_problem.GetHeightOfRollAxis());
-   
-   // copy sweep
-   problem.SetSweepTolerance(hauling_problem.GetSweepTolerance());
-   problem.SetSweepGrowth(hauling_problem.GetSweepGrowth());
-
-   // copy support locations - use the leading truck support assuming the trailing end is hanging from a crain
-   Float64 Llift1, Llift2;
-   lifting_problem.GetSupportLocations(&Llift1, &Llift2);
-   Float64 Lt, Ll;
-   hauling_problem.GetSupportLocations(&Lt, &Ll);
-   problem.SetSupportLocations(Ll, Llift1);
-
-   // copy criteria
-   const CPGStableHaulingCriteria& hauling_criteria = pDoc->GetHaulingCriteria();
-   CPGStableOneEndSeatedCriteria criteria = pDoc->GetOneEndSeatedCriteria();
-   criteria.MinFScr = hauling_criteria.MinFScr;
-   criteria.MinFSf = hauling_criteria.MinFSf;
-   criteria.AllowableCompression_GlobalStress = hauling_criteria.AllowableCompression_GlobalStress;
-   criteria.AllowableCompression_PeakStress = hauling_criteria.AllowableCompression_PeakStress;
-   criteria.CompressionCoefficient_GlobalStress = hauling_criteria.CompressionCoefficient_GlobalStress;
-   criteria.CompressionCoefficient_PeakStress = hauling_criteria.CompressionCoefficient_PeakStress;
-
-   const auto* pHaulingTensionStressLimit = dynamic_cast<const WBFL::Stability::CCHaulingTensionStressLimit*>(hauling_criteria.TensionStressLimit.get());
-   auto* pOneEndSeatedTensionStressLimit = dynamic_cast<WBFL::Stability::CCOneEndSeatedTensionStressLimit*>(criteria.TensionStressLimit.get());
-   pOneEndSeatedTensionStressLimit->Lambda = pHaulingTensionStressLimit->Lambda;
-   pOneEndSeatedTensionStressLimit->TensionCoefficient = pHaulingTensionStressLimit->TensionCoefficient[+WBFL::Stability::HaulingSlope::CrownSlope];
-   pOneEndSeatedTensionStressLimit->bMaxTension = pHaulingTensionStressLimit->bMaxTension[+WBFL::Stability::HaulingSlope::CrownSlope];
-   pOneEndSeatedTensionStressLimit->MaxTension = pHaulingTensionStressLimit->MaxTension[+WBFL::Stability::HaulingSlope::CrownSlope];
-   pOneEndSeatedTensionStressLimit->AllowableTension = pHaulingTensionStressLimit->AllowableTension[+WBFL::Stability::HaulingSlope::CrownSlope];
-   pOneEndSeatedTensionStressLimit->bWithRebarLimit = pHaulingTensionStressLimit->bWithRebarLimit[+WBFL::Stability::HaulingSlope::CrownSlope];
-   pOneEndSeatedTensionStressLimit->TensionCoefficientWithRebar = pHaulingTensionStressLimit->TensionCoefficientWithRebar[+WBFL::Stability::HaulingSlope::CrownSlope];
-   pOneEndSeatedTensionStressLimit->AllowableTensionWithRebar = pHaulingTensionStressLimit->AllowableTensionWithRebar[+WBFL::Stability::HaulingSlope::CrownSlope];
-
-   pDoc->SetOneEndSeatedCriteria(criteria);
-
-   pDoc->SetOneEndSeatedStabilityProblem(problem);
+   pDoc->CopyHaulingToOneEndSeated();
 }
 
 void CPGStableOneEndSeatedView::OnCopy()

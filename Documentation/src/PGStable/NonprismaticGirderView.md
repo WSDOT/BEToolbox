@@ -77,7 +77,7 @@ Detailed | A detailed prestressing arrangement will be used
 Item | Description
 -----|----------------
 ex | Lateral eccentricty of prestressing force (typically zero)
-Prestress Transfer Length | Length from the ends of the girder that the prestress force is increased from zero to its full value
+Prestress Transfer Length | Length from the ends of the girder that the prestress force is increased from zero to its full value. It is the same for lifting, hauling, and one end seated. In a detailed arrangement, the effective prestress that you enter already includes the transfer, and stresses are also computed at this location.
 Ys | Location of the straight strands measured from the Top/Bottom face of the girder
 Xh1-4 | Location of the harp points measured from the left end of the girder as distance or a percentage of the girder length
 Yh1-4 | Location of the harp points measured from the Top/Bottom face of the girder

@@ -75,6 +75,10 @@ public:
    /// Compares only the values that the strand method uses
    bool operator==(const CPGStableStrands& other) const;
 
+   /// Copies how and where the strands are defined, and the transfer length. The effective prestress stays, and so do the sections of
+   /// detailed strands, because they have the effective prestress too.
+   void CopyLayout(const CPGStableStrands& other);
+
    void Save(WBFL::System::IStructuredSave* pSave) const;
 
    /// Throws WBFL::System::XStructuredLoad if the data isn't right. The strands are then unchanged.
@@ -85,9 +89,9 @@ public:
    /// Used if strandMethod == Detailed, otherwise all the parameters below are used. There is one entry for each location.
    std::set<CPGStableFpe> m_vFpe;
 
-   // Parameters for simplified strand definition
+   Float64 XferLength; // prestress transfer length. With detailed strands it is only the location of an analysis point.
 
-   Float64 XferLength; // prestress transfer length... used only with constant Fpe
+   // Parameters for simplified strand definition
 
    Float64 ex = 0; // lateral eccentricity of the prestressing with respect to the vertical centroidal axis (< 0 is the left of the CG in girder section coordinates)
 

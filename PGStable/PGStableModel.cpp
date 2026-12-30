@@ -278,14 +278,12 @@ void CPGStableModel::AddTransferPoints(Problem& problem,ModelType modelType) con
    Float64 Ll, Lr;
    problem.GetSupportLocations(&Ll, &Lr);
 
-   // The supports are always compared with the transfer length for lifting, also when the girder is on a truck.
-   // It only decides if there is another analysis point. See the open questions in devdocs/PGStable.md.
-   const Float64 liftingXferLength = m_Strands[m_GirderType][Lifting].XferLength;
+   // The supports are analysis points already
    const Float64 XferLength = m_Strands[m_GirderType][modelType].XferLength;
-   if (!IsEqual(Ll, liftingXferLength))
+   if (!IsEqual(Ll, XferLength))
       problem.AddAnalysisPoint(std::make_unique<AnalysisPoint>(XferLength));
 
-   if (!IsEqual(Lr, liftingXferLength))
+   if (!IsEqual(Lr, XferLength))
       problem.AddAnalysisPoint(std::make_unique<AnalysisPoint>(L - XferLength));
 }
 
@@ -596,16 +594,48 @@ int CPGStableModel::GetStressPointType() const
    return m_StressPointType;
 }
 
+namespace
+{
+   void CopyLayoutOfLifting(const CPGStableStrands& lifting, CPGStableStrands& strands)
+   {
+      // A file can have simplified strands for lifting and detailed ones for hauling. The girder tab uses one method for all of them,
+      // but until the user changes something there, the prestress of the other method would be lost.
+      if (strands.strandMethod == lifting.strandMethod)
+         strands.CopyLayout(lifting);
+      else
+         strands.XferLength = lifting.XferLength;
+   }
+}
+
 bool CPGStableModel::SetStrands(GirderType girderType,ModelType modelType,const CPGStableStrands& strands)
 {
-   auto& modelStrands = m_Strands[girderType][modelType];
-   if (!Set(modelStrands, strands))
+   auto& modelStrands = m_Strands[girderType];
+   auto newStrands = strands;
+   if (modelType != Lifting)
+      CopyLayoutOfLifting(modelStrands[Lifting], newStrands);
+
+   if (!Set(modelStrands[modelType], newStrands))
       return false;
 
-   if (modelStrands.strandMethod == CPGStableStrands::Simplified)
-      MapSimplifiedToExactStrandLocations(modelStrands, m_Girder[girderType]);
+   if (modelType == Lifting)
+      ShareStrandLayout(girderType);
+   else if (newStrands.strandMethod == CPGStableStrands::Simplified)
+      MapSimplifiedToExactStrandLocations(modelStrands[modelType], m_Girder[girderType]);
 
    return true;
+}
+
+void CPGStableModel::ShareStrandLayout(GirderType girderType)
+{
+   auto& strands = m_Strands[girderType];
+   for (auto modelType : { Lifting, Hauling, OneEndSeated })
+   {
+      if (modelType != Lifting)
+         CopyLayoutOfLifting(strands[Lifting], strands[modelType]);
+
+      if (strands[modelType].strandMethod == CPGStableStrands::Simplified)
+         MapSimplifiedToExactStrandLocations(strands[modelType], m_Girder[girderType]);
+   }
 }
 
 const CPGStableStrands& CPGStableModel::GetStrands(GirderType girderType,ModelType modelType) const
@@ -669,6 +699,85 @@ bool CPGStableModel::SetOneEndSeatedStabilityProblem(const OneEndSeatedStability
 const OneEndSeatedStabilityProblem& CPGStableModel::GetOneEndSeatedStabilityProblem() const
 {
    return m_OneEndSeatedStabilityProblem;
+}
+
+bool CPGStableModel::CopyHaulingToOneEndSeated()
+{
+   const auto& lifting_problem = m_LiftingStabilityProblem;
+   const auto& hauling_problem = m_HaulingStabilityProblem;
+
+   auto problem = m_OneEndSeatedStabilityProblem;
+
+   // copy prestressing
+   bool bChanged = SetStrands(m_GirderType, OneEndSeated, m_Strands[m_GirderType][Hauling]);
+
+   // copy materials
+   problem.SetConcrete(hauling_problem.GetConcrete());
+
+   // copy wind loading
+   WindLoadType windType;
+   Float64 windLoad;
+   hauling_problem.GetWindLoading(&windType, &windLoad);
+   problem.SetWindLoading(windType, windLoad);
+
+   // copy overhang bracket
+   Float64 eb, Wb;
+   hauling_problem.GetAppurtenanceLoading(&eb, &Wb);
+   problem.SetAppurtenanceLoading(eb, Wb);
+
+   // copy camber
+   problem.SetCamber(hauling_problem.GetCamber());
+   problem.SetCamberMultiplier(hauling_problem.GetCamberMultiplier());
+   problem.SetLateralCamber(hauling_problem.GetLateralCamber());
+   problem.IncludeLateralRollAxisOffset(hauling_problem.IncludeLateralRollAxisOffset());
+
+   // copy lift point
+   problem.SetYRollLiftEnd(lifting_problem.GetYRollAxis());
+   problem.SetLiftPlacementTolerance(lifting_problem.GetSupportPlacementTolerance());
+
+   // copy the values of the haul truck
+   bChanged |= Set(m_OneEndSeatedHgb, m_HaulingHgb);
+   problem.SetYRollAxis(hauling_problem.GetYRollAxis());
+   problem.SetSupportPlacementTolerance(hauling_problem.GetSupportPlacementTolerance());
+   problem.SetRotationalStiffness(hauling_problem.GetRotationalStiffness());
+   problem.SetSupportWidth(hauling_problem.GetSupportWidth());
+   problem.SetHeightOfRollAxis(hauling_problem.GetHeightOfRollAxis());
+   
+   // copy sweep
+   problem.SetSweepTolerance(hauling_problem.GetSweepTolerance());
+   problem.SetSweepGrowth(hauling_problem.GetSweepGrowth());
+
+   // copy support locations - use the leading truck support assuming the trailing end is hanging from a crain
+   Float64 Llift1, Llift2;
+   lifting_problem.GetSupportLocations(&Llift1, &Llift2);
+   Float64 Lt, Ll;
+   hauling_problem.GetSupportLocations(&Lt, &Ll);
+   problem.SetSupportLocations(Ll, Llift1);
+
+   // copy criteria
+   const CPGStableHaulingCriteria& hauling_criteria = m_HaulingCriteria;
+   CPGStableOneEndSeatedCriteria criteria = m_OneEndSeatedCriteria;
+   criteria.MinFScr = hauling_criteria.MinFScr;
+   criteria.MinFSf = hauling_criteria.MinFSf;
+   criteria.AllowableCompression_GlobalStress = hauling_criteria.AllowableCompression_GlobalStress;
+   criteria.AllowableCompression_PeakStress = hauling_criteria.AllowableCompression_PeakStress;
+   criteria.CompressionCoefficient_GlobalStress = hauling_criteria.CompressionCoefficient_GlobalStress;
+   criteria.CompressionCoefficient_PeakStress = hauling_criteria.CompressionCoefficient_PeakStress;
+
+   const auto* pHaulingTensionStressLimit = dynamic_cast<const CCHaulingTensionStressLimit*>(hauling_criteria.TensionStressLimit.get());
+   auto* pOneEndSeatedTensionStressLimit = dynamic_cast<CCOneEndSeatedTensionStressLimit*>(criteria.TensionStressLimit.get());
+   pOneEndSeatedTensionStressLimit->Lambda = pHaulingTensionStressLimit->Lambda;
+   pOneEndSeatedTensionStressLimit->TensionCoefficient = pHaulingTensionStressLimit->TensionCoefficient[+HaulingSlope::CrownSlope];
+   pOneEndSeatedTensionStressLimit->bMaxTension = pHaulingTensionStressLimit->bMaxTension[+HaulingSlope::CrownSlope];
+   pOneEndSeatedTensionStressLimit->MaxTension = pHaulingTensionStressLimit->MaxTension[+HaulingSlope::CrownSlope];
+   pOneEndSeatedTensionStressLimit->AllowableTension = pHaulingTensionStressLimit->AllowableTension[+HaulingSlope::CrownSlope];
+   pOneEndSeatedTensionStressLimit->bWithRebarLimit = pHaulingTensionStressLimit->bWithRebarLimit[+HaulingSlope::CrownSlope];
+   pOneEndSeatedTensionStressLimit->TensionCoefficientWithRebar = pHaulingTensionStressLimit->TensionCoefficientWithRebar[+HaulingSlope::CrownSlope];
+   pOneEndSeatedTensionStressLimit->AllowableTensionWithRebar = pHaulingTensionStressLimit->AllowableTensionWithRebar[+HaulingSlope::CrownSlope];
+
+   bChanged |= SetOneEndSeatedCriteria(criteria);
+   bChanged |= SetOneEndSeatedStabilityProblem(problem);
+   return bChanged;
 }
 
 bool CPGStableModel::SetLiftingCriteria(const CPGStableLiftingCriteria& criteria)
@@ -1250,8 +1359,6 @@ WBFL::EAF::UnitMode CPGStableModel::Load(WBFL::System::IStructuredLoad* pLoad)
    auto loadStrands = [&](ModelType modelType)
    {
       strands[modelType].Load(pLoad);
-      if (strands[modelType].strandMethod == CPGStableStrands::Simplified)
-         MapSimplifiedToExactStrandLocations(strands[modelType], girder);
    };
 
    {
@@ -1354,12 +1461,20 @@ WBFL::EAF::UnitMode CPGStableModel::Load(WBFL::System::IStructuredLoad* pLoad)
 
    EndUnit(pLoad); // PGStable
 
+   // Older files can have other harping points for hauling than for lifting, often the default ones, because the program didn't give
+   // hauling all the values. The girder has only one strand layout, the one for lifting.
+   model.ShareStrandLayout(model.m_GirderType);
+
+   // Files without one end seated. The window copies the input each time a file is opened, the command line program doesn't.
+   if (modelVersion < 3)
+      model.CopyHaulingToOneEndSeated();
+
    // The file has only one type of girder. The other one starts with the same data.
    if (model.m_GirderType == Prismatic)
    {
       model.m_Girder[Nonprismatic] = girder;
-      model.m_Strands[Nonprismatic][Lifting] = strands[Lifting];
-      model.m_Strands[Nonprismatic][Hauling] = strands[Hauling];
+      for (auto modelType : { Lifting, Hauling, OneEndSeated })
+         model.m_Strands[Nonprismatic][modelType] = strands[modelType];
    }
    else
    {

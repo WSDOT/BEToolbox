@@ -24,6 +24,7 @@
 //
 
 #include "stdafx.h"
+#include <System\Checks.h>
 #include "GirCompDimensionGrid.h"
 #include "..\NoUndo.h"
 #include <EAF\EAFUtilities.h>
@@ -222,7 +223,7 @@ void CGirCompDimensionGrid::CustomInit()
 
 	GetParam( )->EnableUndo(TRUE);
 
-   ATLASSERT(num_rows == GetRowCount());
+   PRECONDITION(num_rows == GetRowCount());
 
 //   EnableIntelliMouse();
 }

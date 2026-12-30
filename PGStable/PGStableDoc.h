@@ -95,6 +95,7 @@ public:
 
    const CPGStableOneEndSeatedCriteria& GetOneEndSeatedCriteria() const;
    void SetOneEndSeatedCriteria(const CPGStableOneEndSeatedCriteria& criteria);
+   void CopyHaulingToOneEndSeated();
 
    Float64 GetDensity() const;
    void SetDensity(Float64 density);

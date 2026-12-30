@@ -35,6 +35,7 @@
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <regex>
 #include <tchar.h>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -270,13 +271,17 @@ namespace BEToolboxUnitTests
          oneEndSeated.SetRotationalStiffnessAdjustmentFactor(0.7);
          model.SetOneEndSeatedStabilityProblem(oneEndSeated);
 
-         model.SetStrands(girderType, Lifting, CreateDetailedStrands());
-         auto strands = model.GetStrands(girderType, Hauling);
-         strands.FpeStraight = 4000000;
+         // both methods, so every value of the file is tested. The girder has one layout for lifting, hauling and one end seated
+         auto strands = girderType == Prismatic ? CreateDetailedStrands() : model.GetStrands(girderType, Lifting);
+         strands.XferLength = FromInches(42);
          strands.ex = 0.01;
          strands.Xh2 = FromFeet(35);
          strands.Xh2Measure = DISTANCE;
+         model.SetStrands(girderType, Lifting, strands);
+         strands.FpeStraight = 4000000;
          model.SetStrands(girderType, Hauling, strands);
+         if (girderType == Prismatic)
+            model.SetStrands(girderType, OneEndSeated, strands);
 
          model.SetLiftingMaterials(FromKSI(6), false, 500);
          model.SetHaulingMaterials(FromKSI(8), true, 600);
@@ -440,6 +445,138 @@ namespace BEToolboxUnitTests
          AreClose(FromFeet(100), harped.back().first);
          AreClose(FromInches(-4), harped.back().second);
          Assert::IsTrue(std::any_of(harped.begin(), harped.end(), [](const auto& point) { return IsEqual(point.first, FromFeet(40)) && IsEqual(point.second, FromInches(-67)); }));
+      }
+
+      // The girder has only one strand layout. Hauling and one end seated of nonprismatic girders didn't get the harping point
+      // elevations and the lateral eccentricity (decided by the user, 2026-12-30)
+      TEST_METHOD(Strands_OneLayoutForAllCases)
+      {
+         for (auto girderType : { Prismatic, Nonprismatic })
+         {
+            CPGStableModel model;
+            auto hauling = model.GetStrands(girderType, Hauling);
+            hauling.FpeHarped = 1800000;
+            model.SetStrands(girderType, Hauling, hauling);
+
+            auto lifting = model.GetStrands(girderType, Lifting);
+            lifting.FpeHarped = 2000000;
+            lifting.XferLength = FromInches(42);
+            lifting.ex = 0.01;
+            lifting.Yh1 = lifting.Yh4 = FromInches(20);
+            lifting.Yh2 = lifting.Yh3 = FromInches(9);
+            lifting.Yh1Measure = lifting.Yh4Measure = BOTTOM_STRANDS;
+            Assert::IsTrue(model.SetStrands(girderType, Lifting, lifting));
+
+            for (auto modelType : { Hauling, OneEndSeated })
+            {
+               const auto& strands = model.GetStrands(girderType, modelType);
+               Assert::AreEqual(lifting.XferLength, strands.XferLength);
+               Assert::AreEqual(lifting.ex, strands.ex);
+               Assert::AreEqual(lifting.Yh1, strands.Yh1);
+               Assert::AreEqual(lifting.Yh2, strands.Yh2);
+               Assert::AreEqual(lifting.Yh3, strands.Yh3);
+               Assert::AreEqual(lifting.Yh4, strands.Yh4);
+               Assert::AreEqual(lifting.Yh1Measure, strands.Yh1Measure);
+               Assert::AreEqual(lifting.Yh4Measure, strands.Yh4Measure);
+               Assert::AreEqual(modelType == Hauling ? 1800000.0 : 0.0, strands.FpeHarped); // the prestress is each case's own
+            }
+
+            // a layout that isn't the one of lifting isn't taken
+            hauling.Yh1 = FromInches(1);
+            hauling.FpeHarped = 1700000;
+            model.SetStrands(girderType, Hauling, hauling);
+            Assert::AreEqual(lifting.Yh1, model.GetStrands(girderType, Hauling).Yh1);
+            Assert::AreEqual(1700000.0, model.GetStrands(girderType, Hauling).FpeHarped);
+         }
+      }
+
+      // Files saved with the old fault give the right results without opening the girder tab, also in the command line program
+      TEST_METHOD(File_OtherLayoutForHauling_IsCorrected)
+      {
+         PGStableProject project;
+         auto& model = project.Model;
+         model.SetGirderType(Nonprismatic);
+         model.SetGirder(Nonprismatic, CreateTwoSectionGirder());
+         for (auto modelType : { Lifting, Hauling, OneEndSeated })
+         {
+            auto strands = model.GetStrands(Nonprismatic, modelType);
+            strands.FpeStraight = 4000000;
+            strands.FpeHarped = 1800000;
+            strands.Yh1 = strands.Yh4 = FromInches(12);
+            model.SetStrands(Nonprismatic, modelType, strands);
+         }
+
+         FileText file(SaveProject(project));
+         const auto right = file.Get();
+         file.SetValue("HaulingProblem", "Yh1", "0.0254").SetValue("HaulingProblem", "XferLength", "0.5").SetValue("OneEndSeatedProblem", "Yh4", "0.0254");
+         Assert::AreNotEqual(right, file.Get());
+         PGStableProject loaded;
+         LoadProject(file.Get(), loaded);
+         Assert::AreEqual(right, SaveProject(loaded));
+         AreClose(model.GetHaulingResults().MinStress[0], loaded.Model.GetHaulingResults().MinStress[0]);
+         AreClose(model.GetOneEndSeatedResults().MinStress, loaded.Model.GetOneEndSeatedResults().MinStress);
+      }
+
+      // A file can have simplified strands for lifting and detailed ones for hauling (a real file has). Hauling's prestress must stay.
+      TEST_METHOD(File_TwoStrandMethods_KeepsThePrestress)
+      {
+         PGStableProject detailed, simplified;
+         auto strands = CreateDetailedStrands();
+         for (auto modelType : { Lifting, Hauling, OneEndSeated })
+            detailed.Model.SetStrands(Prismatic, modelType, strands);
+         const auto a = SaveProject(detailed), b = SaveProject(simplified);
+         auto unit = [](const std::string& s) { const auto i = s.find("<HaulingProblem"); return std::pair(i, s.find("</HaulingProblem>") - i); };
+         auto file = b;
+         file.replace(unit(b).first, unit(b).second, a.substr(unit(a).first, unit(a).second));
+
+         PGStableProject loaded;
+         LoadProject(file, loaded);
+         const auto& hauling = loaded.Model.GetStrands(Prismatic, Hauling);
+         Assert::IsTrue(loaded.Model.GetStrands(Prismatic, Lifting).strandMethod == CPGStableStrands::Simplified);
+         Assert::IsTrue(hauling.strandMethod == CPGStableStrands::Detailed);
+         AreClose(detailed.Model.GetHaulingResults().MinStress[0], loaded.Model.GetHaulingResults().MinStress[0]);
+      }
+
+      // The transfer length of detailed strands is an analysis point
+      TEST_METHOD(Strands_Detailed_TransferLength)
+      {
+         PGStableProject project;
+         auto strands = CreateDetailedStrands();
+         for (auto modelType : { Hauling, OneEndSeated })
+            project.Model.SetStrands(Prismatic, modelType, strands);
+         strands.XferLength = FromInches(42);
+         project.Model.SetStrands(Prismatic, Lifting, strands); // the others get the new length
+
+         auto hasPoint = [](const auto& problem, Float64 X)
+         {
+            for (const auto& point : problem.GetAnalysisPoints())
+               if (IsEqual(point->GetLocation(), X)) return true;
+            return false;
+         };
+
+         PGStableProject loaded;
+         LoadProject(SaveProject(project), loaded);
+         for (auto* pModel : { &project.Model, &loaded.Model })
+         {
+            for (auto modelType : { Lifting, Hauling, OneEndSeated })
+               Assert::AreEqual(FromInches(42), pModel->GetStrands(Prismatic, modelType).XferLength);
+            (void)pModel->GetLiftingResults();
+            (void)pModel->GetHaulingResults();
+            Assert::IsTrue(hasPoint(pModel->GetLiftingStabilityProblem(), FromInches(42)));
+            Assert::IsTrue(hasPoint(pModel->GetHaulingStabilityProblem(), FromInches(42)));
+         }
+
+         // only the transfer length is different: that is a change
+         strands.XferLength = FromInches(36);
+         Assert::IsTrue(project.Model.SetStrands(Prismatic, Lifting, strands));
+
+         // version 3 didn't have it. It was 36 in.
+         FileText file(SaveProject(project));
+         for (const auto* problem : { "LiftingProblem", "HaulingProblem", "OneEndSeatedProblem" })
+            file.Remove(problem, "XferLength");
+         const auto older = std::regex_replace(file.Get(), std::regex("<Strands version=\"[0-9.]+\""), "<Strands version=\"3\"");
+         LoadProject(older, loaded);
+         Assert::AreEqual(FromInches(36), loaded.Model.GetStrands(Prismatic, Hauling).XferLength);
       }
 
       TEST_METHOD(StrandProfiles_Detailed)
@@ -714,6 +851,7 @@ namespace BEToolboxUnitTests
          problem.SetCamber(0);
          loaded.Model.SetLiftingStabilityProblem(problem);
          loaded.OneEndSeatedHaulTruck.clear();
+         project.Model.CopyHaulingToOneEndSeated(); // the file didn't have one end seated
          Assert::AreEqual(SaveProject(project), SaveProject(loaded));
       }
 
@@ -756,7 +894,7 @@ namespace BEToolboxUnitTests
             PGStableProject project;
             project.Model.SetStrands(Prismatic, Lifting, CreateDetailedStrands());
             FileText file(SaveProject(project));
-            file.SetVersion("Strands", 1);
+            file.SetVersion("Strands", 1).Remove("Strands", "XferLength");
             for (int i = 0; i < 3; i++)
             {
                for (const auto* name : { "XpsStraight", "XpsHarped", "XpsTemp" })

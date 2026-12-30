@@ -152,29 +152,11 @@ void CPGStableNonprismaticGirder::DoDataExchange(CDataExchange* pDX)
 
       pDoc->SetStrands(GirderType::Nonprismatic, ModelType::Lifting,strands);
 
-      CPGStableStrands haulingStrands = pDoc->GetStrands(GirderType::Nonprismatic, ModelType::Hauling);
+
+      // The model gives the layout and the transfer length to hauling and one end seated
+      auto haulingStrands = pDoc->GetStrands(GirderType::Nonprismatic, ModelType::Hauling);
       haulingStrands.strandMethod = strands.strandMethod;
-      if ( strands.strandMethod == CPGStableStrands::Simplified )
-      {
-         // we were operating on the lifting prestress information
-         // since we are using the simplified method the geometry
-         // of the hauling prestress is the same as the lifting prestress
-         // update the hauling prestress information here
-         haulingStrands.XferLength = strands.XferLength;
-         haulingStrands.Xh1 = strands.Xh1;
-         haulingStrands.Xh1Measure = strands.Xh1Measure;
-         haulingStrands.Xh2 = strands.Xh2;
-         haulingStrands.Xh2Measure = strands.Xh2Measure;
-         haulingStrands.Xh3 = strands.Xh3;
-         haulingStrands.Xh3Measure = strands.Xh3Measure;
-         haulingStrands.Xh4 = strands.Xh4;
-         haulingStrands.Xh4Measure = strands.Xh4Measure;
-         haulingStrands.Ys = strands.Ys;
-         haulingStrands.YsMeasure = strands.YsMeasure;
-         haulingStrands.Yt = strands.Yt;
-         haulingStrands.YtMeasure = strands.YtMeasure;
-      }
-      pDoc->SetStrands(GirderType::Nonprismatic, ModelType::Hauling,haulingStrands);
+      pDoc->SetStrands(GirderType::Nonprismatic, ModelType::Hauling, haulingStrands);
       pDoc->SetStrands(GirderType::Nonprismatic, ModelType::OneEndSeated, haulingStrands); // assume strands are the same for this condition
    }
 
@@ -425,9 +407,6 @@ void CPGStableNonprismaticGirder::OnPSMethodChanged()
    }
    GetDlgItem(IDC_FPE_NOTE)->SetWindowText(strFpeNote);
 
-   GetDlgItem(IDC_XFER_LENGTH_LABEL)->ShowWindow(show);
-   GetDlgItem(IDC_XFER_LENGTH)->ShowWindow(show);
-   GetDlgItem(IDC_XFER_LENGTH_UNIT)->ShowWindow(show);
 
    //GetDlgItem(IDC_GIRDER)->ShowWindow(show);
 

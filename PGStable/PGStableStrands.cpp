@@ -30,7 +30,9 @@ using namespace PGStablePersistence;
 
 namespace
 {
-   constexpr Float64 CurrentVersion = 3.0;
+   // Version 3: lateral locations of detailed strands
+   // Version 4: the transfer length is also saved for detailed strands
+   constexpr Float64 CurrentVersion = 4.0;
 
    /// A harp point and its names in the file
    struct HarpPoint
@@ -80,7 +82,7 @@ CPGStableStrands::CPGStableStrands()
 
 bool CPGStableStrands::operator==(const CPGStableStrands& other) const
 {
-   if (strandMethod != other.strandMethod || ex != other.ex)
+   if (strandMethod != other.strandMethod || ex != other.ex || XferLength != other.XferLength)
       return false;
 
    if (strandMethod == Detailed)
@@ -92,10 +94,19 @@ bool CPGStableStrands::operator==(const CPGStableStrands& other) const
          return false;
    }
 
-   return XferLength == other.XferLength
-      && Ys == other.Ys && YsMeasure == other.YsMeasure
+   return Ys == other.Ys && YsMeasure == other.YsMeasure
       && Yt == other.Yt && YtMeasure == other.YtMeasure
       && FpeStraight == other.FpeStraight && FpeHarped == other.FpeHarped && FpeTemp == other.FpeTemp;
+}
+
+void CPGStableStrands::CopyLayout(const CPGStableStrands& other)
+{
+   CPGStableStrands strands(other);
+   strands.m_vFpe = m_vFpe;
+   strands.FpeStraight = FpeStraight;
+   strands.FpeHarped = FpeHarped;
+   strands.FpeTemp = FpeTemp;
+   *this = std::move(strands);
 }
 
 void CPGStableStrands::Save(WBFL::System::IStructuredSave* pSave) const
@@ -106,9 +117,10 @@ void CPGStableStrands::Save(WBFL::System::IStructuredSave* pSave) const
    pSave->BeginUnit(_T("Strands"), CurrentVersion);
    choice(_T("DefinitionMethod"), strandMethod);
 
+   pSave->Property(_T("XferLength"), XferLength); // in versions 1 to 3 only for simplified strands
+
    if (strandMethod == Simplified)
    {
-      pSave->Property(_T("XferLength"), XferLength);
       pSave->Property(_T("ex"), ex); // in version 2 it was before XferLength, and also saved for detailed strands
 
       // Straight Strands
@@ -162,9 +174,12 @@ void CPGStableStrands::Load(WBFL::System::IStructuredLoad* pLoad)
    if (version == 2.0)
       strands.ex = ReadNumber(pLoad, _T("ex"));
 
+   // Detailed strands have the transfer length since version 4. In older files it stays the default of 36 in, which was used before too.
+   if (strands.strandMethod == Simplified || 3 < version)
+      strands.XferLength = ReadNumber(pLoad, _T("XferLength"));
+
    if (strands.strandMethod == Simplified)
    {
-      strands.XferLength = ReadNumber(pLoad, _T("XferLength"));
       if (2 < version)
          strands.ex = ReadNumber(pLoad, _T("ex"));
 

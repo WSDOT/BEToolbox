@@ -22,6 +22,7 @@
 
 // GenCompExporter.cpp : Implementation of CGenCompExporter
 #include "stdafx.h"
+#include <System\Checks.h>
 #include "..\resource.h"
 #include "GenCompExporter.h"
 #include "GenCompFile.h"
@@ -244,7 +245,7 @@ void CGenCompExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
       {
          GET_IFACE2(pBroker, IPointOfInterest, pPoi);
          IndexType deckCastingRegionIdx = pPoi->GetDeckCastingRegion(poi);
-         ATLASSERT(deckCastingRegionIdx != INVALID_INDEX);
+         PRECONDITIONX(deckCastingRegionIdx != INVALID_INDEX, _T("The section must be in a deck casting region"));
          EcDeck = pMaterials->GetDeckEc(deckCastingRegionIdx,intervalIdx);
       }
 

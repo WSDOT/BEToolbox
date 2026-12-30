@@ -99,6 +99,8 @@ public:
    bool SetStressPointType(int stressPointType);
    int GetStressPointType() const;
 
+   /// The girder has only one strand layout. Hauling and one end seated get the layout and the transfer length of lifting,
+   /// and keep their own effective prestress.
    bool SetStrands(GirderType girderType,ModelType modelType,const CPGStableStrands& strands);
    const CPGStableStrands& GetStrands(GirderType girderType,ModelType modelType) const;
 
@@ -121,6 +123,9 @@ public:
    const CPGStableHaulingCriteria& GetHaulingCriteria() const;
 
    bool SetOneEndSeatedCriteria(const CPGStableOneEndSeatedCriteria& criteria);
+
+   /// One end seated is the girder on the truck with one end lifted off. Copies its input from hauling, and the lift point from lifting.
+   bool CopyHaulingToOneEndSeated();
    const CPGStableOneEndSeatedCriteria& GetOneEndSeatedCriteria() const;
 
    Float64 GetK1() const;
@@ -198,6 +203,7 @@ private:
    static StrandLocations GetSimplifiedStrandLocations(const CPGStableStrands& strands,const WBFL::Stability::Girder& girder);
 
    /// Fills in the detailed definition from the simplified one, as the starting point if the user changes to detailed strands
+   void ShareStrandLayout(GirderType girderType);
    static void MapSimplifiedToExactStrandLocations(CPGStableStrands& strands,const WBFL::Stability::Girder& girder);
 
    // The parts of the analysis that are the same for lifting, hauling and one end seated

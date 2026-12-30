@@ -518,6 +518,14 @@ void CPGStableDoc::SetOneEndSeatedCriteria(const CPGStableOneEndSeatedCriteria& 
    }
 }
 
+void CPGStableDoc::CopyHaulingToOneEndSeated()
+{
+   if (m_Model.CopyHaulingToOneEndSeated())
+   {
+      SetModifiedFlag();
+   }
+}
+
 Float64 CPGStableDoc::GetDensity() const
 {
    return m_Model.GetDensity();

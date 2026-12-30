@@ -385,9 +385,6 @@ void CPGStablePrismaticGirder::OnPSMethodChanged()
    GetDlgItem(IDC_STRAND_LAYOUT)->ShowWindow(show);
    GetDlgItem(IDC_GIRDER)->ShowWindow(method == CPGStableStrands::Simplified ? SW_HIDE : SW_SHOW);
 
-   GetDlgItem(IDC_XFER_LENGTH_LABEL)->ShowWindow(show);
-   GetDlgItem(IDC_XFER_LENGTH)->ShowWindow(show);
-   GetDlgItem(IDC_XFER_LENGTH_UNIT)->ShowWindow(show);
 
    GetDlgItem(IDC_STRAND_LAYOUT)->ShowWindow(show);
 

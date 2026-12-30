@@ -21,6 +21,7 @@
 ///////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include <System\Logger.h>
 #include "..\resource.h"
 #include "PGStableDoc.h"
 #include "PGStableTabView.h"
@@ -114,7 +115,8 @@ void CPGStableTabView::OnActivateView(CView* pView)
          }
          else
          {
-            ATLASSERT(0);
+            // the view with the wrong value can't be shown again, so the new one would show values that weren't read
+            WBFL_LOG(_T("BET.PGStable"), Error, _T("The view with invalid input isn't one of the tabs"));
          }
       }
    }

@@ -22,6 +22,7 @@
 
 // PGStableExporter.cpp : Implementation of CPGStableExporter
 #include "stdafx.h"
+#include <System\Checks.h>
 #include "..\resource.h"
 
 #include "PGStableExporter.h"
@@ -228,7 +229,7 @@ bool CPGStableExporter::ConfigureModel(std::shared_ptr<WBFL::EAF::Broker> pBroke
 
    GET_IFACE2(pBroker,IGirder,pGirder);
    bool bIsPrismatic = pGirder->IsPrismatic(liftingIntervalIdx,segmentKey);
-   ATLASSERT(bIsPrismatic == pGirder->IsPrismatic(haulingIntervalIdx,segmentKey));
+   PRECONDITIONX(bIsPrismatic == pGirder->IsPrismatic(haulingIntervalIdx,segmentKey), _T("Lifting and hauling use the same girder, so its sections must be the same"));
 
    GET_IFACE2(pBroker,IStrandGeometry,pStrandGeom);
    bool bHasDebonding = pStrandGeom->HasDebonding(segmentKey);
@@ -253,6 +254,10 @@ bool CPGStableExporter::ConfigureModel(std::shared_ptr<WBFL::EAF::Broker> pBroke
    liftingStrands.strandMethod = CPGStableStrands::Detailed;
    haulingStrands.strandMethod = CPGStableStrands::Detailed;
    oneEndSeatedStrands.strandMethod = CPGStableStrands::Detailed;
+
+   // The prestress forces below already include the transfer. The transfer length is an analysis point, and the user sees it.
+   // The model gives it to hauling and one end seated.
+   liftingStrands.XferLength = pPSForce->GetTransferLength(segmentKey, pgsTypes::Straight, pgsTypes::TransferLengthType::Minimum);
    liftingStrands.m_vFpe.clear();
    haulingStrands.m_vFpe.clear();
    oneEndSeatedStrands.m_vFpe.clear();
