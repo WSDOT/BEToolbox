@@ -144,7 +144,7 @@ std::shared_ptr<WBFL::ReportMgr::ReportBuilder> CToolSession::AddReport(const st
       pBuilder->SetTitlePageBuilder(pTitlePage);
    for (const auto& pChapter : chapters)
       pBuilder->AddChapterBuilder(pChapter);
-   m_pReportManager->AddReportBuilder(pBuilder);
+   VERIFY(m_pReportManager->AddReportBuilder(pBuilder));
    return pBuilder;
 }
 
