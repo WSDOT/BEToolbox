@@ -43,6 +43,9 @@ private:
    void ReportGirderProperties(WBFL::Reporter::Chapter* pChapter, const CompositeGirder& girder) const;
    void ReportCompositeProperties(WBFL::Reporter::Chapter* pChapter, const CompositeGirder& girder, std::size_t modularRatio) const;
 
+   /// Explains which properties to use for the stress in the steel and in the concrete
+   void ExplainStresses(WBFL::Reporter::Chapter* pChapter) const;
+
    mutable WBFL::Units::IndirectMeasureDataT<WBFL::Units::Length>  m_Length;
    mutable WBFL::Units::IndirectMeasureDataT<WBFL::Units::Length2> m_Area;
    mutable WBFL::Units::IndirectMeasureDataT<WBFL::Units::Length3> m_SectionModulus;

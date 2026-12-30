@@ -152,6 +152,10 @@
     <ClCompile Include="..\GirComp\GirCompModel.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="..\PGStable\PGStableBondedReinforcement.cpp">
+      <PreprocessorDefinitions>BETOOLBOXLIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\PGStable\PGStableFile.cpp">
       <PreprocessorDefinitions>BETOOLBOXLIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>

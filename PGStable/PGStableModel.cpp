@@ -27,7 +27,6 @@
 #include <System\Checks.h>
 #include <Units\Convert.h>
 #include <MathEx.h>
-#include <WBFLGeometry.h>
 #include <cmath>
 #include <memory>
 

@@ -16,10 +16,9 @@ The GirComp tool (`*.GirComp`) computes the section properties of steel girders 
 What the results mean
 ---------------------
 The modular ratio N is Egirder/Eslab. The calculation uses N for the girder's modulus and 1 for the slab's.
-- I, St and Sb of the composite section are transformed to the **slab's** modulus. They are N times the values for a steel section.
-- Q is transformed to the **girder's** modulus.
+`CompositeGirderProperties` has the composite I, St and Sb twice: `Steel` is transformed to the **girder's** modulus and `Concrete` to the **slab's**, which is N times larger. M/S is the stress in that material. `SSlab`, for the top of the slab, is only for concrete. Q is for steel, so the shear flow is VQ/I with `Steel.I`. `ExplainStresses` writes this in the report.
 
-Don't use the two together, or change one of them, without reading `CompositeGirderProperties`. The unit tests `Composite_HandCalculation` and `Composite_UserGuideExample` hold the present results.
+Older versions only reported I, St and Sb for concrete, without saying so. The unit tests `Composite_HandCalculation` and `Composite_UserGuideExample` check the results.
 
 The grid
 --------

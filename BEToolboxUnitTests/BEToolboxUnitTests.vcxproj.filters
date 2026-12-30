@@ -45,6 +45,9 @@
     <ClCompile Include="pch.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\PGStable\PGStableBondedReinforcement.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\PGStable\PGStableFile.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

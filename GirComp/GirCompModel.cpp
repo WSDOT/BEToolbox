@@ -510,19 +510,29 @@ std::optional<CompositeGirderProperties> CompositeGirder::ComputeCompositeProper
       compositeBeam.SetBeam(shape);
    }
 
-   // This gives I, St and Sb of a section transformed to the slab's modulus (E = 1.0). See the warning at
-   // CompositeGirderProperties.
-   const auto shape = compositeBeam.GetElasticProperties().TransformProperties(1.0);
+   // Transform the section to the modulus of the steel girder. The first moments of area below are for the steel too.
+   const auto shape = compositeBeam.GetElasticProperties().TransformProperties(N[modularRatio]);
 
    CompositeGirderProperties properties;
-   properties.I = shape.GetIxx();
    properties.Yb = shape.GetYbottom();
    if (GetGirderDepth() < properties.Yb)
       return std::nullopt;
 
-   properties.Yt = shape.GetYtop() - (tSlab + G); // from the top of the girder, not of the slab
-   properties.St = IsZero(properties.Yt) ? 0 : properties.I / properties.Yt;
-   properties.Sb = IsZero(properties.Yb) ? 0 : properties.I / properties.Yb;
+   properties.Yslab = shape.GetYtop();
+   properties.Yt = properties.Yslab - (tSlab + G); // from the top of the girder, not of the slab
+
+   const auto transform = [&](Float64 I)
+   {
+      CompositeGirderProperties::Transformed transformed;
+      transformed.I = I;
+      transformed.St = IsZero(properties.Yt) ? 0 : I / properties.Yt;
+      transformed.Sb = IsZero(properties.Yb) ? 0 : I / properties.Yb;
+      return transformed;
+   };
+   properties.Steel = transform(shape.GetIxx());
+   properties.Concrete = transform(N[modularRatio] * shape.GetIxx()); // N = Egirder/Eslab
+   properties.SSlab = IsZero(properties.Yslab) ? 0 : properties.Concrete.I / properties.Yslab;
+
    properties.QSlab = compositeBeam.GetQslab();
    if (Type == BeamType::BuiltUp)
    {

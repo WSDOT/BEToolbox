@@ -33,11 +33,7 @@
 #include <initguid.h>
 #include <WBFLTools.h>
 #include <WBFLUnitServer.h>
-#include <WBFLGeometry.h>
-#include <WBFLGeometry_i.c>
 #include <EAF\ApplicationComponentInfo.h>
-#include <WBFLCogo.h>
-#include <WBFLCogo_i.c>
 
 #include <WBFLUnitServer_i.c>
 

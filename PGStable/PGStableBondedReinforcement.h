@@ -31,7 +31,7 @@ class CPGStableBondedReinforcement : public WBFL::Stability::IAlternateTensStres
 {
 public:
    /// @param shape the girder section. It is the same along the girder.
-   /// @param rebar the bars. They are developed everywhere.
+   /// @param rebar the bars. They are developed everywhere. The cover of a row is measured from its own face.
    CPGStableBondedReinforcement(const WBFL::Geometry::Shape& shape, const CPGStableLongitudinalRebarData& rebar);
 
    std::shared_ptr<const WBFL::Geometry::Shape> GetGirderShape(Float64 Xs) const override;

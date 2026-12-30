@@ -305,6 +305,8 @@ namespace BEToolboxCmdUnitTests
             }
          }
          Assert::IsTrue(ReadFile(m_Folder / L"GirComp.html").find("data:image/png;base64,") != std::string::npos);
+         for (const char* text : { "For steel", "For concrete", "t-slab", "t-steel", "Computing Stresses" }) // the report says which properties are for which material
+            Assert::IsTrue(ReadFile(m_Folder / L"GirComp.html").find(text) != std::string::npos);
          Assert::IsTrue(ReadFile(m_Folder / L"UltCol.html").find("data:image/png;base64,") != std::string::npos);
          Assert::IsTrue(ReadFile(m_Folder / L"Spectra.html").find("data:image/png;base64,") != std::string::npos);
       }

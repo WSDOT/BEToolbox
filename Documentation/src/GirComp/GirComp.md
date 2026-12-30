@@ -56,12 +56,50 @@ Property | Description
 I | Moment of Inertia
 Ig | Moment of inertia of girder
 Ic | Moment of inertia of composite section
-Yt | Location of the centroid from the top of the girder section
+Yt-steel | Location of the centroid from the top of the steel girder
+Yt-slab | Location of the centroid from the top of the slab
 Yb | Location of the centroid from the bottom of the girder section
-St | Top section modulus
-Sb | Bottom section modulus
+St | Section modulus for the top of the girder
+Sb | Section modulus for the bottom of the girder
+Sslab | Section modulus for the top of the slab
 Q Slab | First moment of area of the slab
 Q Slab + Top Flange | First moment of area of the top flange and slab
 Q Bot Flange | First moment of area of the bottom flange
 
-![](gircomp_results.png)
+## Computing Stresses
+The composite properties are reported twice, because steel and concrete have a different modulus of elasticity:
+* **For steel**: the slab is transformed to steel. Use these properties for stresses in the girder.
+* **For concrete**: the girder is transformed to concrete. Use these properties for stresses in the slab. They are N times larger.
+
+The section moduli are Sslab = Ic/Yt-slab, St = Ic/Yt-steel, and Sb = Ic/Yb, with Ic for the same material.
+
+M is a moment carried by the composite section, with the properties for the N of that load.
+
+Stress | Equation
+-------|---------
+Steel, top of girder | M/St for steel
+Steel, bottom of girder | M/Sb for steel
+Concrete, top of slab | M/Sslab for concrete
+Concrete, at the top of the girder | M/St for concrete
+
+Don't mix the two. The stress in the steel is N times M/S for concrete, and the stress in the concrete is M/S for steel divided by N.
+
+Loads that are placed before the slab hardens are carried by the girder alone. Use the properties of the girder for them, and add the stresses of all loads. The slab is assumed to be uncracked.
+
+Q is for steel. The shear flow is VQ/Ic, with Ic for steel.
+
+> Earlier versions of GirComp only reported Ic, St and Sb for concrete, without saying so. Those values had to be divided by N to compute a stress in the steel.
+
+### Example
+A W44X335 with an 84 in by 7 in slab, G = 0.5 in, and N = 8:
+
+Property | For steel | For concrete
+---------|-----------|-------------
+Ic (in^4) | 59976.65 | 479813.22
+Sslab, top of slab (in^3) | - | 26182.75
+St, top of girder (in^3) | 5540.29 | 44322.32
+Sb, bottom of girder (in^3) | 1807.92 | 14463.33
+
+Yt-slab = 18.33 in, Yt-steel = 10.83 in, Yb = 33.17 in
+
+A moment of 1000 k-ft (12000 k-in) gives 12000/1807.92 = 6.64 ksi in the bottom of the girder, and 12000/26182.75 = 0.46 ksi in the top of the slab.

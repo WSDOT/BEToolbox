@@ -23,6 +23,7 @@
 #include "stdafx.h"
 #include "GirCompChapterBuilder.h"
 #include <Reporter\Reporter.h>
+#include <algorithm>
 
 using namespace WBFL::Reporter;
 
@@ -91,6 +92,9 @@ Chapter* CGirCompChapterBuilder::Build(const std::shared_ptr<const WBFL::ReportM
       ReportGirder(pChapter, girder);
    }
 
+   if (std::any_of(girders.begin(), girders.end(), [](const auto& girder) { return !girder.FindError(); }))
+      ExplainStresses(pChapter);
+
    return pChapter;
 }
 
@@ -144,6 +148,32 @@ void CGirCompChapterBuilder::ReportGirder(Chapter* pChapter, const CompositeGird
       ReportCompositeProperties(pChapter, girder, i);
 }
 
+void CGirCompChapterBuilder::ExplainStresses(Chapter* pChapter) const
+{
+   Paragraph* pPara = new Paragraph(StyleManager::GetHeadingStyle());
+   *pChapter << pPara;
+   *pPara << _T("Computing Stresses") << rptNewLine;
+
+   pPara = new Paragraph;
+   *pChapter << pPara;
+   *pPara << _T("N is the modulus of elasticity of the girder divided by the modulus of the slab. The properties for steel are for a slab transformed to steel. The properties for concrete are for a girder transformed to concrete, and are N times larger.") << rptNewLine;
+   *pPara << _T("Section moduli, with the ") << Sub2(_T("I"),_T("c")) << _T(" of the same column: ");
+   *pPara << Sub2(_T("S"),_T("slab")) << _T(" = ") << Sub2(_T("I"),_T("c")) << _T("/") << Sub2(_T("Y"),_T("t-slab")) << _T(", ");
+   *pPara << Sub2(_T("S"),_T("t")) << _T(" = ") << Sub2(_T("I"),_T("c")) << _T("/") << Sub2(_T("Y"),_T("t-steel")) << _T(", ");
+   *pPara << Sub2(_T("S"),_T("b")) << _T(" = ") << Sub2(_T("I"),_T("c")) << _T("/") << Sub2(_T("Y"),_T("b")) << rptNewLine;
+   *pPara << rptNewLine;
+   *pPara << _T("M is a moment carried by the composite section, with the properties for the N of that load.") << rptNewLine;
+   *pPara << _T("Stress in the steel, top of girder: f = M/") << Sub2(_T("S"),_T("t")) << _T(" for steel") << rptNewLine;
+   *pPara << _T("Stress in the steel, bottom of girder: f = M/") << Sub2(_T("S"),_T("b")) << _T(" for steel") << rptNewLine;
+   *pPara << _T("Stress in the concrete, top of slab: f = M/") << Sub2(_T("S"),_T("slab")) << _T(" for concrete") << rptNewLine;
+   *pPara << _T("Stress in the concrete at the top of the girder: f = M/") << Sub2(_T("S"),_T("t")) << _T(" for concrete") << rptNewLine;
+   *pPara << rptNewLine;
+   *pPara << _T("Don't mix them: the stress in the steel is N times M/S for concrete, and the stress in the concrete is M/S for steel divided by N. There is no concrete at the bottom of the girder, so ") << Sub2(_T("S"),_T("b")) << _T(" for concrete is only useful with that factor.") << rptNewLine;
+   *pPara << _T("Loads placed before the slab hardens are carried by the girder alone. Use the properties of the girder for them, and add the stresses of all loads.") << rptNewLine;
+   *pPara << _T("The slab is assumed to be uncracked.") << rptNewLine;
+   *pPara << _T("Q is for steel. The shear flow is VQ/") << Sub2(_T("I"),_T("c")) << _T(", with ") << Sub2(_T("I"),_T("c")) << _T(" for steel.") << rptNewLine;
+}
+
 void CGirCompChapterBuilder::ReportGirderProperties(Chapter* pChapter, const CompositeGirder& girder) const
 {
    INIT_UV_PROTOTYPE( LengthUnitValue,  length,          m_Length,          true);
@@ -185,12 +215,33 @@ void CGirCompChapterBuilder::ReportCompositeProperties(Chapter* pChapter, const 
       return;
    }
 
-   *pPara << Sub2(_T("I"),_T("c")) << _T(" = ") << momentOfInertia.SetValue(properties->I) << _T(" ");
-   *pPara << Sub2(_T("S"),_T("b")) << _T(" = ") << sectionModulus.SetValue(properties->Sb) << _T(" ");
-   *pPara << Sub2(_T("S"),_T("t")) << _T(" = ") << sectionModulus.SetValue(properties->St) << rptNewLine;
+   // Steel and concrete side by side, so nobody has to guess which material a value is for
+   Table* pTable = StyleManager::CreateDefaultTable(3);
+   *pPara << pTable << rptNewLine;
+   (*pTable)(0,0) << _T("Property");
+   (*pTable)(0,1) << _T("For steel") << rptNewLine << _T("(stress in the girder)");
+   (*pTable)(0,2) << _T("For concrete") << rptNewLine << _T("(stress in the slab)");
 
-   *pPara << Sub2(_T("Y"),_T("b")) << _T(" = ") << length.SetValue(properties->Yb) << _T(" ");
-   *pPara << Sub2(_T("Y"),_T("t")) << _T(" = ") << length.SetValue(properties->Yt) << rptNewLine;
+   (*pTable)(1,0) << Sub2(_T("I"),_T("c"));
+   (*pTable)(1,1) << momentOfInertia.SetValue(properties->Steel.I);
+   (*pTable)(1,2) << momentOfInertia.SetValue(properties->Concrete.I);
+
+   (*pTable)(2,0) << Sub2(_T("S"),_T("slab")) << _T(", top of slab");
+   (*pTable)(2,1) << _T("-"); // there isn't any steel
+   (*pTable)(2,2) << sectionModulus.SetValue(properties->SSlab);
+
+   (*pTable)(3,0) << Sub2(_T("S"),_T("t")) << _T(", top of girder");
+   (*pTable)(3,1) << sectionModulus.SetValue(properties->Steel.St);
+   (*pTable)(3,2) << sectionModulus.SetValue(properties->Concrete.St);
+
+   (*pTable)(4,0) << Sub2(_T("S"),_T("b")) << _T(", bottom of girder");
+   (*pTable)(4,1) << sectionModulus.SetValue(properties->Steel.Sb);
+   (*pTable)(4,2) << sectionModulus.SetValue(properties->Concrete.Sb);
+
+   // The locations are the same for steel and concrete
+   *pPara << Sub2(_T("Y"),_T("t-slab")) << _T(" = ") << length.SetValue(properties->Yslab) << _T(", from the centroid to the top of the slab") << rptNewLine;
+   *pPara << Sub2(_T("Y"),_T("t-steel")) << _T(" = ") << length.SetValue(properties->Yt) << _T(", from the centroid to the top of the girder") << rptNewLine;
+   *pPara << Sub2(_T("Y"),_T("b")) << _T(" = ") << length.SetValue(properties->Yb) << _T(", from the centroid to the bottom of the girder") << rptNewLine;
 
    const bool bBuiltUp = (girder.Type == CompositeGirder::BeamType::BuiltUp);
    if (bBuiltUp)

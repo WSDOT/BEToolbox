@@ -64,7 +64,6 @@
 #include <WBFLSTL.h>
 #include <WBFLTools.h>
 #include <WBFLUnitServer.h>
-#include <WBFLCogo.h>
 #include <WBFLAtlExt.h>
 
 #include "BEToolboxColors.h"

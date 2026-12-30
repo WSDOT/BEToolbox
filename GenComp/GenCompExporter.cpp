@@ -128,35 +128,23 @@ void CGenCompExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
    if (fileDlg.DoModal() == IDOK)
    {
       GET_IFACE2(pBroker, IShapes, pShapes);
-      CComPtr<IShape> shape;
-      pShapes->GetSegmentShape(intervalIdx, poi, false, pgsTypes::scGirder, &shape);
+      auto shape = pShapes->GetSegmentShape(intervalIdx, poi, false, pgsTypes::scGirder);
 
-      CComPtr<IPoint2dCollection> primaryShapePoints;
-      CComPtr<IPoint2dCollection> secondaryShapePoints;
-      CComQIPtr<ICompositeShape> compShape(shape);
+      std::vector<WBFL::Geometry::Point2d> primaryShapePoints;
+      std::vector<WBFL::Geometry::Point2d> secondaryShapePoints;
+      auto compShape = std::dynamic_pointer_cast<const WBFL::Geometry::CompositeShape>(shape);
       if (compShape)
       {
-         IndexType nShapes;
-         compShape->get_Count(&nShapes);
-
-         CComPtr<IShape> primaryShape;
-         CComPtr<ICompositeShapeItem> item;
-         compShape->get_Item(0, &item);
-         item->get_Shape(&primaryShape);
-         primaryShape->get_PolyPoints(&primaryShapePoints);
+         IndexType nShapes = compShape->GetShapeCount();
+         primaryShapePoints = compShape->GetShape(0)->GetPolyPoints();
 
          if (1 < nShapes)
          {
              for (IndexType i = 1; i < nShapes; i++)
              {
-                 CComPtr<IShape> secondaryShape;
-                 item.Release();
-                 compShape->get_Item(i, &item);
-                 item->get_Shape(&secondaryShape);
-                 CComPtr<IPoint2dCollection> sShapePoints;
-                 secondaryShape->get_PolyPoints(&sShapePoints);
+                 auto sShapePoints = compShape->GetShape(i)->GetPolyPoints();
                  IndexType nPtCount = 0;
-                 sShapePoints->get_Count(&nPtCount);
+                 nPtCount = sShapePoints.size();
                  if (nPtCount == 4) // must be a deck shape
                  {
                      secondaryShapePoints = sShapePoints;
@@ -170,48 +158,27 @@ void CGenCompExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
       }
       else
       {
-         shape->get_PolyPoints(&primaryShapePoints);
+         primaryShapePoints = shape->GetPolyPoints();
       }
 
-      CComPtr<IShape> leftJointShape, rightJointShape;
-      pShapes->GetJointShapes(intervalIdx, poi, false, pgsTypes::scGirder, &leftJointShape, &rightJointShape);
+      auto [leftJointShape, rightJointShape] = pShapes->GetJointShapes(intervalIdx, poi, false, pgsTypes::scGirder);
       if (leftJointShape)
       {
-         if (secondaryShapePoints == nullptr)
-         {
-            secondaryShapePoints.CoCreateInstance(CLSID_Point2dCollection);
-         }
+         auto points = leftJointShape->GetPolyPoints();
 
-         CComPtr<IPoint2dCollection> points;
-         leftJointShape->get_PolyPoints(&points);
-
-         CComPtr<IEnumPoint2d> enumPoints;
-         points->get__Enum(&enumPoints);
-         CComPtr<IPoint2d> point;
-         while (enumPoints->Next(1, &point, nullptr) != S_FALSE)
+         for (const auto& point : points)
          {
-            secondaryShapePoints->Add(point);
-            point.Release();
+            secondaryShapePoints.push_back(point);
          }
       }
 
       if (rightJointShape)
       {
-         if (secondaryShapePoints == nullptr)
-         {
-            secondaryShapePoints.CoCreateInstance(CLSID_Point2dCollection);
-         }
+         auto points = rightJointShape->GetPolyPoints();
 
-         CComPtr<IPoint2dCollection> points;
-         rightJointShape->get_PolyPoints(&points);
-
-         CComPtr<IEnumPoint2d> enumPoints;
-         points->get__Enum(&enumPoints);
-         CComPtr<IPoint2d> point;
-         while (enumPoints->Next(1, &point, nullptr) != S_FALSE)
+         for (const auto& point : points)
          {
-            secondaryShapePoints->Add(point);
-            point.Release();
+            secondaryShapePoints.push_back(point);
          }
       }
 
@@ -249,19 +216,12 @@ void CGenCompExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
          EcDeck = pMaterials->GetDeckEc(deckCastingRegionIdx,intervalIdx);
       }
 
-      auto getPoints = [](IPoint2dCollection* pPoints)
+      auto getPoints = [](const std::vector<WBFL::Geometry::Point2d>& shapePoints)
       {
          std::vector<GenCompPoint> points;
-         IndexType nPoints = 0;
-         if (pPoints)
-            pPoints->get_Count(&nPoints);
-
-         for (IndexType i = 0; i < nPoints; i++)
+         for (const auto& pnt : shapePoints)
          {
-            CComPtr<IPoint2d> pnt;
-            pPoints->get_Item(i, &pnt);
-            Float64 x, y;
-            pnt->Location(&x, &y);
+            const auto [x,y] = pnt.GetLocation();
             points.push_back({ IsZero(x) ? 0 : x, IsZero(y) ? 0 : y });
          }
          return points;

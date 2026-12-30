@@ -66,15 +66,25 @@ struct GirderProperties
 
 /// Section properties of a girder with its slab.
 ///
-/// \warning I, St and Sb are for a section transformed to the **slab's** modulus: they are N times the values
-/// for a steel section. The first moments of area, Q, are transformed to the **girder's** modulus.
+/// M/S is a stress in the material that the section is transformed to, so steel and concrete each have their own values.
+/// Those for concrete are N times larger. Older versions only reported I, St and Sb for concrete, without saying so.
+/// The first moments of area, Q, are for steel.
 struct CompositeGirderProperties
 {
-   Float64 I = 0;
+   /// The composite section, transformed to one material
+   struct Transformed
+   {
+      Float64 I = 0;
+      Float64 St = 0;   ///< For the top of the girder
+      Float64 Sb = 0;   ///< For the bottom of the girder
+   };
+
+   Transformed Steel;    ///< The slab is transformed to steel. For stresses in the girder
+   Transformed Concrete; ///< The girder is transformed to concrete. For stresses in the slab
+   Float64 SSlab = 0;    ///< For the top of the slab, transformed to concrete
    Float64 Yt = 0;   ///< Centroid to the top of the girder
+   Float64 Yslab = 0; ///< Centroid to the top of the slab
    Float64 Yb = 0;   ///< Centroid to the bottom of the girder
-   Float64 St = 0;   ///< For the top of the girder
-   Float64 Sb = 0;   ///< For the bottom of the girder
    Float64 QSlab = 0;
    Float64 QSlabAndTopFlange = 0; ///< Only for a built-up girder
    Float64 QBottomFlange = 0;     ///< Only for a built-up girder

@@ -343,7 +343,9 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClCompile Include=".\PGStable\PGStableNonprismaticGirder.cpp" />
     <ClCompile Include=".\PGStable\PGStablePointLoadGrid.cpp" />
     <ClCompile Include=".\PGStable\PGStablePrismaticGirder.cpp" />
-    <ClCompile Include=".\PGStable\PGStableBondedReinforcement.cpp" />
+    <ClCompile Include=".\PGStable\PGStableBondedReinforcement.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include=".\PGStable\PGStableStrands.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>

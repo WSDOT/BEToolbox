@@ -55,8 +55,10 @@ Enter the girder drag coefficient. This coefficient is used for computing wind p
 ## Top Reinforcement Along Entire Segment
 Define rows of longitudinal reinforcement along the top of the girder. This reinforcement is to solely used for computation of the total resistant tensile force required to use the higher allowable tensile stress limit at temporary conditions. Refer to LRFD 5.9.2.3b (LRFD 10th edition or later) for details.
 
+The cover is measured from the top of the girder to the bar. The higher limit applies to the face in tension, and only the reinforcement on that side of the girder is counted. The reinforcement defined here has no effect when only the bottom of the girder is in tension.
+
 ### Maximum Reinforcement Cover to Always Resist Tension force
-Reinforcement located within this cover value will always be used to resist the tension force as described in C5.9.2.3.1b regardless of the girder's stress condition.
+Reinforcement located within this cover value will always be used to resist the tension force as described in C5.9.2.3.1b when the top of the girder is in tension, even if the bar itself is below the tension zone.
 
 ## Prestress Arrangement
 The prestressing may be defined with a Simplified or Detailed arrangement. A simplified arrangement consists of parameters that describe the location of the prestressing force as well as a prestress transfer length. The prestressing force is defined on the Lifting and Hauling views. In a detailed arrangement, the location and magnitude of the prestressing force is defined at discrete locations along the girder. This is accomplished in the Lifting and Hauling views.

@@ -22,8 +22,11 @@
 
 #include "pch.h"
 #include <CppUnitTest.h>
+#include "..\PGStable\PGStableBondedReinforcement.h"
 #include "..\PGStable\PGStableFile.h"
 #include "..\PGStable\PGStableGridText.h"
+#include <GenericBridgeModel\AlternativeTensileStress.h>
+#include <GeomModel\Rectangle.h>
 #include <System\Checks.h>
 #include <System\ExpectThrow.h>
 #include <System\StructuredLoadXml.h>
@@ -1190,6 +1193,62 @@ namespace BEToolboxUnitTests
          Assert::IsTrue(error.has_value());
          Assert::AreEqual(IndexType(1), error->Row);
          Assert::AreEqual(IndexType(3), error->Column);
+      }
+
+      // The stability analysis wants the center of each bar, measured from the top center of the girder with Y up
+      TEST_METHOD(BondedReinforcement_IsAtItsFace)
+      {
+         using Face = CPGStableLongitudinalRebarData::RebarFace;
+         CPGStableLongitudinalRebarData data;
+         data.RebarRows = { { Face::Top, Rebar::Size::bs5, 2, 0.05, 0.2 }, { Face::Bottom, Rebar::Size::bs5, 1, 0.04, 0 } };
+         const WBFL::Geometry::Rectangle shape(WBFL::Geometry::Point2d(3, 7), 1.0, 2.0); // it can be anywhere
+         const auto bars = CPGStableBondedReinforcement(shape, data).GetRebarSection(0);
+
+         Assert::AreEqual(size_t(3), bars.size());
+         const Float64 radius = bars[0].Rebar->GetNominalDiameter() / 2;
+         Assert::IsTrue(0 < radius);
+         Assert::AreEqual(-0.1, bars[0].Location.X(), 1e-9);
+         Assert::AreEqual(0.1, bars[1].Location.X(), 1e-9);
+         Assert::AreEqual(-0.05 - radius, bars[0].Location.Y(), 1e-9);
+         Assert::AreEqual(-0.05 - radius, bars[1].Location.Y(), 1e-9);
+         Assert::AreEqual(0.0, bars[2].Location.X(), 1e-9);
+         Assert::AreEqual(-2.0 + 0.04 + radius, bars[2].Location.Y(), 1e-9);
+      }
+
+      // The higher tension stress limit is for the face in tension, with the bars on that side of the girder
+      TEST_METHOD(BondedReinforcement_CountsOnlyOnTheTensionSide)
+      {
+         using Face = CPGStableLongitudinalRebarData::RebarFace;
+         const auto get_area = [](Face face, Float64 cover, Float64 fTop, Float64 fBottom, Float64 maxCover)
+         {
+            CPGStableLongitudinalRebarData data;
+            data.RebarRows = { { face, Rebar::Size::bs5, 2, cover, 0.2 } };
+            const Float64 W = 1.0, H = 2.0;
+            const auto shape = std::make_shared<WBFL::Geometry::Rectangle>(WBFL::Geometry::Point2d(0, 0), W, H);
+            WBFL::GenericBridgeTools::AlternativeTensileStressInput input;
+            input.shape = shape;
+            input.rebarSection = CPGStableBondedReinforcement(*shape, data).GetRebarSection(0);
+            input.fy = input.rebarSection.front().Rebar->GetYieldStrength();
+            input.bLimitBarStress = false;
+            input.bAdjustForDevelopmentLength = false;
+            input.MaxCoverToUseHigherTensionStressLimit = maxCover;
+            input.Ytg = H / 2;
+            input.pntTopLeft = WBFL::Geometry::Point3d(-W / 2, H / 2, fTop);
+            input.pntTopRight = WBFL::Geometry::Point3d(W / 2, H / 2, fTop);
+            input.pntBottomLeft = WBFL::Geometry::Point3d(-W / 2, -H / 2, fBottom);
+            input.pntBottomRight = WBFL::Geometry::Point3d(W / 2, -H / 2, fBottom);
+            return WBFL::GenericBridgeTools::CalculateAlternativeTensileStressRequirements(input).AsProvided / input.rebarSection.front().Rebar->GetNominalArea();
+         };
+
+         Assert::AreEqual(2.0, get_area(Face::Top, 0.05, 1, -1, 0), 1e-9);
+         Assert::AreEqual(0.0, get_area(Face::Top, 0.05, -1, 1, 0), 1e-9);
+         Assert::AreEqual(2.0, get_area(Face::Bottom, 0.05, -1, 1, 0), 1e-9);
+         Assert::AreEqual(0.0, get_area(Face::Bottom, 0.05, 1, -1, 0), 1e-9);
+
+         // tension only in the top 0.02: the bars are in compression, so they count only with the largest cover rule
+         Assert::AreEqual(0.0, get_area(Face::Top, 0.05, 1, -99, 0), 1e-9);
+         Assert::AreEqual(2.0, get_area(Face::Top, 0.05, 1, -99, 0.06), 1e-9);
+         Assert::AreEqual(0.0, get_area(Face::Top, 0.07, 1, -99, 0.06), 1e-9);
       }
 
       // Not every material has every bar. The list and the check must agree.

@@ -137,11 +137,19 @@ namespace BEToolboxUnitTests
          auto same = [](Float64 expected, Float64 actual) { Assert::AreEqual(expected, actual, 1.0e-6 * (std::max)(abs(expected), 1.0e-4)); };
          same(y, properties->Yb);
          same(H - y, properties->Yt);
-         same(N * I, properties->I);        // these three are for the slab's modulus, so N times larger
-         same(N * I / y, properties->Sb);
-         if (1.0e-3 < H - y) same(N * I / (H - y), properties->St);
+         same(H + g.G + g.tSlab - y, properties->Yslab);
+         same(I, properties->Steel.I);
+         same(I / y, properties->Steel.Sb);
+         same(N * I, properties->Concrete.I); // the girder is transformed to concrete, so everything is N times larger
+         same(N * I / y, properties->Concrete.Sb);
+         if (1.0e-3 < H - y)
+         {
+            same(I / (H - y), properties->Steel.St);
+            same(N * I / (H - y), properties->Concrete.St);
+            same(N * I / (H + g.G + g.tSlab - y), properties->SSlab);
+         }
          const std::size_t last = parts.size() - 1;
-         same(Q(last - 1, last), properties->QSlab); // and Q is for the steel's
+         same(Q(last - 1, last), properties->QSlab);
          if (g.Type == BeamType::BuiltUp)
          {
             same(Q(last - 2, last), properties->QSlabAndTopFlange);
@@ -245,21 +253,29 @@ namespace BEToolboxUnitTests
          check([](auto& g) { g.wBotFlange = 0; });
       }
 
-      // The results in the user guide's picture
+      // The results in the user guide's example
       TEST_METHOD(Composite_UserGuideExample)
       {
          const auto girder = CreateGirder(BeamType::Rolled);
          const Float64 expected[3][6] = { // Ic, Sb, St, Yb, Yt, Q
-            { 479813.22, 14463.33, 44322.32, 33.17, 10.83, 1100.68 },
-            { 791310.62, 27173.87, 53180.47, 29.12, 14.88, 701.35 },
-            { 1069425.3, 39281.42, 63750.04, 27.22, 16.78, 514.63 } };
+            { 59976.65, 1807.92, 5540.29, 33.17, 10.83, 1100.68 },
+            { 49456.91, 1698.37, 3323.78, 29.12, 14.88, 701.35 },
+            { 44559.39, 1636.73, 2656.25, 27.22, 16.78, 514.63 } };
          for (std::size_t i = 0; i < 3; i++)
          {
             const auto p = girder.ComputeCompositeProperties(i);
             Assert::IsTrue(p.has_value());
-            Assert::AreEqual(expected[i][0], ConvertFromSysUnits(p->I, Measure::Inch4), 0.1);
-            Assert::AreEqual(expected[i][1], ConvertFromSysUnits(p->Sb, Measure::Inch3), 0.01);
-            Assert::AreEqual(expected[i][2], ConvertFromSysUnits(p->St, Measure::Inch3), 0.01);
+            Assert::AreEqual(expected[i][0], ConvertFromSysUnits(p->Steel.I, Measure::Inch4), 0.1);
+            Assert::AreEqual(expected[i][1], ConvertFromSysUnits(p->Steel.Sb, Measure::Inch3), 0.01);
+            Assert::AreEqual(expected[i][2], ConvertFromSysUnits(p->Steel.St, Measure::Inch3), 0.01);
+            const Float64 expectedConcrete[3][4] = { // Ic, Sb, St, Sslab
+               { 479813.22, 14463.33, 44322.32, 26182.75 },
+               { 791310.62, 27173.87, 53180.47, 35358.38 },
+               { 1069425.3, 39281.42, 63750.04, 44054.07 } };
+            Assert::AreEqual(expectedConcrete[i][0], ConvertFromSysUnits(p->Concrete.I, Measure::Inch4), 0.1);
+            Assert::AreEqual(expectedConcrete[i][1], ConvertFromSysUnits(p->Concrete.Sb, Measure::Inch3), 0.01);
+            Assert::AreEqual(expectedConcrete[i][2], ConvertFromSysUnits(p->Concrete.St, Measure::Inch3), 0.01);
+            Assert::AreEqual(expectedConcrete[i][3], ConvertFromSysUnits(p->SSlab, Measure::Inch3), 0.01);
             Assert::AreEqual(expected[i][3], ConvertFromSysUnits(p->Yb, Measure::Inch), 0.01);
             Assert::AreEqual(expected[i][4], ConvertFromSysUnits(p->Yt, Measure::Inch), 0.01);
             Assert::AreEqual(expected[i][5], ConvertFromSysUnits(p->QSlab, Measure::Inch3), 0.01);
@@ -445,7 +461,7 @@ namespace BEToolboxUnitTests
          Assert::IsFalse(girder.FindError().has_value());
          Assert::AreEqual(0.0, girder.tWeb);
          Assert::AreEqual(0.0, girder.tBotFlange);
-         Assert::AreEqual(479813.22, ConvertFromSysUnits(girder.ComputeCompositeProperties(0)->I, Measure::Inch4), 0.1);
+         Assert::AreEqual(59976.65, ConvertFromSysUnits(girder.ComputeCompositeProperties(0)->Steel.I, Measure::Inch4), 0.1);
       }
 
       // A girder with an error still opens, so the user can correct it. The report says what is wrong.

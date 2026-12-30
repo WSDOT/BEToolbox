@@ -20,7 +20,6 @@
 // Bridge_Support@wsdot.wa.gov
 ///////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
 #include "PGStableBondedReinforcement.h"
 #include <GeomModel/Primitives.h>
 #include <LRFD/RebarPool.h>
@@ -37,7 +36,11 @@ CPGStableBondedReinforcement::CPGStableBondedReinforcement(const WBFL::Geometry:
       const auto* pBar = WBFL::LRFD::RebarPool::GetInstance()->GetRebar(rebar.BarType, rebar.BarGrade, row.BarSize);
       PRECONDITION_FOUND(pBar, (int)row.BarSize);
       const auto bar = std::make_shared<WBFL::GenericBridge::Rebar>(*pBar, 0);
-      const Float64 y = height - row.Cover - pBar->GetNominalDimension();
+
+      // The analysis wants the center of the bar, down from the top of the girder. The bars must be on their own side of the girder,
+      // because the higher tension stress limit is for the face in tension, with the bars on that side.
+      const Float64 distance = row.Cover + pBar->GetNominalDimension() / 2;
+      const Float64 y = row.Face == CPGStableLongitudinalRebarData::RebarFace::Top ? -distance : distance - height;
       const Float64 left = -(static_cast<Float64>(row.NumberOfBars) - 1.0) * row.BarSpacing / 2.0;
       for (IndexType i = 0; i < row.NumberOfBars; i++)
       {
