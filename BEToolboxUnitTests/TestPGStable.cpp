@@ -27,6 +27,7 @@
 #include "..\PGStable\PGStableGridText.h"
 #include <GenericBridgeModel\AlternativeTensileStress.h>
 #include <GeomModel\Rectangle.h>
+#include <LRFD\AutoVersion.h>
 #include <System\Checks.h>
 #include <System\ExpectThrow.h>
 #include <System\StructuredLoadXml.h>
@@ -372,6 +373,24 @@ namespace BEToolboxUnitTests
          AreClose(4.544758042, oneEndSeated.MinFsRollover);
          Assert::AreEqual(4112634.991, oneEndSeated.MaxStress, 0.01);
          Assert::AreEqual(-27640516.34, oneEndSeated.MinStress, 0.01);
+      }
+
+      // The edition is one setting for the whole program. PGSuper changes it when it opens a project.
+      TEST_METHOD(Results_DontDependOnTheEditionOfAnotherProject)
+      {
+         using WBFL::LRFD::BDSManager;
+         const WBFL::LRFD::BDSAutoVersion restore;
+         BDSManager::SetEdition(BDSManager::Edition::ThirdEdition2004);
+         BDSManager::SetUnits(BDSManager::Units::SI);
+
+         const CPGStableModel model;
+         AreClose(34888581544.885986, model.GetLiftingStabilityProblem().GetConcrete().GetE()); // of a new model
+         AreClose(3.063224343, model.GetLiftingResults().MinFsFailure);
+         AreClose(34888581544.885986, model.GetLiftingStabilityProblem().GetConcrete().GetE()); // computed by the analysis
+
+         // PGStable doesn't change the setting for PGSuper
+         Assert::IsTrue(BDSManager::Edition::ThirdEdition2004 == BDSManager::GetEdition());
+         Assert::IsTrue(BDSManager::Units::SI == BDSManager::GetUnits());
       }
 
       TEST_METHOD(Results_TwoEqualSections_SameAsOne)

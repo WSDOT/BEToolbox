@@ -13,7 +13,7 @@ Enter the girder material at the time of hauling.
 Item | Description
 -----|---------------
 f'c | Concrete strength
-Ec  | Modulus of elasticity. If this box is checked, enter a value, otherwise the modulus of elasticity will be computed
+Ec  | Modulus of elasticity. If this box is checked, enter a value, otherwise the modulus of elasticity will be computed with the latest edition of the AASHTO LRFD Bridge Design Specifications
 fr   | Modulus of rupture. Enter the coefficient for computing the modulus of rupture
 
 

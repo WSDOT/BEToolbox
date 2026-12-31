@@ -547,6 +547,9 @@
     <ClInclude Include=".\PGStable\PGStableTruckView.h">
       <Filter>PGStable\Header Files</Filter>
     </ClInclude>
+    <ClInclude Include=".\PGStable\PGStableLrfdEdition.h">
+      <Filter>PGStable\Header Files</Filter>
+    </ClInclude>
     <ClInclude Include=".\PGStable\PGStableNumbers.h">
       <Filter>PGStable\Header Files</Filter>
     </ClInclude>

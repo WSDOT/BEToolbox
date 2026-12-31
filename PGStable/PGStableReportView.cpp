@@ -25,7 +25,6 @@
 #include "PGStableReportView.h"
 #include "PGStableDoc.h"
 #include "PGStableEffectivePrestressDlg.h"
-#include <LRFD\BDSManager.h>
 #include <MFCTools\MFCTools.h>
 
 IMPLEMENT_DYNAMIC(CPGStableReportView, CPGStableFormView)
@@ -293,9 +292,9 @@ void CPGStableReportView::ExchangeConcrete(CDataExchange* pDX, Float64& fc, bool
 
 CString CPGStableReportView::GetSqrtStrengthUnit(LPCTSTR lpszStrength) const
 {
-   const bool bLambda = WBFL::LRFD::BDSManager::Edition::SeventhEditionWith2016Interims <= WBFL::LRFD::BDSManager::GetEdition();
+   // PGStable uses the latest edition of LRFD (see PGStableLrfdEdition.h), which has lambda
    CString strUnit;
-   strUnit.Format(_T("%ssqrt(%s (%s))"), bLambda ? _T("(lambda)") : _T(""), lpszStrength, EAFGetApp()->GetUnitsMode() == WBFL::EAF::UnitMode::SI ? _T("MPa") : _T("KSI"));
+   strUnit.Format(_T("(lambda)sqrt(%s (%s))"), lpszStrength, EAFGetApp()->GetUnitsMode() == WBFL::EAF::UnitMode::SI ? _T("MPa") : _T("KSI"));
    return strUnit;
 }
 

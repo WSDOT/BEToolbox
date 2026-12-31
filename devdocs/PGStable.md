@@ -16,6 +16,10 @@ The PGStable tool (`*.PGStable`) analyzes the stability of a precast girder when
 | `CPGStableSession` | The model, its files and the reports, without a window. See \ref BEToolbox_Sessions. |
 | `BuildPGStableChapter` | Makes a chapter, or says why the girder can't be analyzed. |
 
+The edition of LRFD
+-------------------
+PGStable uses the latest edition of the LRFD specifications. The edition is one setting for the whole program (`WBFL::LRFD::BDSManager`), and PGSuper changes it when it opens a project. Code that calls `WBFL::LRFD` or builds a report must have a `PGStableLrfd::LatestEdition` object, or the results depend on the project that was open before.
+
 One end seated
 --------------
 This case is the girder on the truck with one end lifted off. It uses the parameters for hauling on purpose:
