@@ -27,6 +27,8 @@
 #include "BEToolboxCLSID.h"
 #include ".\PGStable\PGStablePluginCATID.h"
 #include <EAF\EAFApp.h>
+#include <EAF\EAFDocManager.h>
+#include <EAF\EAFDocTemplate.h>
 
 #include <MFCTools\VersionInfo.h>
 
@@ -46,6 +48,85 @@ void CMyCmdTarget::OnManagePlugins()
 void CMyCmdTarget::OnManagePGStablePlugins()
 {
    m_pMyAppPlugin->ManagePGStablePlugins();
+}
+
+// CBEToolboxToolManager
+std::vector<CEAFDocTemplate*> CBEToolboxToolManager::CreateDocumentTemplates()
+{
+   std::vector<CEAFDocTemplate*> vTemplates;
+   vTemplates.reserve(m_Plugins.size());
+   for (auto& [clsid, tool] : m_Plugins)
+   {
+      auto pTemplate = tool->CreateDocumentTemplate();
+      m_Templates[clsid] = ToolTemplate{ pTemplate };
+      vTemplates.push_back(pTemplate);
+   }
+   return vTemplates;
+}
+
+CBEToolboxToolManager::Change CBEToolboxToolManager::EnableTool(const CLSID& clsid, std::weak_ptr<WBFL::EAF::IPluginApp> pluginApp)
+{
+   auto found = m_Templates.find(clsid);
+   if (found == m_Templates.end())
+   {
+      auto tool = WBFL::EAF::ComponentManager::GetInstance().CreateComponent<IBEToolboxTool>(clsid);
+      if (!AddPlugin(clsid, tool))
+         return Change::Failed;
+
+      auto pTemplate = tool->CreateDocumentTemplate();
+      if (pTemplate == nullptr)
+      {
+         RemovePlugin(clsid);
+         return Change::Failed;
+      }
+      pTemplate->SetPluginApp(pluginApp);
+      found = m_Templates.insert({ clsid, ToolTemplate{ pTemplate, false } }).first;
+   }
+
+   if (!found->second.bAvailable)
+   {
+      AFX_MANAGE_STATE(AfxGetAppModuleState()); // as when the program starts
+      EAFGetApp()->m_pDocManager->AddDocTemplate(found->second.pTemplate);
+      found->second.bAvailable = true;
+   }
+   return Change::Done;
+}
+
+CBEToolboxToolManager::Change CBEToolboxToolManager::DisableTool(const CLSID& clsid)
+{
+   auto found = m_Templates.find(clsid);
+   if (found == m_Templates.end() || !found->second.bAvailable)
+      return Change::Done;
+
+   // MFC finds the open documents, to save them for example, through the templates of the document manager
+   auto pTemplate = found->second.pTemplate;
+   if (pTemplate->GetFirstDocPosition() != nullptr)
+      return Change::NextStart;
+
+   auto pDocManager = (CEAFDocManager*)EAFGetApp()->m_pDocManager;
+   POSITION pos = pDocManager->GetFirstDocTemplatePosition();
+   while (pos != nullptr)
+   {
+      const POSITION current = pos;
+      if (pDocManager->GetNextDocTemplate(pos) == pTemplate)
+      {
+         pDocManager->RemoveDocTemplate(current);
+         found->second.bAvailable = false;
+         break;
+      }
+   }
+   return Change::Done;
+}
+
+void CBEToolboxToolManager::Unload()
+{
+   for (auto& [clsid, toolTemplate] : m_Templates)
+   {
+      if (!toolTemplate.bAvailable)
+         delete toolTemplate.pTemplate;
+   }
+   m_Templates.clear();
+   UnloadPlugins();
 }
 
 // CBEToolboxPlugin
@@ -68,7 +149,7 @@ BOOL CBEToolboxPlugin::Init(CEAFApp* pParent)
 
 void CBEToolboxPlugin::Terminate()
 {
-   m_Tools.UnloadPlugins();
+   m_Tools.Unload();
    //m_Tools2.UnloadPlugins();
 }
 
@@ -199,11 +280,31 @@ void CBEToolboxPlugin::ManagePlugins()
       return;
    }
 
-   // write the plugin states into the registry
-   for(auto& state : pluginStates)
+   // apply the changes to the running program, and write them into the registry for the next time
+   CString strNextStart, strFailed;
+   for (const auto& state : pluginStates)
    {
+      if (!state.StateChanged())
+         continue;
+
+      const auto change = state.IsEnabled() ? m_Tools.EnableTool(state.GetCLSID(), std::dynamic_pointer_cast<WBFL::EAF::IPluginApp>(shared_from_this())) : m_Tools.DisableTool(state.GetCLSID());
+      if (change == CBEToolboxToolManager::Change::Failed)
+      {
+         strFailed += CString(_T("\n")) + state.GetName();
+         continue; // it stays disabled
+      }
+
+      if (change == CBEToolboxToolManager::Change::NextStart)
+         strNextStart += CString(_T("\n")) + state.GetName();
+
       pApp->WriteProfileString(_T("Plugins"), state.GetCLSIDString(), state.IsEnabled() ? _T("Enabled") : _T("Disabled"));
    }
+
+   auto& notificationService = EAFGetApp()->GetNotificationService();
+   if (!strNextStart.IsEmpty())
+      notificationService.Notify(WBFL::EAF::NotificationSeverity::Information, (_T("These tools have an open project. They are disabled the next time the program is started:\n") + strNextStart).GetString());
+   if (!strFailed.IsEmpty())
+      notificationService.Notify(WBFL::EAF::NotificationSeverity::Error, (_T("These tools can't be loaded:\n") + strFailed).GetString());
 }
 
 void CBEToolboxPlugin::ManagePGStablePlugins()

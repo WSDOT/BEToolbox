@@ -35,17 +35,31 @@
 class CBEToolboxToolManager : public WBFL::EAF::PluginManagerBase<IBEToolboxTool, CEAFApp>
 {
 public:
-   std::vector<CEAFDocTemplate*> CreateDocumentTemplates()
+   std::vector<CEAFDocTemplate*> CreateDocumentTemplates();
+
+   enum class Change
    {
-      std::vector<CEAFDocTemplate*> vTemplates;
-      vTemplates.reserve(m_Plugins.size());
-      for (auto& item : m_Plugins)
-      {
-         auto plugin = item.second;
-         vTemplates.push_back(plugin->CreateDocumentTemplate());
-      }
-      return vTemplates;
-   }
+      Done,
+      NextStart, ///< the tool has an open project, so it stays available until the program ends
+      Failed     ///< the tool can't be loaded
+   };
+
+   /// Makes the project type of a tool available in the running program. The tool is loaded if it isn't yet.
+   Change EnableTool(const CLSID& clsid, std::weak_ptr<WBFL::EAF::IPluginApp> pluginApp);
+
+   /// Takes the project type of a tool out of the running program. The tool stays loaded, because its document template uses its DLL.
+   Change DisableTool(const CLSID& clsid);
+
+   /// Deletes the document templates of the disabled tools, then unloads all tools
+   void Unload();
+
+private:
+   struct ToolTemplate
+   {
+      CEAFDocTemplate* pTemplate = nullptr;
+      bool bAvailable = true; ///< if true, the document manager of the program owns the template, otherwise this object does
+   };
+   std::map<CLSID, ToolTemplate> m_Templates;
 };
 
 

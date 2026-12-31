@@ -66,13 +66,13 @@ void CGenCompDialogBar::DoDataExchange(CDataExchange* pDX)
    if (pDX->m_bSaveAndValidate)
    {
       // the grids tell the user when a cell isn't right
-      if (!m_BasicSectionGrid.ReadPoints(m_Model.BasicSection) || !m_CompositePieceGrid.ReadPoints(m_Model.CompositePiece))
+      if (!m_pBasicSectionGrid->ReadPoints(m_Model.BasicSection) || !m_pCompositePieceGrid->ReadPoints(m_Model.CompositePiece))
          pDX->Fail();
    }
    else
    {
-      m_BasicSectionGrid.Fill(m_Model.BasicSection);
-      m_CompositePieceGrid.Fill(m_Model.CompositePiece);
+      m_pBasicSectionGrid->Fill(m_Model.BasicSection);
+      m_pCompositePieceGrid->Fill(m_Model.CompositePiece);
    }
 }
 
@@ -103,11 +103,16 @@ BOOL CGenCompDialogBar::Create(CWnd* pParentWnd,UINT nIDTemplate,UINT nStyle,UIN
 
 void CGenCompDialogBar::InitGrids()
 {
-	m_BasicSectionGrid.SubclassDlgItem(IDC_PRIMARY_SHAPE_GRID, this);
-   m_BasicSectionGrid.CustomInit(_T("Basic Section"));
+   // See the grids in the header
+   AFX_MANAGE_STATE(AfxGetStaticModuleState());
+   m_pBasicSectionGrid = std::make_unique<CGenCompDimensionGrid>();
+   m_pCompositePieceGrid = std::make_unique<CGenCompDimensionGrid>();
 
-	m_CompositePieceGrid.SubclassDlgItem(IDC_SECONDARY_SHAPE_GRID, this);
-   m_CompositePieceGrid.CustomInit(_T("Composite Piece"));
+	m_pBasicSectionGrid->SubclassDlgItem(IDC_PRIMARY_SHAPE_GRID, this);
+   m_pBasicSectionGrid->CustomInit(_T("Basic Section"));
+
+	m_pCompositePieceGrid->SubclassDlgItem(IDC_SECONDARY_SHAPE_GRID, this);
+   m_pCompositePieceGrid->CustomInit(_T("Composite Piece"));
 }
 
 #if defined _DEBUG

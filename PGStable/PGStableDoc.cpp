@@ -153,8 +153,8 @@ void CPGStableDoc::LoadPGSLibrary()
          WBFL::System::StructuredLoadXml load;
          load.BeginLoad( &ifile );
 
-         // The Library Editor's own data comes first in the master library file
-         WBFL::System::BeginRequiredUnit(&load, _T("PGSuperLibrary"));
+         // The Library Editor's own data comes first in the master library file. Older files don't have the outer unit.
+         const bool bHasOuterUnit = load.BeginUnit(_T("PGSuperLibrary"));
          WBFL::System::BeginRequiredUnit(&load, _T("LIBRARY_EDITOR"));
          (void)WBFL::System::Read<std::_tstring>(&load, _T("EDIT_UNITS"));
 
@@ -162,7 +162,8 @@ void CPGStableDoc::LoadPGSLibrary()
          if (bLoaded)
          {
             load.EndUnit(); // LIBRARY_EDITOR
-            load.EndUnit(); // PGSuperLibrary
+            if (bHasOuterUnit)
+               load.EndUnit(); // PGSuperLibrary
             load.EndLoad();
          }
       }

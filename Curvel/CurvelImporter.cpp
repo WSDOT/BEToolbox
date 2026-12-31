@@ -48,7 +48,7 @@ void CCurvelImporter::Init(UINT nCmdID)
 
 CString CCurvelImporter::GetMenuText() const
 {
-   return CString("BEToolbox:Curve vertical profile model");
+   return CString("BEToolbox:Curvel vertical profile model");
 }
 
 HBITMAP CCurvelImporter::GetBitmapHandle() const
