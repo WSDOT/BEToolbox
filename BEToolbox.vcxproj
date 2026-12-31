@@ -499,7 +499,6 @@ xcopy /y/d $(ProjectDir)\USGS\2014\us_hazard_7pc75.2014.bin $(OutDir)
     <ClInclude Include=".\PGStable\PGStableGrid.h" />
     <ClInclude Include=".\PGStable\PGStableReportView.h" />
     <ClInclude Include=".\PGStable\PGStableTruckView.h" />
-    <ClInclude Include=".\PGStable\PGStableLrfdEdition.h" />
     <ClInclude Include=".\PGStable\PGStableNumbers.h" />
     <ClInclude Include=".\PGStable\PGStableModel.h" />
     <ClInclude Include=".\PGStable\PGStableBondedReinforcement.h" />

@@ -24,7 +24,6 @@
 #include <System\Logger.h>
 #include "..\resource.h"
 #include "PGStableDoc.h"
-#include "PGStableLrfdEdition.h"
 #include "PGStableProjectCriteria.h"
 #include "..\BEToolboxStatusBar.h"
 
@@ -671,7 +670,6 @@ CString CPGStableDoc::UpdateEc(const CString& strFc)
 
          fc       = WBFL::Units::ConvertToSysUnits(fc,      stress_unit);
 
-         const PGStableLrfd::LatestEdition edition;
          ec = WBFL::LRFD::ConcreteUtil::GetEcCorrectionFactor(m_Model.GetK1(), m_Model.GetK2())*WBFL::LRFD::ConcreteUtil::ModE(m_Model.GetConcreteType(),fc,m_Model.GetDensity(),false);
 
          strEc.Format(_T("%s"),FormatDimension(ec,pDispUnits->ModE,false));

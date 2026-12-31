@@ -22,7 +22,6 @@
 
 #include "stdafx.h"
 #include "PGStableChapterBuilders.h"
-#include "PGStableLrfdEdition.h"
 #include "PGStableSession.h"
 #include <Reporter\Reporter.h>
 #include <Stability\Stability.h>
@@ -57,7 +56,6 @@ Chapter* CPGStableChapterBuilder::Build(const std::shared_ptr<const WBFL::Report
    {
       try
       {
-         const PGStableLrfd::LatestEdition edition; // the reports of the stability library ask for it
          auto pChapter = std::make_unique<Chapter>();
          BuildResults(pChapter.get());
          return pChapter.release();

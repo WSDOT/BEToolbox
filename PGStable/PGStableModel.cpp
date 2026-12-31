@@ -21,8 +21,8 @@
 ///////////////////////////////////////////////////////////////////////
 
 #include "PGStableModel.h"
-#include "PGStableLrfdEdition.h"
 #include "PGStablePersistence.h"
+#include <LRFD\BDSManager.h>
 #include <LRFD\ConcreteUtil.h>
 #include <System\Checks.h>
 #include <Units\Convert.h>
@@ -89,8 +89,6 @@ namespace
 
 CPGStableModel::CPGStableModel()
 {
-   const PGStableLrfd::LatestEdition edition; // to compute Ec
-
    auto inches = [](Float64 value) { return ConvertToSysUnits(value, Measure::Inch); };
    auto feet = [](Float64 value) { return ConvertToSysUnits(value, Measure::Feet); };
 
@@ -244,7 +242,6 @@ std::optional<std::_tstring> CPGStableModel::FindError(ModelType modelType) cons
 template <class Problem>
 Float64 CPGStableModel::UpdateConcrete(Problem& problem,bool bComputeEc,Float64 frCoefficient) const
 {
-   const PGStableLrfd::LatestEdition edition;
    auto concrete = problem.GetConcrete();
    const Float64 fc = concrete.GetFc();
    if (bComputeEc)
